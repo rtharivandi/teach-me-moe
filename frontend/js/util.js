@@ -35,22 +35,36 @@ export const post = (url, body) =>
    when the primary button was used; Esc/backdrop/dismiss resolve false. The browser
    supplies the focus trap, top layer, Esc handling and focus return. */
 /* Strip anything executable from model-generated HTML before it is injected. */
-const BANNED_TAGS = 'script,iframe,object,embed,foreignObject,link,meta,style';
-const UNSAFE_URL = /^\s*(javascript|data):/i;
-const URL_ATTRIBUTE = /href|src/i;
+/* <base> would send every later /api request to another site; <form> can carry a javascript: action. */
+const BANNED_TAGS = 'script,iframe,object,embed,foreignObject,link,meta,style,base,form';
+/* SVG animation can write a javascript: link into an href after cleaning, so those animations go too. */
+const ANIMATIONS = 'set,animate';
+const ANIMATED_LINK = /href/i;
+const UNSAFE_URL = /^(javascript|vbscript|data):/i;
+const URL_ATTRIBUTE = /href|src|action/i;
+const SCRIPT_URL_ANYWHERE = /(javascript|vbscript):/i;
 const INLINE_HANDLER = /^on/i;
+
+/* Browsers ignore spaces and control characters inside a URL ("java\tscript:" still runs), so
+   attribute values are checked without them. */
+const withoutSpaces = (value) => value.replace(/[\u0000- ]/g, '');
 
 export function clean(html) {
   const template = document.createElement('template');
   template.innerHTML = html;
 
   template.content.querySelectorAll(BANNED_TAGS).forEach((element) => element.remove());
+  template.content.querySelectorAll(ANIMATIONS).forEach((animation) => {
+    if (ANIMATED_LINK.test(animation.getAttribute('attributeName') || '')) animation.remove();
+  });
 
   template.content.querySelectorAll('*').forEach((element) => {
     for (const attribute of [...element.attributes]) {
+      const value = withoutSpaces(attribute.value);
       const isInlineHandler = INLINE_HANDLER.test(attribute.name);
-      const isUnsafeUrl = UNSAFE_URL.test(attribute.value) && URL_ATTRIBUTE.test(attribute.name);
-      if (isInlineHandler || isUnsafeUrl) element.removeAttribute(attribute.name);
+      const isUnsafeUrl = URL_ATTRIBUTE.test(attribute.name) && UNSAFE_URL.test(value);
+      const hidesScriptUrl = SCRIPT_URL_ANYWHERE.test(value);
+      if (isInlineHandler || isUnsafeUrl || hidesScriptUrl) element.removeAttribute(attribute.name);
     }
   });
 

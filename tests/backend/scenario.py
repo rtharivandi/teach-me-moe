@@ -57,7 +57,7 @@ def run() -> list:
 
     model = FakeModel()
     model.install()
-    client = TestClient(server.app)
+    client = TestClient(server.app, base_url="http://localhost")
     normalize = Normalizer(memory_dir)
     steps = []
 

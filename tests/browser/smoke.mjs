@@ -308,6 +308,26 @@ async function run(page) {
   await page.goto(BASE + '#/home', 300);
   check('fih: off again, she changes back', await waitFor(`document.getElementById('hsprite').src.includes('/sprites/net-san/') && !document.getElementById('hsprite').src.includes('fih_')`, 6000));
   pageErrors('fih');
+
+  /* clean(): tricks that got past it before the December 2026 pentest (all must be stripped),
+     and ordinary drawings that must survive it. */
+  const cleaning = await page.evaluate(`(async () => {
+    const { clean } = await import('/js/util.js');
+    const tricks = [
+      '<a href="java&#9;script:alert(1)">x</a>',
+      '<a href="java&#10;script:alert(1)">x</a>',
+      '<svg><a><set attributeName="href" to="javascript:alert(1)"/></a></svg>',
+      '<svg><a><animate attributeName="href" values="javascript:alert(1)"/></a></svg>',
+      '<form action="javascript:alert(1)"><button>x</button></form>',
+      '<div><button formaction="javascript:alert(1)">x</button></div>',
+      '<base href="https://evil.example/">',
+    ];
+    const survivors = tricks.filter((html) => /script:|<base|<form|<set|<animate/i.test(clean(html).replace(/\\s/g, '')));
+    const drawing = clean('<svg><a href="https://en.wikipedia.org/"><circle r="4"><animate attributeName="opacity" values="0;1"/></circle></a></svg>');
+    return { survivors, drawingKept: drawing.includes('wikipedia.org') && drawing.includes('<animate') && drawing.includes('opacity') };
+  })()`);
+  check('clean: strips hidden script links, <base>, forms and href animations', cleaning.survivors.length === 0, cleaning.survivors.join(' | '));
+  check('clean: keeps ordinary links and animations', cleaning.drawingKept);
 }
 
 const server = await startServer();

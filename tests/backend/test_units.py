@@ -394,3 +394,14 @@ class FactsOverTime(unittest.TestCase):
         self.assertIn("still ahead", prompts.meant_day("exam the day after tomorrow", datetime.date.today().isoformat()))
         self.assertEqual(prompts.meant_day("studies computer science", saved), "")
         self.assertEqual(prompts.meant_day("exam tomorrow", "?"), "")
+
+
+class LocalHostsOnly(unittest.TestCase):
+    """The server answers only requests addressed to this computer (no DNS rebinding)."""
+
+    def test_foreign_host_is_refused(self):
+        from fastapi.testclient import TestClient
+        import server
+        self.assertEqual(TestClient(server.app, base_url="http://evil.example").get("/api/lines").status_code, 400)
+        self.assertEqual(TestClient(server.app, base_url="http://localhost").get("/api/lines").status_code, 200)
+        self.assertEqual(TestClient(server.app, base_url="http://127.0.0.1:8000").get("/api/lines").status_code, 200)

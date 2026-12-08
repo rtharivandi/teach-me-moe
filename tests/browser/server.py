@@ -39,7 +39,7 @@ def main() -> None:
     import uvicorn
 
     FakeModel().install()
-    seed(TestClient(server.app))
+    seed(TestClient(server.app, base_url="http://localhost"))
     print(f"ready on {PORT}", flush=True)
     try:
         uvicorn.run(server.app, host="127.0.0.1", port=PORT, log_level="warning")

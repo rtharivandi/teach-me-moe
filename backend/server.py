@@ -10,6 +10,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.gzip import GZipMiddleware
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from visuals import engines
 from materials import library
@@ -31,8 +32,13 @@ class SelectiveGZip(GZipMiddleware):
         await super().__call__(scope, receive, send)
 
 
+# Only answer requests addressed to this computer by name. A web page that points its own domain at
+# 127.0.0.1 (DNS rebinding) would otherwise count as "same origin" and could read and change everything.
+LOCAL_HOSTS = ["localhost", "127.0.0.1", "[::1]"]
+
 app = FastAPI()
 app.add_middleware(SelectiveGZip, minimum_size=2048)
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=LOCAL_HOSTS)
 
 
 @app.exception_handler(engines.EngineError)
