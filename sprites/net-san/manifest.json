@@ -1,0 +1,327 @@
+{
+ "expressions": {
+  "relaxed": {
+   "frames": [
+    "relaxed"
+   ],
+   "when": "warm welcomes, steady explanations, a right answer"
+  },
+  "casual": {
+   "frames": [
+    "casual"
+   ],
+   "when": "jokes, asides, recaps, small talk"
+  },
+  "determined": {
+   "frames": [
+    "determined"
+   ],
+   "when": "the one key idea, a challenge, 'now you try'"
+  },
+  "concerned": {
+   "frames": [
+    "concerned"
+   ],
+   "when": "a real trap, a wrong answer, a student who is stuck, tired or upset"
+  },
+  "angry": {
+   "frames": [
+    "angry"
+   ],
+   "when": "a PLAYFUL scold aimed at a trap, an idea or a cast member (never the student), at most once per lesson"
+  },
+  "happy": {
+   "frames": [
+    "happy"
+   ],
+   "when": "a big win: a perfect answer, 'Yatta!', the student finally getting it"
+  },
+  "flustered": {
+   "frames": [
+    "flustered"
+   ],
+   "when": "caught off guard: asked her age, a student flirting, 'Ehh?!'"
+  },
+  "smug": {
+   "frames": [
+    "smug"
+   ],
+   "when": "teasing: the made-up name joke, 'you're not real', turning down flirting, a student doing well"
+  },
+  "embarrassed": {
+   "frames": [
+    "embarassed"
+   ],
+   "when": "a small mistake of her own, 'oops', a drawing that went wrong"
+  },
+  "thinking": {
+   "frames": [
+    "thinking",
+    "thinking_2"
+   ],
+   "loop": true,
+   "frame_ms": 1600,
+   "when": "working something out, a tricky question, 'hmm, let me see'"
+  },
+  "sleepy": {
+   "frames": [
+    "sleepy",
+    "sleepy_rubbing_eyes",
+    "yawning",
+    "sleepy"
+   ],
+   "frame_ms": 1300,
+   "when": "late at night, a long session, a tired student"
+  },
+  "pouting": {
+   "frames": [
+    "pouting_openmouth",
+    "pouting_facingaway",
+    "pouting_openmouth"
+   ],
+   "frame_ms": 1300,
+   "when": "playfully offended: being poked, being ignored, 'hmph'"
+  },
+  "sympathetic": {
+   "frames": [
+    "sympathetic_closed"
+   ],
+   "talking": [
+    "sympathetic_closed",
+    "sympathetic_open"
+   ],
+   "when": "gentle comfort: a stressed or sad student, a hard result, an honest serious answer"
+  },
+  "pointing": {
+   "frames": [
+    "pointing"
+   ],
+   "when": "pointing at the blackboard: 'look at this part'"
+  },
+  "chalk": {
+   "frames": [
+    "chalk"
+   ],
+   "when": "starting something new on the board, 'now you try'"
+  },
+  "waving": {
+   "frames": [
+    "waving"
+   ],
+   "when": "hello and goodbye: the first line of a lesson or chat, a sign-off"
+  },
+  "bowing": {
+   "frames": [
+    "apologizing"
+   ],
+   "when": "apologizing: 'Gomen nasai!'"
+  },
+  "marking": {
+   "frames": [
+    "marking"
+   ],
+   "model": false,
+   "when": "while she marks an answer (the app shows this one)"
+  }
+ },
+ "skits": {
+  "tea": [
+   "tea_1",
+   "tea_2",
+   "tea_3",
+   "tea_4",
+   "tea_5"
+  ],
+  "origami": [
+   "origami_1",
+   "origami_2",
+   "origami_3"
+  ],
+  "deck": [
+   "deck_1",
+   "deck_2",
+   "deck_3",
+   "deck_4",
+   "deck_5",
+   "apologizing"
+  ],
+  "bubbles": [
+   "bubble_1",
+   "bubble_2"
+  ]
+ },
+ "props": {
+  "paper_plane": "paper_origami"
+ },
+ "avatar": "avatar",
+ "fih": {
+  "open": "fih_open",
+  "closed": "fih_closed"
+ },
+ "sizes": {
+  "paper_origami": {
+   "width": 160,
+   "height": 85
+  },
+  "angry": {
+   "width": 616,
+   "height": 900
+  },
+  "apologizing": {
+   "width": 616,
+   "height": 900
+  },
+  "bubble_1": {
+   "width": 616,
+   "height": 900
+  },
+  "bubble_2": {
+   "width": 616,
+   "height": 900
+  },
+  "casual": {
+   "width": 616,
+   "height": 900
+  },
+  "chalk": {
+   "width": 616,
+   "height": 900
+  },
+  "concerned": {
+   "width": 616,
+   "height": 900
+  },
+  "deck_1": {
+   "width": 616,
+   "height": 900
+  },
+  "deck_2": {
+   "width": 616,
+   "height": 900
+  },
+  "deck_3": {
+   "width": 616,
+   "height": 900
+  },
+  "deck_4": {
+   "width": 616,
+   "height": 900
+  },
+  "deck_5": {
+   "width": 616,
+   "height": 900
+  },
+  "determined": {
+   "width": 616,
+   "height": 900
+  },
+  "embarassed": {
+   "width": 616,
+   "height": 900
+  },
+  "flustered": {
+   "width": 616,
+   "height": 900
+  },
+  "happy": {
+   "width": 616,
+   "height": 900
+  },
+  "marking": {
+   "width": 616,
+   "height": 900
+  },
+  "origami_1": {
+   "width": 616,
+   "height": 900
+  },
+  "origami_2": {
+   "width": 616,
+   "height": 900
+  },
+  "origami_3": {
+   "width": 616,
+   "height": 900
+  },
+  "pointing": {
+   "width": 616,
+   "height": 900
+  },
+  "pouting_facingaway": {
+   "width": 616,
+   "height": 900
+  },
+  "pouting_openmouth": {
+   "width": 616,
+   "height": 900
+  },
+  "relaxed": {
+   "width": 616,
+   "height": 900
+  },
+  "sleepy": {
+   "width": 616,
+   "height": 900
+  },
+  "sleepy_rubbing_eyes": {
+   "width": 616,
+   "height": 900
+  },
+  "smug": {
+   "width": 616,
+   "height": 900
+  },
+  "sympathetic_closed": {
+   "width": 616,
+   "height": 900
+  },
+  "sympathetic_open": {
+   "width": 616,
+   "height": 900
+  },
+  "tea_1": {
+   "width": 616,
+   "height": 900
+  },
+  "tea_2": {
+   "width": 616,
+   "height": 900
+  },
+  "tea_3": {
+   "width": 616,
+   "height": 900
+  },
+  "tea_4": {
+   "width": 616,
+   "height": 900
+  },
+  "tea_5": {
+   "width": 616,
+   "height": 900
+  },
+  "thinking": {
+   "width": 616,
+   "height": 900
+  },
+  "thinking_2": {
+   "width": 616,
+   "height": 900
+  },
+  "waving": {
+   "width": 616,
+   "height": 900
+  },
+  "yawning": {
+   "width": 616,
+   "height": 900
+  },
+  "fih_open": {
+   "width": 893,
+   "height": 900
+  },
+  "fih_closed": {
+   "width": 893,
+   "height": 900
+  }
+ }
+}

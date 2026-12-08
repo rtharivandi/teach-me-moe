@@ -1,0 +1,182 @@
+"""
+The conversation with the model: Net-san's tool loop for lessons and raised hands, the chat, and a
+short calculator-only loop for one-off tasks (grading, notes, the lesson review).
+
+Everything else that asks the model something has its own module: grading.py, notes_writer.py,
+slides_planner.py, engine_builder.py, lesson_review.py, illustrator.py, quick_answers.py.
+"""
+from __future__ import annotations
+
+import json
+import re
+
+from ai.llm import llm_call, llm_call_with_finish_reason
+from internet import web_images
+from ai.prompts import build_chat_prompt, build_system_prompt
+from internet import web_lookup
+from ai.tools import CALCULATOR_ONLY, WEB_TOOLS, all_tools, execute_tool
+
+MAX_TURNS = 10        # model calls per lesson (tool rounds + retries) before giving up
+MAX_CHAT_TURNS = 5    # model calls per chat reply
+WEB_SEARCH_TOOL = WEB_TOOLS[0]
+
+# When an answer is cut off at the output limit, each retry gets a smaller, concrete budget.
+SHORTER_BUDGETS = [
+    "at most 3 pages and 9 steps in total, every SVG under 900 characters, every dialogue 1-2 sentences",
+    "at most 2 pages and 7 steps in total, at most 3 SVGs (each under 700 characters), every dialogue 1-2 short sentences",
+    "at most 2 pages and 5 steps in total, at most 1 SVG, plain markdown on the board otherwise",
+]
+
+
+def parse_json(text: str) -> dict:
+    """The JSON object in a model reply (tolerates ```json fences and text around the object)."""
+    text = (text or "").strip()
+    text = re.sub(r"^```(?:json)?\s*|\s*```$", "", text)
+    try:
+        result = json.loads(text)
+    except json.JSONDecodeError:
+        result = _first_json_object(text)
+    if not isinstance(result, dict):
+        # Callers use .get(); a list or a bare string would fail later with a confusing error.
+        raise json.JSONDecodeError("expected a JSON object", text, 0)
+    return result
+
+
+def _first_json_object(text: str) -> dict:
+    """The first complete JSON object in the text, skipping any words around it (models sometimes
+    write a sentence before the JSON, or answer twice)."""
+    decoder = json.JSONDecoder()
+    position = text.find("{")
+    while position != -1:
+        try:
+            result, _ = decoder.raw_decode(text, position)
+        except json.JSONDecodeError:
+            position = text.find("{", position + 1)
+            continue
+        if isinstance(result, dict):
+            return result
+        position = text.find("{", position + 1)
+    raise json.JSONDecodeError("no JSON object found", text, 0)
+
+
+def strip_markdown_fence(text: str) -> str:
+    """A Markdown reply without the ```markdown fence models sometimes put around it."""
+    text = (text or "").strip()
+    return re.sub(r"^```(?:markdown|md)?\s*|\s*```$", "", text).strip()
+
+
+def tool_call_entry(message) -> dict:
+    """The model's reply as it goes back into the conversation (with its tool calls, if any)."""
+    entry = {"role": "assistant", "content": message.content or ""}
+    if getattr(message, "provider_blocks", None):
+        # Claude's own content blocks (with its thinking), sent back unchanged next turn: anthropic_messages.py
+        entry["provider_blocks"] = message.provider_blocks
+    if message.tool_calls:
+        entry["tool_calls"] = [
+            {"id": call.id, "type": "function",
+             "function": {"name": call.function.name, "arguments": call.function.arguments}}
+            for call in message.tool_calls]
+    return entry
+
+
+def tool_results(message) -> list:
+    """Runs the tools the model asked for; returns the "tool" messages with their results."""
+    return [{"role": "tool", "tool_call_id": call.id, "content": execute_tool(call.function.name, call.function.arguments)}
+            for call in message.tool_calls]
+
+
+def ask_with_calculator(prompt: str, max_tokens: int = 2500, max_rounds: int = 5) -> str:
+    """One request that may use the calculator a few times before answering. Returns the final text."""
+    messages = [{"role": "user", "content": prompt}]
+    for _ in range(max_rounds):
+        message, _ = llm_call_with_finish_reason(messages=messages, tools=CALCULATOR_ONLY, max_tokens=max_tokens)
+        messages.append(tool_call_entry(message))
+        if not message.tool_calls:
+            return message.content or ""
+        messages.extend(tool_results(message))
+    messages.append({"role": "user", "content": "Stop calculating and give your final answer now."})
+    message, _ = llm_call_with_finish_reason(messages=messages, max_tokens=max_tokens)
+    return message.content or ""
+
+
+def run_teacher_agent(user_question: str, mode: str = "lecture", context: str | None = None,
+                      tools: list | None = None) -> dict:
+    """A lesson (mode "lecture", "review", "test", "slides") or a raised-hand answer ("interrupt") as
+    the model's JSON, plus "sources": the web pages she looked up (set here, never by the model).
+    `tools` defaults to all of Net-san's tools; pass CALCULATOR_ONLY when the request already contains
+    all the material (e.g. lecture slides), because reading files again only burns context."""
+    with web_lookup.collect_sources() as sources:
+        answer = _teacher_agent_loop(user_question, mode, context, all_tools() if tools is None else tools)
+    answer["sources"] = sources
+    return answer
+
+
+def _teacher_agent_loop(user_question: str, mode: str, context: str | None, tools: list) -> dict:
+    user = user_question if not context else f"{context}\n\nStudent's question: {user_question}"
+    messages = [
+        {"role": "system", "content": build_system_prompt(mode, can_look_up=WEB_SEARCH_TOOL in tools)},
+        {"role": "user", "content": user},
+    ]
+    cut_off_count = 0
+
+    for turn in range(MAX_TURNS):
+        message, finish_reason = llm_call_with_finish_reason(messages=messages, tools=tools or None)
+        messages.append(tool_call_entry(message))
+
+        if not message.tool_calls:
+            try:
+                return parse_json(message.content)
+            except json.JSONDecodeError as error:
+                answer_length = len(message.content or "")
+                print(f"Turn {turn}: invalid JSON ({error}); {answer_length} chars; finish_reason={finish_reason}")
+                # Keeping the broken answer would cost thousands of input tokens and anchor the
+                # model to the same length, so it is replaced by a one-line note.
+                messages[-1] = {"role": "assistant", "content": "[my previous answer was not valid JSON and was discarded]"}
+                if finish_reason == "length":
+                    budget = SHORTER_BUDGETS[min(cut_off_count, len(SHORTER_BUDGETS) - 1)]
+                    cut_off_count += 1
+                    retry = (f"Your answer was cut off at the output limit after {answer_length} characters, so it was lost. "
+                             f"Write the whole JSON again, much SHORTER: {budget}. Teach the most important ideas well "
+                             "and mention the rest in one line of the final recap. Output ONLY the raw JSON object.")
+                else:
+                    retry = "That was not valid JSON. Output ONLY the raw JSON object, complete and valid."
+                messages.append({"role": "user", "content": retry})
+                continue
+
+        for call in message.tool_calls:
+            print(f"Turn {turn}: tool {call.function.name}({call.function.arguments})")
+        messages.extend(tool_results(message))
+
+    raise RuntimeError("Agent exceeded max turns without finishing.")
+
+
+def run_chat(history: list[dict]) -> dict:
+    """Casual chat with Net-san. history = [{role: user|assistant, content: str}, ...]
+    Returns {reply, expression}, an "image" when she shows a picture, and "sources" when she looked something up."""
+    with web_lookup.collect_sources() as sources:
+        answer = _chat_loop(history)
+    if sources:
+        answer["sources"] = sources
+    return answer
+
+
+def _chat_loop(history: list[dict]) -> dict:
+    messages = [{"role": "system", "content": build_chat_prompt(history)}] + history
+    for _ in range(MAX_CHAT_TURNS):
+        message = llm_call(messages=messages, tools=all_tools())
+        messages.append(tool_call_entry(message))
+        if not message.tool_calls:
+            try:
+                answer = parse_json(message.content)
+                reply = str(answer.get("reply") or "").strip()
+                if reply:
+                    chat_answer = {"reply": reply, "expression": str(answer.get("expression") or "casual")}
+                    picture = web_images.describe_file(answer.get("image")) if answer.get("image") else None
+                    if picture:
+                        chat_answer["image"] = picture
+                    return chat_answer
+            except Exception:
+                pass
+            return {"reply": (message.content or "…").strip(), "expression": "casual"}
+        messages.extend(tool_results(message))
+    return {"reply": "Ehh, my head is spinning~ can you say that again?", "expression": "concerned"}

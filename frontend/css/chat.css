@@ -1,0 +1,210 @@
+/* chat.css — Chat view.
+   Part of frontend/css/. Loaded in the order listed in index.html. */
+/* chat */
+.chatgrid {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) clamp(200px,20vw,280px);
+  gap: var(--s4);
+  flex: 1;
+  min-height: 0;
+  align-items: stretch;
+}
+
+.chatbox {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: var(--s4);
+}
+
+.chathead {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--s3);
+  min-height: 36px;
+  padding: 0 0 var(--s3);
+  font-family: var(--yuruka);
+  font-size: 1.25rem;
+  color: var(--rose);
+  line-height: 1.2;
+}
+
+.chathead button {
+  padding: 6px 14px;
+  font-size: var(--fs-sm);
+  line-height: 1.2;
+}
+
+#clog {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+  padding: var(--s4);
+  background: rgba(255,240,246,.6);
+  border-radius: var(--r-md);
+  margin-bottom: var(--s3);
+}
+
+.msg {
+  display: flex;
+  gap: var(--s3);
+  max-width: 80%;
+  animation: pop .25s;
+}
+
+.msg.user {
+  align-self: flex-end;
+  flex-direction: row-reverse;
+}
+
+.msg .av {
+  width: 2.4rem;
+  height: 2.4rem;
+  border-radius: 50%;
+  object-fit: cover;
+  object-position: 50% 20%;
+  background: #fff;
+  border: 2px solid #fff;
+  box-shadow: 0 2px 0 var(--pink2);
+  flex: none;
+}
+
+.msg .tx {
+  padding: 10px 14px;
+  border-radius: var(--r-md);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+  background: #fff;
+  box-shadow: 0 2px 0 var(--pink2);
+}
+
+.msg.user .tx {
+  background: var(--rose);
+  color: #fff;
+  box-shadow: 0 2px 0 var(--rose-d);
+}
+
+.msg.typing .tx {
+  opacity: .7;
+}
+
+/* the pages she checked for a reply, small, under it */
+.csources {
+  margin-top: var(--s2);
+  padding-top: var(--s1);
+  border-top: 2px dashed var(--pink2);
+  font-size: var(--fs-xs);
+  white-space: normal;
+  opacity: .85;
+}
+
+.csources .sourcelist {
+  margin: .2rem 0 0;
+  padding-left: 1.2rem;
+}
+
+.csources a {
+  color: var(--rose-d);
+  word-break: break-word;
+}
+
+#cform {
+  display: flex;
+  gap: var(--s2);
+}
+
+#cin {
+  flex: 1;
+  height: 44px;
+  font-size: var(--fs-md);
+  padding: 0 var(--s4);
+}
+
+#csend {
+  height: 44px;
+}
+
+#cmsg {
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  color: #c0123f;
+  min-height: 1.1rem;
+  padding-left: var(--s2);
+  margin-bottom: var(--s1);
+}
+
+.chatgrid .sbox {
+  width: 100%;
+  align-self: end;
+}
+
+/* settings */
+/* K2: the conversation is a comfortable column, not a 1100px empty panel */
+.chatgrid {
+  max-width: 1120px;
+  width: 100%;
+  margin-inline: auto;
+  grid-template-columns: minmax(0,760px) clamp(200px,22vw,300px);
+  justify-content: center;
+}
+
+.chatintro {
+  font-size: var(--fs-sm);
+  color: var(--ink-2);
+  margin: 0 0 var(--s2);
+}
+
+.cchips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  margin: var(--s2) 0 0 calc(2.4rem + var(--s3));
+}
+
+.cchips button {
+  background: #fff;
+  color: var(--rose-d);
+  box-shadow: 0 3px 0 var(--pink2);
+  font-size: var(--fs-sm);
+  padding: var(--s1) var(--s3);
+  font-weight: 600;
+}
+
+/* the card grows with the conversation (up to the window) instead of always filling the height */
+.chatgrid {
+  align-items: start;
+}
+
+.chatbox {
+  max-height: 100%;
+}
+
+#clog {
+  flex: 0 1 auto;
+  min-height: 7rem;
+}
+
+.chatgrid .sbox {
+  align-self: end;
+  height: 100%;
+  margin-bottom: var(--net-drop);
+}
+
+@media(min-width:1200px) {
+  .chatgrid {
+    padding-left: calc(clamp(200px,22vw,300px) + var(--s4));
+    max-width: calc(1120px + clamp(200px,22vw,300px) + var(--s4));
+  }
+}
+
+@media(max-width:900px) {
+  .chatgrid .sbox {
+    margin-bottom: 0;
+  }
+}

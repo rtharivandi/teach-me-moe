@@ -1,0 +1,116 @@
+/* util.js — small helpers with no state: $ (getElementById), api/post (fetch with JSON and readable
+   errors), clean (strips anything executable from model-written HTML), nav (go to a #/page), element. */
+export const $ = (id) => document.getElementById(id);
+
+export async function api(url, options) {
+  let response;
+  try {
+    response = await fetch(url, options);
+  } catch (networkError) {
+    throw new Error('Cannot reach the server.');
+  }
+
+  let data = null;
+  try {
+    data = await response.json();
+  } catch (invalidJson) {
+    /* not JSON (e.g. an empty body): leave data null */
+  }
+
+  if (!response.ok) {
+    const detail = data && data.detail;
+    const message = typeof detail === 'string' ? detail : JSON.stringify(detail);
+    throw new Error(message || response.statusText);
+  }
+  return data;
+}
+
+export const post = (url, body) =>
+  api(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+/* Native <dialog> confirmation (Modern Web Guidance "dialog"). Resolves true only
+   when the primary button was used; Esc/backdrop/dismiss resolve false. The browser
+   supplies the focus trap, top layer, Esc handling and focus return. */
+/* Strip anything executable from model-generated HTML before it is injected. */
+const BANNED_TAGS = 'script,iframe,object,embed,foreignObject,link,meta,style';
+const UNSAFE_URL = /^\s*(javascript|data):/i;
+const URL_ATTRIBUTE = /href|src/i;
+const INLINE_HANDLER = /^on/i;
+
+export function clean(html) {
+  const template = document.createElement('template');
+  template.innerHTML = html;
+
+  template.content.querySelectorAll(BANNED_TAGS).forEach((element) => element.remove());
+
+  template.content.querySelectorAll('*').forEach((element) => {
+    for (const attribute of [...element.attributes]) {
+      const isInlineHandler = INLINE_HANDLER.test(attribute.name);
+      const isUnsafeUrl = UNSAFE_URL.test(attribute.value) && URL_ATTRIBUTE.test(attribute.name);
+      if (isInlineHandler || isUnsafeUrl) element.removeAttribute(attribute.name);
+    }
+  });
+
+  return template.innerHTML;
+}
+/* Navigation is a URL concern, so it lives here: setting the hash fires the
+   router's hashchange listener. Re-navigating to the current hash re-emits it. */
+export function nav(hash) {
+  if (location.hash === hash) window.dispatchEvent(new HashChangeEvent('hashchange'));
+  else location.hash = hash;
+}
+
+/* A new element with an optional class and text: element('li', 'point met', '✓ Uses Carnot'). */
+export function element(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text != null) node.textContent = text;
+  return node;
+}
+
+/* The web pages Net-san looked up ([{title, url}] from the server) as a list of links.
+   The addresses come from the web, so only http(s) ones become links. */
+/* A real picture from Wikimedia Commons, pinned up like a photo, with its author and licence
+   underneath (attribution). Only pictures served by Wikimedia are shown. */
+const PICTURE_HOSTS = ['https://upload.wikimedia.org/', 'https://thumb.wikimedia.org/'];
+export function pictureCard(picture, className = 'photo') {
+  const card = element('figure', className);
+  if (!picture || !PICTURE_HOSTS.some((host) => String(picture.url || '').startsWith(host))) return card;
+  const image = element('img');
+  image.src = picture.url;
+  image.alt = picture.description || '';
+  image.loading = 'lazy';
+  image.decoding = 'async';
+  if (picture.width && picture.height) {
+    image.width = picture.width;
+    image.height = picture.height;
+  }
+  const credit = element('figcaption', '', `📷 ${picture.author || 'unknown author'} · ${picture.license || 'free licence'} · `);
+  const source = element('a', '', 'Wikimedia Commons');
+  if (/^https:\/\/commons\.wikimedia\.org\//.test(picture.page || '')) source.href = picture.page;
+  source.target = '_blank';
+  source.rel = 'noopener noreferrer';
+  credit.appendChild(source);
+  card.append(image, credit);
+  return card;
+}
+
+export function sourceLinks(sources, className = 'sourcelist') {
+  const list = element('ul', className);
+  (sources || [])
+    .filter((source) => /^https?:\/\//.test(source.url || ''))
+    .forEach((source) => {
+      const link = element('a', '', source.title || source.url);
+      link.href = source.url;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      link.title = source.url;
+      const item = element('li');
+      item.appendChild(link);
+      list.appendChild(item);
+    });
+  return list;
+}

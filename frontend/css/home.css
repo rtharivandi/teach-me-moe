@@ -1,0 +1,218 @@
+/* home.css — Home view: hero, suggestion chips, tiles, recent lessons.
+   Part of frontend/css/. Loaded in the order listed in index.html. */
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) 210px;
+  gap: var(--s6);
+  padding: var(--s6);
+  overflow: clip;
+  align-items: center;
+  position: relative;
+}
+
+.hero h2 {
+  margin: 0 0 var(--s2);
+  font-family: var(--yuruka);
+  font-weight: 400;
+  font-size: clamp(1.6rem,2.7vw,2.1rem);
+  line-height: 1.25;
+  color: var(--rose);
+  text-shadow: 2px 2px 0 #fff;
+}
+
+.hero p {
+  margin: 0 0 var(--s4);
+  font-size: var(--fs-md);
+  color: var(--ink);
+  max-width: 52ch;
+}
+
+.hero form {
+  display: flex;
+  gap: var(--s2);
+  margin-bottom: var(--s3);
+}
+
+.hero form input {
+  flex: 1;
+  height: 46px;
+  font-size: var(--fs-lg);
+  padding: 0 var(--s4);
+}
+
+.hero form button {
+  height: 46px;
+  padding: 0 var(--s5);
+  font-size: var(--fs-md);
+  background: linear-gradient(135deg,var(--rose),#ff7fae);
+}
+
+/* Entry animation when Home becomes the active view: hero, then tiles one by one,
+   then recent lessons. Declared on the children so the stagger reads as a sweep. */
+@media (prefers-reduced-motion: no-preference) {
+  #v-home.active .hero {
+    animation: rise .32s cubic-bezier(.2,1.2,.4,1) both;
+  }
+  #v-home.active .tiles>* {
+    animation: rise .32s cubic-bezier(.2,1.2,.4,1) both;
+  }
+  #v-home.active .tiles>*:nth-child(2) {
+    animation-delay: 45ms;
+  }
+  #v-home.active .tiles>*:nth-child(3) {
+    animation-delay: 90ms;
+  }
+  #v-home.active .tiles>*:nth-child(4) {
+    animation-delay: 135ms;
+  }
+  #v-home.active .recent {
+    animation: rise .32s cubic-bezier(.2,1.2,.4,1) 150ms both;
+  }
+}
+
+/* equal columns: the four suggestions line up as a tidy 2x2 instead of ragged pills */
+.hero .chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: var(--s2);
+  padding: 0;
+}
+
+.hero .chips button {
+  background: #fff;
+  color: var(--rose-d);
+  box-shadow: var(--sh-btn-ghost);
+  font-size: var(--fs-sm);
+  padding: var(--s2) var(--s3);
+  text-align: left;
+  white-space: nowrap;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sbox {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 0;
+}
+
+.sbox>.bubble {
+  position: relative;
+  inset: auto;
+  width: 100%;
+  max-width: 100%;
+  margin-bottom: var(--s2);
+  transform-origin: 50% 100%;
+}
+
+.sbox>.bubble::after {
+  right: auto;
+  left: 50%;
+  margin-left: -8px;
+}
+
+.hero .sbox {
+  width: 210px;
+  margin-top: 0;
+  align-self: end;
+  margin-bottom: calc(-1 * (var(--s6) + var(--net-sink)));
+}
+
+/* hero bubble sits in normal flow above the sprite, so it can never cover the copy;
+   it keeps its space while hidden, so nothing shifts when it appears */
+.hero .bubble::after {
+  bottom: -9px;
+  top: auto;
+  right: auto;
+  left: 50%;
+  margin-left: -8px;
+  transform: rotate(45deg);
+}
+
+.hero .nsprite {
+  width: auto;
+  max-height: 250px;
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  gap: var(--s3);
+}
+
+/* 2 + 3 tiles: "Continue learning" takes two columns of the first row, so nothing is left alone */
+.tiles .tile.cont {
+  grid-column: span 2;
+}
+
+.tile {
+  padding: var(--s5);
+  text-align: left;
+  border-radius: var(--r-xl);
+  background: rgba(255,255,255,.88);
+  color: var(--ink);
+  font-weight: 800;
+  font-size: var(--fs-lg);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+  cursor: pointer;
+  box-shadow: var(--sh-card);
+}
+
+.tile small {
+  font-weight: 500;
+  opacity: .8;
+  font-size: .85rem;
+  line-height: 1.35;
+}
+
+.tile .ic {
+  font-size: 1.5rem;
+}
+
+.tile.cont {
+  background: linear-gradient(135deg,#fff,#fff3c4);
+}
+
+.recent {
+  padding: var(--s5);
+}
+
+.recent h3,.set h3 {
+  margin: 0 0 var(--s3);
+  font-family: var(--yuruka);
+  font-weight: 400;
+  color: var(--rose);
+  font-size: 1.2rem;
+}
+
+.rlist {
+  display: grid;
+  grid-template-columns: repeat(auto-fill,minmax(250px,1fr));
+  gap: var(--s3);
+}
+
+.rlist button {
+  background: #fff;
+  color: var(--ink);
+  box-shadow: 0 3px 0 var(--pink2);
+  border-radius: var(--r-sm);
+  text-align: left;
+  font-weight: 600;
+  font-size: var(--fs-sm);
+  padding: var(--s3);
+}
+
+.rlist button small {
+  display: block;
+  color: var(--rose-d);
+  font-size: .7rem;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}

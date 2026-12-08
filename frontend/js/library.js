@@ -1,0 +1,585 @@
+/* library.js — the "My Library" rail: Subject > Chapter > Concept > lessons, like a file tree.
+   Everything can be rearranged by dragging (subjects, chapters, concepts, lessons), and every
+   lesson has a ⋯ menu with a "File under" dropdown for keyboard and touch users. */
+import { generateSession } from './lesson.js';
+import { state, store } from './state.js';
+import { ask, bubble, formDialog, showMessage } from './ui.js';
+import { createDragAndDrop } from './drag-and-drop.js';
+import { $, api, element, nav, post } from './util.js';
+
+export const SUBJECT_COLORS = ['#ee5d94', '#7a5cd6', '#2f9d7a', '#e08a1e', '#3b8fd9', '#c0508f'];
+export const SUBJECT_ICONS = ['✿', '✦', '♪', '☀', '❀', '★'];
+const STUDY_ICONS = { test: '✎', review: '📖' };
+
+/* Which folders the student opened or closed, remembered across reloads. */
+const openFolders = store.get('libraryOpen', {});
+
+/* Called after a lesson is deleted while it is open, so the lesson view can reset itself. */
+let onLessonDeleted = () => {};
+export function setLessonDeletedHandler(handler) {
+  onLessonDeleted = handler;
+}
+
+export async function loadLibrary() {
+  try {
+    state.library = await api('/api/library');
+  } catch (error) {
+    /* Not "empty": say it failed, or the student thinks their lessons are gone. */
+    state.library = { subjects: [] };
+    const rail = $('hist');
+    rail.innerHTML = '';
+    rail.appendChild(
+      element(
+        'div',
+        'empty-lib err',
+        `Couldn't load your library (${error.message}). Is the server running the latest code? Try restarting it.`,
+      ),
+    );
+    return;
+  }
+  renderLibrary();
+}
+
+/* The server answers every rearranging request with the whole new library. */
+export function applyLibrary(library) {
+  state.library = library;
+  renderLibrary();
+  window.dispatchEvent(new Event('library-changed'));
+}
+
+/* Errors go to Net-san's speech bubble, which is visible in every view that shows the rail. */
+export function complain(message) {
+  showMessage(message, true);
+  bubble(message, 5000, 'concerned');
+}
+
+async function changeLibrary(request) {
+  try {
+    applyLibrary(await request());
+  } catch (error) {
+    complain(error.message);
+  }
+}
+
+/* ---------- lookups in the loaded library ---------- */
+function* allConcepts() {
+  for (const subject of state.library.subjects) {
+    for (const chapter of subject.chapters) {
+      for (const concept of chapter.concepts) yield { subject, chapter, concept };
+    }
+  }
+}
+
+/* {subject, chapter, concept} for a lesson; chapter and concept are null for reviews/tests. */
+export function findLessonFiling(sessionId) {
+  for (const subject of state.library.subjects) {
+    if (subject.studies.some((study) => study.id === sessionId)) {
+      return { subject, chapter: null, concept: null };
+    }
+  }
+  for (const filing of allConcepts()) {
+    if (filing.concept.lessons.some((lesson) => lesson.id === sessionId)) return filing;
+  }
+  return null;
+}
+
+export function chapterLessonCount(chapter) {
+  return chapter.concepts.reduce((total, concept) => total + concept.lessons.length, 0);
+}
+
+/* ---------- small DOM helpers ---------- */
+
+function textInput(placeholder, listId) {
+  const input = element('input');
+  input.type = 'text';
+  input.maxLength = 80;
+  input.placeholder = placeholder;
+  if (listId) input.setAttribute('list', listId);
+  return input;
+}
+
+/* A <datalist> of subject names, so "new chapter" can go into an existing or a new subject. */
+function subjectSuggestions() {
+  const list = element('datalist');
+  list.id = 'subject-suggestions';
+  state.library.subjects.forEach((subject) => {
+    const option = element('option');
+    option.value = subject.name;
+    list.appendChild(option);
+  });
+  return list;
+}
+
+function folder(className, id, openByDefault) {
+  const details = element('details', className);
+  details.open = id in openFolders ? openFolders[id] : openByDefault;
+  details.addEventListener('toggle', () => {
+    openFolders[id] = details.open;
+    store.set('libraryOpen', openFolders);
+  });
+  return details;
+}
+
+/* ---------- rename in place (double-click a name) ---------- */
+const DOUBLE_CLICK_WAIT_MS = 250;
+
+/* `getId` is a function so a name element that outlives its item (the notes page title)
+   always renames whatever it currently shows. `afterRename` runs once the server agreed. */
+export function makeRenamable(nameElement, kind, getId, afterRename) {
+  nameElement.title = `${nameElement.textContent} · double-click to rename`;
+
+  /* In the rail the name sits inside a folder's <summary>, where a click opens/closes the folder.
+     Toggling on the first click would shift the list under the cursor, and the second click of a
+     double-click would land on a different row. So, like a file explorer, a click on the name
+     waits a moment and only toggles if no second click follows. */
+  let pendingToggle = null;
+  nameElement.addEventListener('click', (event) => {
+    const folderElement = nameElement.closest('summary') && nameElement.closest('details');
+    if (!folderElement) return;
+    event.preventDefault();
+    clearTimeout(pendingToggle);
+    if (event.detail >= 2) return;
+    pendingToggle = setTimeout(() => (folderElement.open = !folderElement.open), DOUBLE_CLICK_WAIT_MS);
+  });
+
+  nameElement.addEventListener('dblclick', (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    clearTimeout(pendingToggle);
+    window.getSelection().removeAllRanges(); /* a double-click also selects the word */
+    startRename(nameElement, kind, getId(), afterRename);
+  });
+}
+
+function startRename(nameElement, kind, id, afterRename) {
+  const currentName = nameElement.textContent;
+  /* a draggable parent would swallow text selection inside the field */
+  const draggableParent = nameElement.closest('[draggable="true"]');
+  if (draggableParent) draggableParent.draggable = false;
+
+  const input = element('input', 'rename-input');
+  input.type = 'text';
+  input.maxLength = 80;
+  input.value = currentName;
+  input.setAttribute('aria-label', `Rename ${kind}`);
+  const row = nameElement.closest('summary');
+  if (row) row.classList.add('renaming'); /* hide counts and icons so the field gets the whole row */
+  nameElement.replaceWith(input);
+  input.focus();
+  input.select();
+
+  let finished = false;
+  const finish = async (save) => {
+    if (finished) return; /* removing the field fires blur, which would finish a second time */
+    finished = true;
+    const newName = input.value.trim();
+    if (row) row.classList.remove('renaming');
+    input.replaceWith(nameElement);
+    if (draggableParent) draggableParent.draggable = true;
+    if (!save || !newName || newName === currentName) return;
+    nameElement.textContent = newName; /* show it right away; undone below if the server refuses */
+    try {
+      applyLibrary(await post('/api/library/rename', { kind, id, name: newName }));
+      if (afterRename) afterRename();
+    } catch (error) {
+      nameElement.textContent = currentName;
+      complain(error.message);
+    }
+  };
+
+  input.addEventListener('keydown', (event) => {
+    event.stopPropagation(); /* keep lesson shortcuts (arrows, space) out of the field */
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      finish(true);
+    } else if (event.key === 'Escape') {
+      event.preventDefault();
+      finish(false);
+    }
+  });
+  /* inside <summary>, a click or a released Space would also open/close the folder */
+  input.addEventListener('keyup', (event) => {
+    event.stopPropagation();
+    event.preventDefault();
+  });
+  input.addEventListener('click', (event) => {
+    event.stopPropagation();
+    event.preventDefault();
+  });
+  input.addEventListener('blur', () => finish(true));
+}
+
+/* ---------- drag and drop ---------- */
+/* Lessons, concepts, chapters and subjects carry {kind, id}; a drop target turns that into the
+   request for /api/library/move (or null if it does not take that kind). */
+const libraryDragAndDrop = createDragAndDrop('hist', (drop) => changeLibrary(() => post('/api/library/move', drop.request)));
+const makeDropTarget = libraryDragAndDrop.makeDropTarget;
+
+function makeDraggable(node, kind, id) {
+  libraryDragAndDrop.makeDraggable(node, { kind, id }, { data: id });
+}
+
+/* ---------- "File under" dropdowns ---------- */
+const NEW_CHAPTER = 'new-chapter';
+const NEW_CONCEPT_PREFIX = 'new-concept:';
+
+/* Where should a lesson go? Concepts grouped by "Subject › Chapter", plus new concept / new chapter.
+   Returns a node whose resolveConceptId() creates what is needed and gives the concept id. */
+export function conceptPicker(selectedConceptId) {
+  const wrapper = element('div', 'formfields');
+  const select = element('select');
+  select.setAttribute('aria-label', 'Concept');
+  state.library.subjects.forEach((subject) => {
+    subject.chapters.forEach((chapter) => {
+      const group = element('optgroup');
+      group.label = `${subject.name} › ${chapter.name}`;
+      chapter.concepts.forEach((concept) => {
+        const option = element('option', '', concept.name);
+        option.value = concept.id;
+        option.selected = concept.id === selectedConceptId;
+        group.appendChild(option);
+      });
+      const newConcept = element('option', '', `＋ New concept in ${chapter.name}…`);
+      newConcept.value = NEW_CONCEPT_PREFIX + chapter.id;
+      group.appendChild(newConcept);
+      select.appendChild(group);
+    });
+  });
+  const newChapter = element('option', '', '＋ New chapter…');
+  newChapter.value = NEW_CHAPTER;
+  select.appendChild(newChapter);
+
+  const subjectName = textInput('Subject (existing or new)', 'subject-suggestions');
+  const chapterName = textInput('New chapter name, e.g. Transport Layer');
+  const conceptName = textInput('New concept name, e.g. TCP Flow Control');
+  const showNameFields = () => {
+    subjectName.hidden = chapterName.hidden = select.value !== NEW_CHAPTER;
+    conceptName.hidden = !(select.value === NEW_CHAPTER || select.value.startsWith(NEW_CONCEPT_PREFIX));
+  };
+  select.addEventListener('change', showNameFields);
+  showNameFields();
+  wrapper.append(select, subjectName, chapterName, conceptName, subjectSuggestions());
+
+  wrapper.resolveConceptId = async () => {
+    const value = select.value;
+    if (value !== NEW_CHAPTER && !value.startsWith(NEW_CONCEPT_PREFIX)) return value;
+    const name = conceptName.value.trim();
+    if (!name) throw new Error('Give the new concept a name first ✎');
+    let body;
+    if (value === NEW_CHAPTER) {
+      body = { name, chapter_name: chapterName.value.trim(), subject_name: subjectName.value.trim() };
+      if (!body.subject_name || !body.chapter_name) throw new Error('Fill in the subject and the chapter ✎');
+    } else {
+      body = { name, chapter_id: value.slice(NEW_CONCEPT_PREFIX.length) };
+    }
+    return (await post('/api/library/concepts', body)).concept_id;
+  };
+  return wrapper;
+}
+
+/* Where should a concept go? Chapters grouped by subject, plus "new chapter".
+   Returns a node whose moveRequest(conceptId) gives the body for /api/library/move. */
+export function chapterPicker(selectedChapterId) {
+  const wrapper = element('div', 'formfields');
+  const select = element('select');
+  select.setAttribute('aria-label', 'Chapter');
+  state.library.subjects.forEach((subject) => {
+    const group = element('optgroup');
+    group.label = subject.name;
+    subject.chapters.forEach((chapter) => {
+      const option = element('option', '', chapter.name);
+      option.value = chapter.id;
+      option.selected = chapter.id === selectedChapterId;
+      group.appendChild(option);
+    });
+    select.appendChild(group);
+  });
+  const newChapter = element('option', '', '＋ New chapter…');
+  newChapter.value = NEW_CHAPTER;
+  select.appendChild(newChapter);
+
+  const subjectName = textInput('Subject (existing or new)', 'subject-suggestions');
+  const chapterName = textInput('New chapter name');
+  const showNameFields = () => (subjectName.hidden = chapterName.hidden = select.value !== NEW_CHAPTER);
+  select.addEventListener('change', showNameFields);
+  showNameFields();
+  wrapper.append(select, subjectName, chapterName, subjectSuggestions());
+
+  wrapper.selectedChapterId = () => (select.value === NEW_CHAPTER ? null : select.value);
+  wrapper.moveRequest = (conceptId) => {
+    if (select.value !== NEW_CHAPTER) return { kind: 'concept', id: conceptId, to: select.value };
+    const request = {
+      kind: 'concept',
+      id: conceptId,
+      new_chapter: chapterName.value.trim(),
+      subject_name: subjectName.value.trim(),
+    };
+    if (!request.new_chapter || !request.subject_name) throw new Error('Fill in the subject and the chapter ✎');
+    return request;
+  };
+  return wrapper;
+}
+
+async function openLessonMenu(lesson, concept) {
+  const body = element('div');
+  let picker = null;
+  if (concept) {
+    picker = conceptPicker(concept.id);
+    body.append(element('label', 'formlabel', 'File under'), picker);
+  } else {
+    body.appendChild(element('p', 'formnote', 'Reviews and tests stay with their subject.'));
+  }
+  const choice = await formDialog({
+    title: lesson.title || 'Lesson',
+    body,
+    okLabel: concept ? 'Move' : 'Close',
+    dangerLabel: 'Delete lesson',
+  });
+  if (choice === 'danger') return deleteLesson(lesson);
+  if (choice !== 'ok' || !concept) return;
+  try {
+    const conceptId = await picker.resolveConceptId();
+    if (conceptId === concept.id) return loadLibrary();
+    await changeLibrary(() => post('/api/library/move', { kind: 'lesson', id: lesson.id, to: conceptId }));
+  } catch (error) {
+    complain(error.message);
+    await loadLibrary();
+  }
+}
+
+async function deleteLesson(lesson) {
+  if (!(await ask(`Delete "${lesson.title || 'this lesson'}"?`, 'Delete'))) return;
+  try {
+    await api('/api/sessions/' + lesson.id, { method: 'DELETE' });
+    if (lesson.id === state.sessionId) onLessonDeleted();
+    await loadLibrary();
+    window.dispatchEvent(new Event('library-changed'));
+  } catch (error) {
+    complain(error.message);
+  }
+}
+
+/* ---------- rendering ---------- */
+function notesLink(chapter, concept) {
+  const link = element('a', 'nlink', '📝');
+  link.href = '#/notes/' + chapter.id + (concept ? '/' + concept.id : '');
+  link.title = concept ? `TL;DR notes for ${concept.name}` : `TL;DR notes for the chapter ${chapter.name}`;
+  link.setAttribute('aria-label', link.title);
+  /* a link inside <summary> must not also open/close the folder */
+  link.addEventListener('click', (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    nav(link.getAttribute('href'));
+  });
+  if (state.notesChapterId === chapter.id && (!concept || state.notesConceptId === concept.id)) {
+    link.classList.add('active');
+  }
+  return link;
+}
+
+function lessonRow(lesson, concept, icon) {
+  const row = element('div', 'hist' + (lesson.id === state.sessionId ? ' active' : ''));
+  const openButton = element('button', 't', (icon ? icon + ' ' : '') + (lesson.title || 'Untitled lesson'));
+  openButton.type = 'button';
+  openButton.title = lesson.title || '';
+  if (lesson.best) openButton.appendChild(element('span', 'bst', ' ★' + lesson.best));
+  openButton.onclick = () => nav('#/lesson/' + lesson.id);
+
+  const menuButton = element('button', 'x', '⋯');
+  menuButton.type = 'button';
+  menuButton.title = concept ? 'Move or delete' : 'Delete';
+  menuButton.setAttribute('aria-label', 'Lesson options: move or delete');
+  menuButton.onclick = () => openLessonMenu(lesson, concept);
+
+  row.append(openButton, menuButton);
+  if (concept) {
+    makeDraggable(row, 'lesson', lesson.id);
+    makeDropTarget(row, (item) =>
+      item.kind === 'lesson' && item.id !== lesson.id
+        ? { placement: 'before', request: { kind: 'lesson', id: item.id, to: concept.id, before: lesson.id } }
+        : null,
+    );
+  }
+  return row;
+}
+
+function notesBadge(concept) {
+  if (concept.writing) return element('span', 'nbadge writing', '✎');
+  if (concept.notes === 'stale') return element('span', 'nbadge stale', '•');
+  return null;
+}
+
+/* Concepts planned from lecture slides have no lesson until the student opens them. */
+export function buildConceptLesson(concept) {
+  generateSession(
+    `/api/concepts/${concept.id}/build`,
+    {},
+    `Net-san is turning your slides (${concept.source.slides}) into a lesson… (a minute or two)`,
+  );
+}
+
+function buildButton(concept) {
+  const row = element('button', 'buildrow', `▶ Build lesson · slides ${concept.source.slides}`);
+  row.type = 'button';
+  row.title = `Net-san builds this lesson from “${concept.source.deck}”, slides ${concept.source.slides}`;
+  row.onclick = () => buildConceptLesson(concept);
+  return row;
+}
+
+function conceptFolder(concept, chapter) {
+  const containsOpenItem =
+    concept.lessons.some((lesson) => lesson.id === state.sessionId) || state.notesConceptId === concept.id;
+  const details = folder('concept', concept.id, false);
+  if (containsOpenItem) details.open = true;
+
+  const summary = element('summary');
+  if (concept.source && !concept.lessons.length) {
+    const marker = element('span', 'unbuilt', '○');
+    marker.title = 'Not built yet: open it to build the lesson from your slides';
+    summary.appendChild(marker);
+  }
+  const name = element('span', 'nm', concept.name);
+  makeRenamable(name, 'concept', () => concept.id);
+  summary.appendChild(name);
+  const badge = notesBadge(concept);
+  if (badge) summary.appendChild(badge);
+  summary.append(notesLink(chapter, concept), element('span', 'n', String(concept.lessons.length)));
+  makeDraggable(summary, 'concept', concept.id);
+  makeDropTarget(summary, (item) => {
+    if (item.kind === 'lesson') {
+      return { placement: 'into', request: { kind: 'lesson', id: item.id, to: concept.id } };
+    }
+    if (item.kind === 'concept' && item.id !== concept.id) {
+      return { placement: 'before', request: { kind: 'concept', id: item.id, to: chapter.id, before: concept.id } };
+    }
+    return null;
+  });
+  details.appendChild(summary);
+
+  concept.lessons.forEach((lesson) => details.appendChild(lessonRow(lesson, concept)));
+  if (!concept.lessons.length && concept.source) details.appendChild(buildButton(concept));
+  else if (!concept.lessons.length) details.appendChild(element('div', 'empty-chap', 'Empty: drag lessons here'));
+  return details;
+}
+
+function chapterFolder(chapter, subject) {
+  const containsOpenItem =
+    chapter.id === state.notesChapterId ||
+    chapter.concepts.some((concept) => concept.lessons.some((lesson) => lesson.id === state.sessionId));
+  const details = folder('chap', chapter.id, true);
+  if (containsOpenItem) details.open = true;
+
+  const summary = element('summary');
+  const name = element('span', 'nm', chapter.name);
+  makeRenamable(name, 'chapter', () => chapter.id);
+  summary.append(
+    name,
+    notesLink(chapter, null),
+    element('span', 'n', String(chapterLessonCount(chapter))),
+  );
+  makeDraggable(summary, 'chapter', chapter.id);
+  makeDropTarget(summary, (item) => {
+    if (item.kind === 'concept') {
+      return { placement: 'into', request: { kind: 'concept', id: item.id, to: chapter.id } };
+    }
+    if (item.kind === 'chapter' && item.id !== chapter.id) {
+      return { placement: 'before', request: { kind: 'chapter', id: item.id, to: subject.id, before: chapter.id } };
+    }
+    return null;
+  });
+  details.appendChild(summary);
+
+  /* A chapter holding just one concept of the same name ("Binary Search › Binary Search") is shown
+     as one row: the concept's lessons sit directly under the chapter. */
+  const onlyConcept = chapter.concepts.length === 1 ? chapter.concepts[0] : null;
+  if (onlyConcept && onlyConcept.name.trim().toLowerCase() === chapter.name.trim().toLowerCase()) {
+    details.classList.add('merged');
+    if (onlyConcept.source && !onlyConcept.lessons.length) summary.prepend(element('span', 'unbuilt', '○'));
+    const badge = notesBadge(onlyConcept);
+    if (badge) name.after(badge);
+    const lessonDrop = (item) =>
+      item.kind === 'lesson' ? { placement: 'into', request: { kind: 'lesson', id: item.id, to: onlyConcept.id } } : null;
+    makeDropTarget(details, lessonDrop);
+    onlyConcept.lessons.forEach((lesson) => details.appendChild(lessonRow(lesson, onlyConcept)));
+    if (!onlyConcept.lessons.length && onlyConcept.source) details.appendChild(buildButton(onlyConcept));
+    else if (!onlyConcept.lessons.length) details.appendChild(element('div', 'empty-chap', 'Empty: drag lessons here'));
+    return details;
+  }
+  chapter.concepts.forEach((concept) => details.appendChild(conceptFolder(concept, chapter)));
+  return details;
+}
+
+function subjectFolder(subject, index, subjectCount) {
+  const openFiling = findLessonFiling(state.sessionId);
+  const containsOpenItem =
+    subject.chapters.some((chapter) => chapter.id === state.notesChapterId) ||
+    !!(openFiling && openFiling.subject.id === subject.id);
+  const details = folder('subj', subject.id, subjectCount < 4);
+  if (containsOpenItem) details.open = true;
+
+  const summary = element('summary');
+  const dot = element('span', 'dot', SUBJECT_ICONS[index % SUBJECT_ICONS.length]);
+  dot.style.background = SUBJECT_COLORS[index % SUBJECT_COLORS.length];
+  const lessonCount = subject.chapters.reduce((total, chapter) => total + chapterLessonCount(chapter), 0);
+  const name = element('span', 'nm', subject.name);
+  makeRenamable(name, 'subject', () => subject.id);
+  summary.append(dot, name, element('span', 'n', String(lessonCount)));
+  makeDraggable(summary, 'subject', subject.id);
+  makeDropTarget(summary, (item) => {
+    if (item.kind === 'chapter') {
+      return { placement: 'into', request: { kind: 'chapter', id: item.id, to: subject.id } };
+    }
+    if (item.kind === 'subject' && item.id !== subject.id) {
+      return { placement: 'before', request: { kind: 'subject', id: item.id, before: subject.id } };
+    }
+    return null;
+  });
+  details.appendChild(summary);
+
+  subject.chapters.forEach((chapter) => details.appendChild(chapterFolder(chapter, subject)));
+  if (subject.studies.length) {
+    const studies = element('div', 'studies');
+    studies.appendChild(element('h3', '', 'Tests & reviews'));
+    subject.studies.forEach((study) => studies.appendChild(lessonRow(study, null, STUDY_ICONS[study.kind])));
+    details.appendChild(studies);
+  }
+  return details;
+}
+
+export function renderLibrary() {
+  const rail = $('hist');
+  rail.innerHTML = '';
+  const subjects = state.library.subjects;
+  if (!subjects.length) {
+    rail.appendChild(
+      element(
+        'div',
+        'empty-lib',
+        'Your lessons will be filed here by subject, chapter and concept, each concept with its own TL;DR notes. Net-san organizes them for you ✿',
+      ),
+    );
+    return;
+  }
+  subjects.forEach((subject, index) => rail.appendChild(subjectFolder(subject, index, subjects.length)));
+  const activeRow = rail.querySelector('.hist.active, .nlink.active');
+  if (activeRow) activeRow.scrollIntoView({ block: 'nearest' });
+}
+
+/* ---------- the rail below 1100px: the library opens as a drawer ---------- */
+const rail = document.querySelector('main > aside');
+function setDrawer(open) {
+  rail.classList.toggle('open', open);
+  $('railtoggle').setAttribute('aria-expanded', String(open));
+  $('railtoggle').textContent = open ? '✕' : '📚';
+}
+$('railtoggle').onclick = (event) => {
+  event.stopPropagation();
+  setDrawer(!rail.classList.contains('open'));
+};
+window.addEventListener('hashchange', () => setDrawer(false));
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && rail.classList.contains('open')) setDrawer(false);
+});
+document.addEventListener('click', (event) => {
+  if (rail.classList.contains('open') && !rail.contains(event.target) && !event.target.closest('dialog')) setDrawer(false);
+});

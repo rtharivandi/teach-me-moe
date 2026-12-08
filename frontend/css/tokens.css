@@ -1,0 +1,85 @@
+/* tokens.css — Design tokens: @font-face declarations and every :root custom property.
+   Part of frontend/css/. Loaded in the order listed in index.html. */
+/* Fonts: the free Mochiy Pop One (headings) and BIZ UDPGothic (body) come from Google Fonts (index.html).
+   FOT-Yuruka Std and ATTF ShinGo are the owner's commercial fonts: used first when frontend/fonts/ has them
+   on this computer, never published (.gitignore); everyone else gets the free pair. */
+@font-face {
+  font-family: "FOT-Yuruka Std";
+  src: local("FOT-Yuruka Std"),local("FOT-Yuruka-Std"),url("/fonts/fot-yuruka-std.woff2?v=3") format("woff2"),url("/fonts/fot-yuruka-std.ttf") format("truetype"),url("/fonts/FOT-Yuruka-Std.otf") format("opentype");
+  font-display: swap;
+}
+
+/* ATTF Shin Go ships U+2014 (em dash) and U+2312 (arc) pointing at the glyphs for
+   the combining marks U+0336/U+0361, which are GDEF-classed as Marks. Browsers
+   zero a mark's advance, so the dash painted a full-em bar on top of the next
+   word (read as a strikethrough). Fixed inside the font file itself: those two
+   codepoints now use dedicated Base glyphs (backup in font-backups/). If the
+   font is ever replaced, re-check that em dashes still take up width. */
+@font-face {
+  font-family: "ATTF ShinGo";
+  src: url("/fonts/ATTFShinGoProRegular.woff2?v=3") format("woff2"),url("/fonts/ATTFShinGoProRegular.ttf?v=2") format("truetype");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+/* The body and heading fonts draw "~" as a small raised tilde ("Haiii˜"). This face covers ONLY
+   U+007E and puts the tilde from a system font first in the stacks below; nothing else changes. */
+@font-face {
+  font-family: "Tilde Fix";
+  src: local("Helvetica Neue"),local("HelveticaNeue"),local("Arial"),local("ArialMT"),local("Helvetica");
+  unicode-range: U+007E;
+}
+
+:root {
+  --pink: #ffd3e2;
+  --pink2: #ffadc9;
+  --rose: #ee5d94;
+  --rose-d: #b93a6b;
+  --ink: #5b2745;
+  --cream: #fff8fb;
+  /* secondary text: 5.4:1 on #fff, 4.6:1 on --cream (WCAG AA for body text) */
+  --ink-2: #7a4a63;
+  /* spacing scale — 4px base. Every gap/padding below uses these. */
+  /* Net-san's picture ends at her waist. Wherever she stands beside a page, that cut sits this far
+     below an edge that hides it (the window's bottom, or the bottom of the Home card), deep enough
+     that her hop animation never lifts it into view. --net-drop pulls her down through the page's
+     bottom padding to the window edge. */
+  --net-sink: 32px;
+  --net-drop: calc(-1 * (var(--s5) + var(--net-sink)));
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 20px;
+  --s6: 24px;
+  --s7: 32px;
+  --s8: 40px;
+  /* radii */
+  --r-sm: 12px;
+  --r-md: 16px;
+  --r-lg: 20px;
+  --r-xl: 22px;
+  --r-pill: 999px;
+  /* elevation: flat "sticker" drop for buttons, card shadow for surfaces */
+  --sh-btn: 0 4px 0 var(--rose-d);
+  --sh-btn-ghost: 0 4px 0 var(--pink2);
+  --sh-card: 0 5px 0 var(--pink2),0 10px 24px rgba(190,70,120,.10);
+  --focus-ring: 0 0 0 4px rgba(238,93,148,.18);
+  /* type scale */
+  --fs-xs: 11px;
+  --fs-sm: 13px;
+  --fs-md: 15px;
+  --fs-lg: 17px;
+  --fs-xl: 22px;
+  --mint: #8fe5c9;
+  --mint-d: #2f3130;
+  --lav: #c9b6ff;
+  --butter: #ffe58a;
+  --board: #2a5444;
+  --board-d: #1c3b2f;
+  --wood: #c8955f;
+  --wood-d: #9c6d3e;
+  --yuruka: "Tilde Fix","FOT-Yuruka Std","Mochiy Pop One",system-ui,sans-serif;
+  --body: "Tilde Fix","ATTF ShinGo","BIZ UDPGothic",system-ui,sans-serif;
+  --chalk: "Klee One",cursive;
+}

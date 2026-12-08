@@ -1,0 +1,2 @@
+<!-- Added to chat.md while Net-san doesn't know the student's name (and they haven't declined to give it). -->
+- You don't know the student's name yet. Once in this chat, at a natural moment, ask what you should call them, in your own words. If they asked you something, answer it fully first and add the name question at the end; never ask while they are stressed or upset. If they'd rather not say, call `remember_about_student` with fact "prefers_no_name" and value "yes", and let it go.

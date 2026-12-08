@@ -1,0 +1,127 @@
+/* board.js — the blackboard of a lesson: one block per step (a formula, a drawing, Markdown or a live
+   engine), built up step by step. Moving forward on the same page only appends, so engines already on
+   the board keep running with the student's settings. */
+import { mountEngine } from './engines.js';
+import { engineOptions } from './questions.js';
+import { latexToHtml, markdownToHtml } from './render.js';
+import { EXAMPLES, state } from './state.js';
+import { $, clean, pictureCard } from './util.js';
+
+/* Turn one lesson step into a blackboard block (latex / svg / markdown / engine / a real picture). */
+export function renderItem(step) {
+  const item = document.createElement('div');
+  item.className = 'item';
+
+  if (step.format === 'engine' && step.engine) {
+    item.classList.add('engine-item');
+    const stage = document.createElement('div');
+    item.appendChild(stage);
+    mountEngine(stage, step.engine.name, step.engine.params, engineOptions(step));
+    const expand = document.createElement('button');
+    expand.type = 'button';
+    expand.className = 'engine-expand';
+    expand.textContent = '⤢ Bigger';
+    expand.title = 'Open this interactive picture in a big window';
+    expand.onclick = () => openEngineBig(step);
+    item.appendChild(expand);
+  } else if (step.format === 'image' && step.image) {
+    item.classList.add('photo-item');
+    item.appendChild(pictureCard(step.image, 'photo'));
+  } else {
+    try {
+      if (step.format === 'latex' && window.katex) {
+        item.innerHTML = latexToHtml(step.body);
+      } else if (step.format === 'svg') {
+        item.innerHTML = clean(step.body);
+      } else {
+        item.innerHTML = markdownToHtml(step.body);
+      }
+      if (!item.innerHTML && step.body) item.textContent = step.body;
+    } catch (renderError) {
+      /* fall back to the raw body if a formula or markup fails to render */
+      item.textContent = step.body;
+    }
+  }
+
+  if (step.caption) {
+    const caption = document.createElement('small');
+    caption.textContent = step.caption;
+    item.appendChild(caption);
+  }
+  return item;
+}
+
+/* The same engine, big, in a dialog (for small windows). Exploring only: no challenge there. */
+function openEngineBig(step) {
+  const dialog = $('enginedlg');
+  const stage = document.createElement('div');
+  $('enginebig').replaceChildren(stage);
+  dialog.showModal();
+  mountEngine(stage, step.engine.name, step.engine.params, {});
+}
+$('engineclose').onclick = () => $('enginedlg').close();
+
+/* The empty board before a lesson: suggested topics. */
+export function welcome() {
+  const board = $('board');
+  board.innerHTML =
+    '<div class="welcome"><div class="big">Welcome, student! ✿</div><div>Type a topic above, or pick one of these:</div><div class="chips" id="chips"></div></div>';
+  EXAMPLES.forEach((topic) => {
+    const chip = document.createElement('button');
+    chip.type = 'button';
+    chip.textContent = topic;
+    chip.onclick = () => {
+      $('topic').value = topic;
+      $('start').requestSubmit();
+    };
+    $('chips').appendChild(chip);
+  });
+}
+
+/* Which step ids are on the board right now, in order. */
+let boardStepIds = [];
+
+const hasBoardContent = (step) => step.body || (step.format === 'engine' && step.engine) || (step.format === 'image' && step.image);
+
+/* Which board a step is written on: its lesson page, or its own raised-hand answer (every answer
+   starts on a clean board, and the lesson page never shows the answers asked on it). */
+const boardOf = (step) => step._detourId || 'page ' + step._page;
+
+/* Draws the board as it looks at step `lastIndex`: its board's steps from the last "replace" up to it. */
+export function paintBoard(lastIndex, animateLast) {
+  const board = $('board');
+  const shownBoard = boardOf(state.steps[lastIndex]);
+  const onShownBoard = (index) => boardOf(state.steps[index]) === shownBoard;
+  let firstIndex = -1;
+  for (let index = 0; index <= lastIndex; index++) {
+    if (!onShownBoard(index)) continue;
+    if (firstIndex < 0 || state.steps[index].action === 'replace') firstIndex = index;
+  }
+  const wantedIndexes = [];
+  for (let index = firstIndex; index <= lastIndex; index++) {
+    if (onShownBoard(index) && hasBoardContent(state.steps[index])) wantedIndexes.push(index);
+  }
+  const wantedIds = wantedIndexes.map((index) => state.steps[index]._id);
+
+  const onlyAppending =
+    boardStepIds.length > 0 &&
+    boardStepIds.length <= wantedIds.length &&
+    boardStepIds.every((stepId, position) => wantedIds[position] === stepId) &&
+    board.querySelectorAll(':scope > .item').length === boardStepIds.length;
+  if (!onlyAppending) {
+    board.innerHTML = '';
+    boardStepIds = [];
+  }
+  wantedIndexes.slice(boardStepIds.length).forEach((index) => {
+    const item = renderItem(state.steps[index]);
+    if (!(animateLast && index === lastIndex)) item.style.animation = 'none';
+    board.appendChild(item);
+  });
+  boardStepIds = wantedIds;
+  board.scrollTop = board.scrollHeight;
+}
+
+/* Step ids repeat across lessons ("1.0"...), so a new lesson must never append to the old board. */
+export function clearBoardMemory() {
+  boardStepIds = [];
+}

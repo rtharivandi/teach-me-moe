@@ -1,0 +1,70 @@
+/* responsive.css — Breakpoints. Must load last so media rules win over the base rules above.
+   Part of frontend/css/. Loaded in the order listed in index.html. */
+@media(max-width:1180px) {
+  .hero {
+    grid-template-columns: minmax(0,1fr) 170px;
+  }
+  .hero .nsprite {
+    max-height: 210px;
+  }
+  /* 2x2 tiles instead of a 3+1 orphan row */
+  .tiles {
+    grid-template-columns: repeat(2,minmax(0,1fr));
+  }
+}
+
+@media(max-width:1120px) {
+  header {
+    gap: var(--s3);
+  }
+  .logo h1 {
+    font-size: 1.5rem;
+  }
+}
+
+@media(max-width:760px) {
+  header {
+    flex-wrap: wrap;
+    row-gap: var(--s2);
+  }
+}
+
+@media(max-width:1040px) {
+  .hero {
+    grid-template-columns: 1fr;
+  }
+  .hero .sbox {
+    display: none;
+  }
+}
+
+@media(max-width:760px) {
+  .tiles {
+    grid-template-columns: 1fr;
+  }
+  .tiles .tile.cont {
+    grid-column: auto;
+  }
+}
+
+@media(max-width:900px) {
+  body {
+    overflow: auto;
+  }
+  main {
+    grid-template-columns: 1fr;
+  }
+  aside {
+    max-height: 210px;
+  }
+  .stage {
+    grid-template-columns: 1fr!important;
+  }
+  #spritebox {
+    display: none;
+  }
+  #board {
+    min-height: 260px;
+    padding-right: 1.4rem!important;
+  }
+}

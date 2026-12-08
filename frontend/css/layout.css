@@ -1,0 +1,545 @@
+/* layout.css — App shell: header + logo, nav, view/page containers, main grid, library rail.
+   Part of frontend/css/. Loaded in the order listed in index.html. */
+/* header */
+header {
+  display: flex;
+  align-items: center;
+  gap: var(--s5);
+  padding: var(--s3) var(--s5);
+  flex-wrap: nowrap;
+  min-height: 72px;
+}
+
+.logo {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  flex: none;
+  text-decoration: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.logo .mark {
+  width: 2.6rem;
+  height: 2.6rem;
+  border-radius: 50%;
+  background: var(--rose);
+  display: grid;
+  place-items: center;
+  color: #fff;
+  font-size: 1.4rem;
+  border: 3px solid #fff;
+  box-shadow: 0 3px 0 var(--rose-d);
+  transform: rotate(-8deg);
+}
+
+.logo h1 {
+  margin: 0;
+  font-family: var(--yuruka);
+  font-weight: 400;
+  font-size: 1.75rem;
+  line-height: 1;
+  color: var(--rose);
+  letter-spacing: .01em;
+  white-space: nowrap;
+  text-shadow: 2px 2px 0 #fff,4px 4px 0 var(--pink2);
+}
+
+.logo small {
+  display: block;
+  font-size: 11px;
+  letter-spacing: .14em;
+  color: var(--rose-d);
+  opacity: .85;
+  margin-top: var(--s1);
+}
+
+.grow {
+  flex: 1;
+}
+
+/* nav, views, pages */
+a.logo:hover .mark {
+  transform: rotate(8deg) scale(1.06);
+}
+
+.logo .mark {
+  transition: transform .2s;
+}
+
+nav {
+  display: flex;
+  gap: var(--s2);
+  flex: none;
+}
+
+nav button {
+  padding: 7px var(--s4);
+  font-size: var(--fs-sm);
+}
+
+nav button.on {
+  background: var(--rose);
+  color: #fff;
+  box-shadow: var(--sh-btn);
+}
+
+.view {
+  min-width: 0;
+  min-height: 0;
+}
+
+.view:not(.active) {
+  display: none!important;
+}
+
+.view.active {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+}
+
+main.nosb {
+  grid-template-columns: minmax(0,1fr);
+}
+
+main.nosb aside {
+  display: none;
+}
+
+.page {
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 0 2px var(--s2);
+}
+
+/* layout */
+main {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 300px minmax(0,1fr);
+  gap: var(--s4);
+  padding: 0 var(--s5) var(--s5);
+}
+
+aside {
+  padding: var(--s4);
+  overflow: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+}
+
+aside h2 {
+  margin: 0 0 var(--s3);
+  font-family: var(--yuruka);
+  font-weight: 400;
+  font-size: 1.25rem;
+  color: var(--rose);
+}
+
+.subj {
+  border-radius: 16px;
+  margin-bottom: .35rem;
+  background: var(--cream);
+  border: 2px solid var(--pink);
+}
+
+.subj>summary {
+  list-style: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  padding: var(--s2) var(--s3);
+  font-weight: 800;
+  min-height: 40px;
+}
+
+.subj>summary::-webkit-details-marker {
+  display: none;
+}
+
+.subj>summary .dot {
+  width: 1.6rem;
+  height: 1.6rem;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: .85rem;
+  color: #fff;
+  flex: none;
+}
+
+.subj>summary .n {
+  margin-left: auto;
+  font-size: var(--fs-xs);
+  background: var(--pink);
+  color: #8c2b52;
+  padding: 2px 8px;
+  border-radius: var(--r-pill);
+  font-weight: 800;
+}
+
+.subj>summary::after {
+  content: "▸";
+  transition: transform .2s;
+  color: var(--rose-d);
+}
+
+.subj[open]>summary::after {
+  transform: rotate(90deg);
+}
+
+.topic {
+  padding: 0 var(--s2) var(--s2) var(--s3);
+}
+
+.topic h3 {
+  margin: var(--s3) 0 var(--s2);
+  font-size: var(--fs-xs);
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: var(--rose-d);
+  opacity: .9;
+}
+
+.hist {
+  display: flex;
+  gap: 0;
+  align-items: stretch;
+  margin-bottom: var(--s1);
+  background: #fff;
+  border-radius: var(--r-sm);
+  box-shadow: 0 2px 0 var(--pink2);
+  padding-right: var(--s1);
+}
+
+.hist .t {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  background: transparent;
+  color: var(--ink);
+  box-shadow: none;
+  border-radius: var(--r-sm);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  padding: var(--s2) var(--s3);
+  line-height: 1.3;
+}
+
+.hist.active {
+  background: var(--butter);
+  box-shadow: 0 2px 0 #e0bf4a;
+}
+
+.hist.active .t {
+  background: transparent;
+  box-shadow: none;
+}
+
+.hist .x {
+  padding: var(--s1) var(--s2);
+  background: transparent;
+  color: var(--ink-2);
+  box-shadow: none;
+  font-size: var(--fs-sm);
+  align-self: center;
+}
+
+.empty-lib {
+  font-size: var(--fs-sm);
+  color: var(--ink-2);
+  padding: var(--s2);
+  line-height: 1.5;
+}
+
+/* library rail: Subject > Chapter > Concept > lessons, with drag-and-drop rearranging (see js/library.js) */
+.libhint {
+  display: block;
+  margin: calc(-1 * var(--s2)) 0 var(--s2);
+  font-size: var(--fs-xs);
+  color: var(--ink-2);
+}
+
+.subj>summary[draggable=true],.chap>summary[draggable=true],.concept>summary[draggable=true],.hist[draggable=true] {
+  cursor: grab;
+}
+
+.chap {
+  margin: var(--s1) var(--s1) var(--s1) var(--s2);
+}
+
+.chap>summary,.concept>summary {
+  list-style: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: var(--s1);
+  padding: var(--s1) var(--s2);
+  border-radius: var(--r-sm);
+}
+
+.chap>summary::-webkit-details-marker,.concept>summary::-webkit-details-marker {
+  display: none;
+}
+
+.chap>summary::before,.concept>summary::before {
+  content: "▸";
+  transition: transform .2s;
+  font-size: .75rem;
+  flex: none;
+}
+
+.chap[open]>summary::before,.concept[open]>summary::before {
+  transform: rotate(90deg);
+}
+
+.chap>summary {
+  font-size: var(--fs-xs);
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  font-weight: 800;
+  color: var(--rose-d);
+  min-height: 32px;
+}
+
+.concept {
+  margin: 0 0 2px var(--s3);
+}
+
+.concept>summary {
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  color: var(--ink);
+  min-height: 30px;
+}
+
+.concept>summary:hover,.chap>summary:hover {
+  background: rgba(255,255,255,.7);
+}
+
+.concept>summary::before {
+  color: var(--rose);
+}
+
+.chap>summary .nm,.concept>summary .nm {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chap>summary .n,.concept>summary .n {
+  font-size: var(--fs-xs);
+  color: var(--ink-2);
+  font-weight: 700;
+  min-width: 1ch;
+  text-align: right;
+}
+
+.nlink {
+  flex: none;
+  text-decoration: none;
+  font-size: .8rem;
+  padding: 0 3px;
+  border-radius: 6px;
+  opacity: .55;
+  filter: grayscale(.4);
+}
+
+.nlink:hover,.nlink:focus-visible,.nlink.active {
+  opacity: 1;
+  filter: none;
+  background: var(--butter);
+}
+
+.nbadge {
+  flex: none;
+  font-size: .85rem;
+  line-height: 1;
+}
+
+.nbadge.stale {
+  color: #e08a1e;
+}
+
+.nbadge.writing {
+  animation: think 1.2s ease-in-out infinite;
+}
+
+.concept .hist {
+  margin-left: var(--s4);
+}
+
+.empty-chap {
+  margin: 0 0 var(--s1) var(--s4);
+  font-size: var(--fs-xs);
+  color: var(--ink-2);
+  padding: var(--s1) var(--s3);
+}
+
+.studies {
+  padding: 0 var(--s2) var(--s2) var(--s3);
+}
+
+.studies h3 {
+  margin: var(--s3) 0 var(--s2);
+  font-size: var(--fs-xs);
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: #6b4fc4;
+}
+
+/* drop feedback: a bar above the item ("before") or a highlight on the folder ("into") */
+.dragging {
+  opacity: .45;
+}
+
+#hist .drop-before {
+  box-shadow: 0 -3px 0 var(--rose)!important;
+}
+
+#hist .drop-into {
+  background: var(--butter)!important;
+  outline: 2px dashed #e0bf4a;
+  outline-offset: -2px;
+}
+
+#hist.dragging-active .hist .t {
+  pointer-events: none;
+}
+
+/* drops land on the row, not on its button */
+.empty-lib.err {
+  color: #c0123f;
+  font-weight: 700;
+}
+
+/* in-place rename field (double-click a subject / chapter / concept name; js/library.js) */
+input.rename-input {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  height: 28px;
+  padding: 0 var(--s2);
+  font: inherit;
+  text-transform: none;
+  letter-spacing: normal;
+  color: var(--ink);
+  background: #fff;
+  border: 2px solid var(--rose);
+  border-radius: 8px;
+  box-shadow: var(--focus-ring);
+}
+
+.nm[title] {
+  cursor: text;
+}
+
+/* concepts planned from lecture slides that have no lesson yet (js/library.js) */
+.concept>summary .unbuilt {
+  flex: none;
+  color: var(--rose);
+  font-weight: 800;
+  font-size: .8rem;
+}
+
+.buildrow {
+  display: block;
+  width: calc(100% - var(--s4));
+  margin: 0 0 var(--s1) var(--s4);
+  padding: var(--s1) var(--s3);
+  text-align: left;
+  font-size: var(--fs-sm);
+  background: #fff;
+  color: var(--rose-d);
+  box-shadow: none;
+  border: 2px dashed var(--pink2);
+  border-radius: var(--r-sm);
+}
+
+.buildrow:hover:not(:disabled) {
+  background: var(--butter);
+  border-color: #e0bf4a;
+  color: var(--ink);
+}
+
+/* ---------- the library as a slim rail below 1100px (opens as a drawer) ---------- */
+.railtoggle {
+  display: none;
+}
+
+@media(max-width:1100px) {
+  main:not(.nosb) {
+    grid-template-columns: 52px minmax(0,1fr);
+  }
+  main:not(.nosb) aside {
+    position: relative;
+    padding: var(--s2) 4px;
+    overflow: hidden;
+    align-items: center;
+  }
+  main:not(.nosb) aside:not(.open)>:not(.railtoggle) {
+    display: none;
+  }
+  .railtoggle {
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    font-size: 1.2rem;
+    background: #fff;
+    box-shadow: 0 3px 0 var(--pink2);
+  }
+  main:not(.nosb) aside.open {
+    position: absolute;
+    z-index: 40;
+    top: 0;
+    left: var(--s5);
+    bottom: var(--s5);
+    width: min(320px,85vw);
+    padding: var(--s4);
+    overflow: auto;
+    align-items: stretch;
+    box-shadow: 0 10px 40px rgba(91,39,69,.28);
+  }
+  aside.open .railtoggle {
+    align-self: flex-end;
+  }
+}
+
+/* ---------- header: icon-only navigation when space is short ---------- */
+nav .ni {
+  margin-right: .3em;
+}
+
+@media(max-width:1100px) {
+  nav .nl {
+    display: none;
+  }
+  nav .ni {
+    margin: 0;
+  }
+  nav button {
+    padding: 6px 11px;
+  }
+}
+
+summary.renaming>:not(input) {
+  display: none;
+}
+
+summary.renaming::before {
+  display: none;
+}
+
+.chap.merged>.hist,.chap.merged>.empty-chap,.chap.merged>.buildrow {
+  margin-left: var(--s3);
+}

@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>teach-me-dot-moe</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&family=Klee+One:wght@400;600&family=Mochiy+Pop+One&display=swap" rel="stylesheet">
+<link rel="icon" type="image/png" sizes="32x32" href="/icons/icon-32.png?v=5">
+<link rel="icon" type="image/png" sizes="16x16" href="/icons/icon-16.png?v=5">
+<link rel="icon" type="image/png" sizes="48x48" href="/icons/icon-48.png?v=5">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=5">
+<link rel="shortcut icon" type="image/x-icon" href="/teachmoeicon.ico?v=5">
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/contrib/auto-render.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/marked/9.1.6/marked.min.js"></script>
+<link rel="stylesheet" href="/css/tokens.css?v=4">
+<link rel="stylesheet" href="/css/base.css?v=4">
+<link rel="stylesheet" href="/css/layout.css?v=4">
+<link rel="stylesheet" href="/css/components.css?v=4">
+<link rel="stylesheet" href="/css/home.css?v=4">
+<link rel="stylesheet" href="/css/chat.css?v=4">
+<link rel="stylesheet" href="/css/settings.css?v=4">
+<link rel="stylesheet" href="/css/cards.css?v=4">
+<link rel="stylesheet" href="/css/lesson.css?v=4">
+<link rel="stylesheet" href="/css/notes.css?v=4">
+<link rel="stylesheet" href="/css/slides.css?v=4">
+<link rel="stylesheet" href="/css/engines.css?v=4">
+<link rel="stylesheet" href="/css/fih.css?v=4">
+<link rel="stylesheet" href="/css/responsive.css?v=4">
+</head><body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <filter id="chalk" filterUnits="userSpaceOnUse" x="-100" y="-100" width="1400" height="1000">
+    <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="3" result="n"/>
+    <feDisplacementMap in="SourceGraphic" in2="n" scale="3.2" xChannelSelector="R" yChannelSelector="G" result="d"/>
+    <feTurbulence type="fractalNoise" baseFrequency="0.8" numOctaves="2" seed="8" result="g"/>
+    <feColorMatrix in="g" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -1.8 1.6" result="ga"/>
+    <feComposite in="d" in2="ga" operator="in"/>
+  </filter>
+  <filter id="wobble" filterUnits="userSpaceOnUse" x="-100" y="-100" width="1400" height="1000">
+    <feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="2" seed="5" result="n"/>
+    <feDisplacementMap in="SourceGraphic" in2="n" scale="1.8" xChannelSelector="R" yChannelSelector="G"/>
+  </filter>
+</defs></svg>
+<header>
+  <a class="logo" href="#/home" title="Home"><div class="mark">✿</div><div><h1>teachme.moe</h1><small>LEARN WITH NET-SAN</small></div></a>
+  <nav aria-label="Main"><button class="ghost" data-nav="#/home" type="button" title="Home"><span class="ni" aria-hidden="true">🏠</span><span class="nl">Home</span></button><button class="ghost" data-nav="#/chat" type="button" title="Chat"><span class="ni" aria-hidden="true">💬</span><span class="nl">Chat</span></button><button class="ghost" data-nav="#/cards" type="button" title="Cards"><span class="ni" aria-hidden="true">🃏</span><span class="nl">Cards</span></button><button class="ghost" data-nav="#/engines" type="button" title="Engines"><span class="ni" aria-hidden="true">🧪</span><span class="nl">Engines</span></button><button class="ghost" data-nav="#/settings" type="button" title="Settings"><span class="ni" aria-hidden="true">⚙</span><span class="nl">Settings</span></button></nav>
+  <div class="grow"></div>
+  <div id="pomo" class="card" role="timer" aria-label="Pomodoro timer">
+    <span id="pnote" role="status" aria-live="polite"></span>
+    <svg id="ring" viewBox="0 0 60 60"><circle class="bg" cx="30" cy="30" r="25"/><circle class="fg" cx="30" cy="30" r="25" stroke-dasharray="157.1" stroke-dashoffset="0"/><text id="pnum" x="30" y="31" text-anchor="middle" dominant-baseline="middle">1</text></svg>
+    <div id="ptext"><span id="pmode">Focus</span><span id="ptime">25:00</span></div>
+    <button id="pgo" type="button">Start</button><button id="preset" class="ghost" type="button" title="Reset">↺</button>
+
+  </div>
+</header>
+<main>
+  <aside class="card"><button id="railtoggle" class="railtoggle" type="button" title="My Library" aria-label="Open My Library" aria-expanded="false">📚</button><h2>📚 My Library</h2><small class="libhint">Drag to rearrange · double-click a name to rename · 📝 notes</small><div id="hist"></div></aside>
+  <section class="col view" id="v-lesson">
+    <form id="start" class="card"><input id="topic" type="text" maxlength="500" placeholder="What shall we learn today? ✿  e.g. How does TCP detect packet loss?" aria-label="Topic" required>
+      <button id="go" type="submit">Teach me! ✨</button></form>
+    <div class="ribbon"><a id="crumb"></a><span id="qabadge" hidden>✋ Your question</span><details id="sources" hidden><summary title="Pages Net-san checked for this lesson">🔎 Looked up</summary></details><span id="ptitle"></span><button id="newlesson" class="ghost" type="button" title="Start a new lesson">＋ New lesson</button></div>
+    <div class="stage">
+      <div id="msg" role="status" aria-live="polite"></div>
+      <div class="boardwrap"><div id="board" aria-label="Blackboard"></div><div class="tray"></div>
+        <div id="fcard" class="card" aria-live="polite">
+          <div id="fhistory"></div>
+          <span id="ftag">✎ Final question</span><div id="fprompt"></div>
+          <textarea id="fin" rows="5" maxlength="4000" placeholder="Type your answer in your own words… (Ctrl+Enter to submit)" aria-label="Your answer"></textarea>
+          <div id="fres"></div>
+          <div class="fact"><button id="fsubmit" type="button">Submit answer ✎</button><button id="fnew" class="ghost" type="button">Different question</button><button id="fback" class="ghost" type="button">◀ Back to lesson</button><button id="ffinish" class="ghost" type="button" hidden>Finish ✿</button><span id="fmsg" role="status"></span></div>
+        </div>
+        <div id="tcard" class="card" aria-live="polite"></div>
+      </div>
+      <div class="side">
+        <div id="qcard" class="card" aria-live="polite"><span id="qtag">✎ Question from Net-san</span><div id="qprompt"></div><div id="qopts"></div><div id="qfeed"></div></div>
+        <div id="spritebox"><div class="bubble" role="status" aria-live="polite"></div><img class="nsprite" id="sprite" alt="Net-san (click to poke her)" title="Poke Net-san!" tabindex="0" role="button" hidden></div>
+      </div>
+      <div id="prepare" hidden>
+        <img class="prepsprite" alt="" aria-hidden="true">
+        <div class="preptext"><div class="yuruka" id="preptitle">Net-san is preparing your lesson</div><div id="preptopic"></div><div id="prepstep"></div><div id="preptime"></div></div>
+      </div>
+    </div>
+    <div id="dlgwrap"><div id="name">Net-san</div><div id="dlg" class="card" tabindex="0" title="Click to skip typing / continue"></div><div id="kwcard" class="card" hidden></div></div>
+    <div id="controls">
+      <button id="first" class="ghost" disabled type="button" title="First page">⏮</button>
+      <button id="back" class="ghost" disabled type="button">◀ Back</button>
+      <button id="next" disabled type="button">Next ▶</button>
+      <button id="rejoin" class="ghost" type="button" hidden title="Leave this answer and continue the lesson">↩ Back to the lesson</button>
+      <div id="subway" aria-label="Lesson map: click a dot to jump"></div><span id="prog"></span>
+      <form id="askf"><input id="q" type="text" maxlength="2000" placeholder="✋ Raise your hand: ask Net-san anything…" aria-label="Question">
+      <button id="ask" class="ghost" type="submit" disabled>Ask</button></form>
+    </div>
+  </section>
+
+  <section class="view page" id="v-home">
+    <div class="hero card">
+      <div>
+        <h2 id="hgreet">Welcome back! ✿</h2>
+        <p>What would you like to learn today?</p>
+        <form id="hform"><input id="htopic" type="text" maxlength="500" placeholder="e.g. How does TCP detect packet loss?" aria-label="Topic" required><button type="submit">Teach me!</button></form>
+        <div class="chips" id="hchips"></div>
+      </div>
+      <div class="sbox"><div class="bubble"></div><img class="nsprite" id="hsprite" alt="Net-san (click to poke her)" title="Poke Net-san!" tabindex="0" role="button" hidden></div>
+    </div>
+    <div class="tiles">
+      <div class="tile card cont" id="tcont" role="button" tabindex="0"></div>
+      <div class="tile card slidestile" id="tslides" role="button" tabindex="0"><span class="ic">📑</span>Bring your slides<small>Drop a PDF or HTML lecture deck. Net-san'll plan a lesson around 'em.</small></div>
+      <div class="tile card" data-nav="#/cards" role="button" tabindex="0"><span class="ic">🃏</span>Flashcards<small>Import your Anki decks and go through 'em with Net-san.</small></div>
+      <div class="tile card" data-nav="#/chat" role="button" tabindex="0"><span class="ic">💬</span>Chat with Net-san<small>Net-san's all ears...~</small></div>
+      <div class="tile card" data-nav="#/settings" role="button" tabindex="0"><span class="ic">⚙</span>Settings<small>Pomodoro timer and API configuration</small></div>
+    </div>
+    <div class="recent card"><h3>Recent lessons</h3><div class="rlist" id="hrecent"></div></div>
+  </section>
+
+  <section class="view" id="v-notes">
+    <div class="notesgrid">
+      <div class="ncol">
+        <div class="nstudy card">
+          <div class="nstudyhead"><span id="nsubject" class="nsubject"></span><span class="nstudylabel">Study with Net-san</span></div>
+          <div id="nchips" class="nchips" role="group" aria-label="Chapters to study"></div>
+          <div class="nstudyact"><button id="nall" class="ghost" type="button">Whole subject</button><span class="grow"></span><button id="nexplain" class="ghost" type="button">📖 Explain these</button><button id="ntest" type="button">✎ Test me!</button></div>
+        </div>
+        <article class="notebook" aria-labelledby="nchapter">
+          <div class="tape" aria-hidden="true"></div>
+          <div class="nhead">
+            <div class="ntitle"><small>TL;DR · Chapter</small><h2 id="nchapter"></h2></div>
+            <div class="ntools"><button id="nrename" class="ghost" type="button">✎ Rename</button><button id="nmove" class="ghost" type="button">⇄ Move</button><button id="ndelete" class="ghost" type="button" hidden>🗑 Delete</button></div>
+          </div>
+          <div id="nconcepts"></div>
+        </article>
+      </div>
+      <div class="sbox"><div class="bubble"></div><img class="nsprite" id="nsprite" alt="Net-san (click to poke her)" title="Poke Net-san!" tabindex="0" role="button" hidden></div>
+    </div>
+  </section>
+
+  <section class="view" id="v-slides">
+    <div class="slidesgrid">
+      <div class="scol">
+        <div id="sdrop" class="card sdrop">
+          <span class="ic">📑</span>
+          <div class="sdroptext"><div class="yuruka">Bring your lecture slides!</div><small>Drop a PDF or a saved HTML deck (reveal.js, Marp…) here, up to about 60 slides. Net-san reads it and proposes lessons for you to check.</small></div>
+          <div class="sdropsteps"><span>① Drop your deck</span><span>② Check Net-san's plan</span><span>③ Learn it concept by concept</span></div>
+          <button id="spick" type="button">Choose file</button><input id="sfile" type="file" accept=".pdf,.html,.htm" hidden>
+        </div>
+        <div id="sbusy" class="card sbusy" role="status" hidden><span class="spin">✿</span> <span id="sbusytext"></span></div>
+        <div id="sreview" hidden>
+          <div class="card shead">
+            <div class="sdeck"><span class="ic">📑</span><div><b id="sdeckname"></b><small id="sdeckmeta"></small></div></div>
+            <div class="ssubject"><label for="ssubject">Subject</label><select id="ssubject"></select><input id="ssubjectnew" type="text" maxlength="80" placeholder="New subject name" aria-label="New subject name" hidden></div>
+          </div>
+          <div class="card splan">
+            <p class="splanhint">Net-san's plan: one lesson per concept. Double-click a name to rename · drag ⠿ to reorder · untick what you don't need.</p>
+            <div id="splan"></div>
+            <details id="sskipped"><summary></summary><div id="sskiplist"></div></details>
+          </div>
+          <form id="sredo" class="sredo"><input id="sfeedback" type="text" maxlength="1000" placeholder="Tell Net-san what to change… e.g. “fewer lessons”, “skip the history part”" aria-label="Feedback for Net-san"><button type="submit" class="ghost">↻ Redo plan</button></form>
+          <div class="sactions"><button id="scancel" class="ghost" type="button">Cancel</button><button id="sapprove" type="button"></button></div>
+        </div>
+      </div>
+      <div class="sbox"><div class="bubble"></div><img class="nsprite" id="ssprite" alt="Net-san (click to poke her)" title="Poke Net-san!" tabindex="0" role="button" hidden></div>
+    </div>
+  </section>
+
+  <section class="view page" id="v-engines">
+    <div class="egrid-head card">
+      <div><h2>🧪 Net-san's engines</h2><p>Interactive pictures Net-san built for your lessons. She reuses them with different settings, so each one only has to be built once.</p></div>
+    </div>
+    <div id="elist" class="egrid"></div>
+  </section>
+
+  <section class="view" id="v-chat">
+    <div class="chatgrid">
+      <div class="chatbox card">
+        <div class="chathead"><span>Chat with Net-san ♡</span><button id="cclear" class="ghost" type="button">Clear chat</button></div>
+        <p class="chatintro">She's pretty good at conversations, too, ya'know?</p>
+        <div id="clog" aria-live="polite"></div>
+        <div id="cmsg" role="status"></div>
+        <form id="cform"><input id="cin" type="text" maxlength="2000" placeholder="Say something to Net-san… ♪" aria-label="Message" autocomplete="off"><button id="csend" type="submit">Send</button></form>
+      </div>
+      <div class="sbox"><div class="bubble"></div><img class="nsprite" id="csprite" alt="Net-san (click to poke her)" title="Poke Net-san!" tabindex="0" role="button" hidden></div>
+    </div>
+  </section>
+
+  <section class="view" id="v-cards">
+    <div class="kgrid2">
+      <div class="kmain">
+        <div id="k-decks">
+          <div class="kdrop card" id="kdrop"><span class="ic">📦</span>
+            <div style="flex:1;min-width:200px"><div class="yuruka" style="font-size:1.2rem;color:var(--rose)">Bring your Anki cards!</div><small>Drop an .apkg or .zip export here (plain-text exports work too)</small></div>
+            <button id="kpick" type="button">Choose file</button><input id="kfile" type="file" accept=".apkg,.zip,.txt,.tsv,.csv" hidden></div>
+          <div id="kmsg" role="status"></div>
+          <div class="kbar"><h2>Your decks</h2><button id="kperform" class="ghost" type="button" title="Ask Net-san to perform something">🎭 Net-san, show me something!</button><button id="kquiet" class="ghost quiet" type="button" title="No skits or idle chatter (she still reacts when you do something, and performs if you ask)"></button></div>
+          <div id="kdecks" class="kgrid"></div>
+        </div>
+        <div id="k-study" hidden>
+          <div class="ktop"><button id="kexit" class="ghost" type="button">◀ Decks</button><span id="kdeckname" class="yuruka"></span><div id="kbar"><i></i></div><span id="kcount"></span><span id="kcombo"></span></div>
+          <div id="kscene"><div id="kcard" class="kcard">
+            <div class="kface kfront"><span class="ktag" id="ktag"></span><div class="ktext" id="kfront"></div><small class="khint">Space = show answer</small></div>
+            <div class="kface kbackf"><div class="ktext" id="kback"></div></div></div></div>
+          <div id="kact"><button id="kflip" type="button">Show answer ✿</button>
+            <div id="krate" hidden>
+              <button class="r-again" data-r="again" type="button"><span><b>1</b>Again</span><small></small></button><button class="r-hard" data-r="hard" type="button"><span><b>2</b>Hard</span><small></small></button>
+              <button class="r-good" data-r="good" type="button"><span><b>3</b>Good</span><small></small></button><button class="r-easy" data-r="easy" type="button"><span><b>4</b>Easy</span><small></small></button></div></div>
+          <div id="kexplain" hidden><input id="kq" type="text" maxlength="500" placeholder="Ask Net-san about this card… (optional)" aria-label="Question about this card"><button id="kquick" class="ghost" type="button">💡 Quick explain</button><button id="klesson" class="ghost" type="button">📖 Full lesson</button></div>
+          <div id="knote" class="card" hidden></div>
+        </div>
+        <div id="k-done" class="card" hidden><h2 id="kdh"></h2><div id="kdt"></div><div id="kstats"></div>
+          <div style="display:flex;gap:.6rem;justify-content:center;flex-wrap:wrap"><button id="kagain" type="button">Study more ✿</button><button id="kback2" class="ghost" type="button">Back to decks</button></div></div>
+      </div>
+      <div id="kfly" aria-hidden="true"></div><div class="sbox"><div id="kskit"></div><div class="bubble"></div><img class="nsprite" id="ksprite" alt="Net-san (click to poke her)" title="Poke Net-san!" tabindex="0" role="button" hidden></div>
+    </div>
+  </section>
+
+  <section class="view page" id="v-settings">
+    <div class="set card"><h3>⏱ Pomodoro timer</h3>
+      <div class="srow"><label for="pwork">Focus (minutes)</label><input id="pwork" type="number" min="1" max="180" value="25"></div>
+      <div class="srow"><label for="pbrk">Break (minutes)</label><input id="pbrk" type="number" min="1" max="60" value="5"></div>
+      <div class="srow"><label for="psound">Chime when done</label><input id="psound" type="checkbox" checked><small>A little bell rings when a session or a break ends.</small></div>
+      <div class="srow"><label for="pclicks">Button clicks</label><input id="pclicks" type="checkbox" checked><small>A soft click on the buttons at the top.</small></div>
+      <div class="srow"><label for="pquiet">Let me focus</label><input id="pquiet" type="checkbox"><small>"Net-san~ Trying to focus here…": no skits or idle chatter. She still reacts when you do something.</small></div>
+      <div class="srow"><label>Session counter</label><button id="pcount" class="ghost" type="button">↺ Reset to Session #1</button><small id="pcounthint"></small></div>
+      <small>Timer changes are saved automatically.</small></div>
+    <div class="set card"><h3>✿ What Net-san remembers about you</h3>
+      <p class="sethint">Things you told her in chat. She uses them in chats and lessons. Remove anything you'd rather she forgot (or just ask her to forget it).</p>
+      <form class="srow" id="snameform"><label for="sname">Your name</label><span class="snamebox"><input id="sname" type="text" maxlength="60" placeholder="What Net-san calls you" autocomplete="off"><button type="submit" class="ghost">Save</button></span><small id="snamemsg" role="status"></small></form>
+      <ul id="facts" class="facts"></ul>
+    </div>
+    <div class="set card"><h3>🔑 Who teaches (the AI model)</h3>
+      <div class="ptabs" id="ptabs" role="tablist" aria-label="Provider"></div>
+      <p class="sethint"><span id="phelp"></span> <small>(✓ = the one Net-san uses now)</small></p>
+      <div class="srow"><label for="ckey">API key</label><input id="ckey" type="password" placeholder="Paste your API key" autocomplete="new-password"><small id="ckeyhint"></small></div>
+      <div class="srow" id="cbaserow" hidden><label for="cbase">Base URL</label><input id="cbase" type="text" placeholder="https://…/v1" autocomplete="off"><small>The address of an OpenAI-compatible API, usually ending in /v1.</small></div>
+      <div class="srow"><label for="cmodel">Model</label><span class="modelpick"><select id="cmodel"></select><button id="crefresh" class="ghost" type="button" title="Ask the provider for its models again">↻</button></span><small id="cmodelnote"></small></div>
+      <div class="srow" id="cotherrow" hidden><label for="cother">Model name</label><input id="cother" type="text" placeholder="exactly as the provider spells it" autocomplete="off"></div>
+      <p class="sethint">SVG generation requires the LLM to support vision. LLM that does not support vision may lead to wonky SVGs.</p>
+      <div class="srow"><label for="cmax">Max output tokens</label><input id="cmax" type="number" min="256" max="64000" step="256"><small>Long illustrated lectures need a lot of room (8192 is the DeepSeek maximum; Claude always gets at least 16000).</small></div>
+      <details><summary style="cursor:pointer;font-weight:700;margin:.5rem 0">Advanced</summary>
+        <div class="srow"><label for="ceff">Reasoning effort</label><input id="ceff" type="text" placeholder="(blank = the model's default) low / medium / high" autocomplete="off"><small>For Claude: low, medium, high, xhigh or max.</small></div>
+        <div class="srow"><label for="cthink">Thinking mode</label><input id="cthink" type="checkbox"><small>Sends <code>thinking: enabled</code> (DeepSeek and some OpenAI-compatible APIs; Claude always thinks).</small></div></details>
+      <div class="sact"><button id="csave" type="button">Save &amp; use ✿</button><button id="ctest" class="ghost" type="button">Test connection</button><span id="smsg" role="status"></span></div>
+      <small style="display:block;margin-top:.6rem;opacity:.7">Saved in <code>.env.secret</code> on this computer; each provider keeps its own key and model. A key is never shown again after saving.</small></div>
+    <div class="set card"><h3>🔎 Looking things up</h3>
+      <p class="sethint">When Net-san isn't completely sure of a fact (a date, a figure, something recent), she checks it online before she teaches it, and shows the pages she checked under the lesson or chat reply. She can also pin up real pictures (portraits, paintings, photos, maps) from Wikipedia and Wikimedia Commons, all free to use, with their author and licence. Only her search words leave this computer, never your notes.</p>
+      <div class="srow"><label for="wsearch">Let her look things up</label><input id="wsearch" type="checkbox"><small id="wservice"></small></div>
+      <div class="srow" id="wkeyrow"><label for="wkey">Tavily key (optional)</label><input id="wkey" type="password" placeholder="tvly-… for searching the whole web" autocomplete="new-password"><small id="wkeyhint"></small></div>
+      <div class="sact"><button id="wsave" type="button">Save</button><button id="wforget" class="ghost" type="button" hidden>Forget the key</button><span id="wmsg" role="status"></span></div></div>
+    <div class="set card"><h3>🐟 FIH mode</h3>
+      <div class="srow"><label for="fih">Fish suit</label><input id="fih" type="checkbox"><small id="fihmsg" role="status">Net-san teaches in a fish suit. Blub.</small></div></div>
+  </section>
+</main>
+<script type="module" src="/js/main.js?v=4"></script>
+<dialog id="enginedlg" aria-label="Interactive picture, bigger"><button class="close" type="button" id="engineclose">✕ Close</button><div id="enginebig"></div></dialog>
+<dialog id="formdlg" aria-labelledby="formt">
+  <form method="dialog">
+    <h1 id="formt"></h1>
+    <div id="formbody"></div>
+    <div class="row">
+      <button type="button" id="formdanger" class="danger" hidden></button>
+      <span class="grow"></span>
+      <!-- OK comes first in the markup so Enter in a text field submits OK, not Cancel; CSS puts it last. -->
+      <button type="submit" value="ok" id="formok">OK</button>
+      <button type="submit" value="cancel" class="ghost">Cancel</button>
+    </div>
+  </form>
+</dialog>
+<dialog id="askdlg" aria-labelledby="askt">
+  <h1 id="askt"></h1>
+  <form method="dialog"><div class="row">
+    <button type="submit" value="cancel" class="ghost" autofocus>Cancel</button>
+    <button type="submit" value="ok" id="askok">OK</button>
+  </div></form>
+</dialog>
+</body></html>

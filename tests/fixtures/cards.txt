@@ -1,0 +1,2 @@
+What is a heat engine?	A machine that turns heat into work.
+What limits its efficiency?	The Carnot limit, 1 - Tc/Th.

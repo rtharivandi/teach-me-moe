@@ -1,0 +1,159 @@
+/* engines.css — interactive engines on the blackboard (js/engines.js) and the 🧪 Engines gallery.
+   Part of frontend/css/. Loaded in the order listed in index.html. */
+/* the frame is transparent, so the chalkboard shows through; it must not tilt like other board items */
+#board .item.engine-item {
+  transform: none;
+  max-width: 760px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+/* no color-scheme here: a frame whose scheme differs from the page's gets an opaque white backdrop */
+.engine-frame {
+  display: block;
+  width: 100%;
+  border: 0;
+  background: transparent;
+}
+
+.engine-fixing {
+  padding: var(--s4);
+  text-align: center;
+  font-family: var(--chalk);
+  color: var(--butter);
+}
+
+.engine-broken {
+  padding: var(--s3) var(--s4);
+  border: 2px dashed rgba(255,255,255,.4);
+  border-radius: 12px;
+  font-family: var(--chalk);
+  color: #ffd7e8;
+  text-align: center;
+}
+
+.engine-broken button {
+  margin-left: var(--s2);
+  padding: 2px var(--s3);
+  font-size: var(--fs-sm);
+  background: rgba(255,255,255,.15);
+  color: #fff;
+  box-shadow: none;
+  border: 1px solid rgba(255,255,255,.5);
+}
+
+/* gallery */
+#v-engines.view.active {
+  width: 100%;
+  max-width: 1180px;
+  margin-inline: auto;
+}
+
+.egrid-head {
+  padding: var(--s4) var(--s5);
+}
+
+.egrid-head h2 {
+  margin: 0 0 var(--s1);
+  font-family: var(--yuruka);
+  font-weight: 400;
+  color: var(--rose);
+  font-size: 1.4rem;
+}
+
+.egrid-head p {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: var(--fs-sm);
+}
+
+.egrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill,minmax(440px,1fr));
+  gap: var(--s4);
+  align-items: start;
+}
+
+.ecard {
+  padding: var(--s4) var(--s5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  min-width: 0;
+}
+
+.ehead {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--s3);
+}
+
+.ehead h3 {
+  margin: 0;
+  font-family: var(--yuruka);
+  font-weight: 400;
+  font-size: 1.15rem;
+  color: var(--rose-d);
+}
+
+.ehead small {
+  color: var(--ink-2);
+  font-size: var(--fs-xs);
+}
+
+.etools {
+  display: flex;
+  gap: var(--s1);
+  flex: none;
+}
+
+.etools button {
+  padding: var(--s1) var(--s3);
+  font-size: var(--fs-sm);
+  box-shadow: 0 3px 0 var(--pink2);
+}
+
+.edesc {
+  margin: 0;
+  font-size: var(--fs-sm);
+  color: var(--ink);
+}
+
+.eboard {
+  background-color: var(--board);
+  border: 6px solid var(--wood);
+  border-radius: 12px;
+  padding: var(--s3);
+  box-shadow: inset 0 0 20px rgba(0,0,0,.4);
+  color: #f7f7ef;
+  min-height: 120px;
+}
+
+.efeedback {
+  width: 100%;
+  font: inherit;
+  border: 3px solid var(--pink2);
+  border-radius: 16px;
+  padding: var(--s2) var(--s3);
+  resize: vertical;
+}
+
+@media(max-width:560px) {
+  .egrid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.edesc {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  cursor: pointer;
+  color: var(--ink-2);
+}
+
+.edesc.open {
+  display: block;
+}

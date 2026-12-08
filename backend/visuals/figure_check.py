@@ -1,0 +1,213 @@
+"""
+The visual check: every SVG figure is looked at before the student sees it.
+
+A model writing SVG cannot see what it drew, so labels overlap and arrows miss what they point at.
+Here each figure is drawn the way the blackboard draws it (headless Chrome: the board's colour, the
+chalk font, the cast's pictures), shown to the model as an image together with its code, and
+replaced by the model's fix when it spots a problem. A fix is looked at once more (MAX_LOOKS).
+Prompt: prompt_texts/figure_check.md.
+
+It needs a model that can see images (DeepSeek, Claude, GPT-4o, ...). A model that cannot is noticed
+from the provider refusing the first picture; the check is then skipped for that model until the
+server restarts (Settings tells the student such models may draw wonky figures). Without Chrome the
+check is skipped too. FIGURE_CHECK=off turns it off.
+"""
+from __future__ import annotations
+
+import base64
+import html
+import os
+import re
+import shutil
+import subprocess
+import tempfile
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+from ai import llm
+from core import paths
+from ai.agent import parse_json
+from core.prompt_text import prompt_text
+
+MAX_LOOKS = 2                 # look, fix, look at the fix (and fix it once more if needed)
+PARALLEL_FIGURES = 4
+RENDER_WIDTH = 960            # twice the 480x270 drawing area, so small text is still readable
+RENDER_HEIGHT = 540
+RENDER_TIMEOUT_SECONDS = 40
+MAX_SVG_CHARACTERS = 8000
+BOARD_COLOUR = "#2a5444"      # --board in frontend/css/tokens.css
+CHALK_COLOUR = "#f7f7ef"
+CHALK_FONT_URL = "https://fonts.googleapis.com/css2?family=Klee+One:wght@400;600&display=block"
+CHROME_CANDIDATES = (
+    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+    "/Applications/Chromium.app/Contents/MacOS/Chromium",
+    "google-chrome", "google-chrome-stable", "chromium", "chromium-browser", "chrome",
+)
+IMAGE_REFUSED_STATUSES = (400, 415, 422)   # what a provider answers when the model cannot take images
+
+_models_without_vision: set = set()
+_lock = threading.Lock()
+
+
+def enabled() -> bool:
+    return os.environ.get("FIGURE_CHECK", "on").lower() not in ("off", "0", "false", "no")
+
+
+# ---------------------------------------------------------------- drawing a figure like the board does
+def _chrome() -> str | None:
+    if os.environ.get("CHROME"):
+        return os.environ["CHROME"]
+    for candidate in CHROME_CANDIDATES:
+        found = candidate if os.path.isabs(candidate) and os.path.exists(candidate) else shutil.which(candidate)
+        if found:
+            return found
+    return None
+
+
+def _board_page(svg: str) -> str:
+    """The figure on a page that looks like the blackboard. The cast's pictures (/sprites/...) are
+    pointed at the files, since the page is opened from disk."""
+    sprites_url = paths.SPRITES_DIR.resolve().as_uri() + "/"
+    svg = re.sub(r"""((?:xlink:)?href=)(['"])/sprites/""", lambda match: match.group(1) + match.group(2) + sprites_url, svg)
+    return f"""<!doctype html><html><head><meta charset="utf-8">
+<link rel="stylesheet" href="{html.escape(CHALK_FONT_URL)}">
+<style>
+  html, body {{ margin: 0; background: {BOARD_COLOUR}; color: {CHALK_COLOUR}; font-family: "Klee One", cursive; }}
+  svg {{ display: block; width: {RENDER_WIDTH}px; height: {RENDER_HEIGHT}px; }}
+  svg text {{ font-family: "Klee One", cursive !important; font-weight: 600; }}
+</style></head><body>{svg}</body></html>"""
+
+
+def render_figure(svg: str) -> bytes | None:
+    """A PNG of the figure as the student will see it, or None when there is no Chrome to draw it."""
+    chrome = _chrome()
+    if not chrome:
+        return None
+    folder = Path(tempfile.mkdtemp(prefix="figure-check-"))
+    try:
+        page = folder / "figure.html"
+        picture = folder / "figure.png"
+        page.write_text(_board_page(svg), encoding="utf-8")
+        command = [chrome, "--headless=new", "--disable-gpu", "--hide-scrollbars", "--no-first-run",
+                   "--no-default-browser-check", "--allow-file-access-from-files", f"--user-data-dir={folder / 'profile'}",
+                   f"--window-size={RENDER_WIDTH},{RENDER_HEIGHT}", "--virtual-time-budget=4000",
+                   f"--screenshot={picture}", page.as_uri()]
+        try:
+            chrome_process = subprocess.Popen(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except OSError:
+            return None
+        try:
+            return _wait_for_picture(picture, chrome_process)
+        finally:
+            # Chrome often stays open after writing the screenshot: stop it once the picture is there
+            chrome_process.kill()
+            chrome_process.wait()
+    finally:
+        _remove_folder(folder)
+
+
+def _remove_folder(folder: Path) -> None:
+    """Chrome's helper processes can still be writing into its profile for a moment after it is
+    stopped, so the folder is removed tolerantly (and once more a second later)."""
+    shutil.rmtree(folder, ignore_errors=True)
+    if folder.exists():
+        time.sleep(1)
+        shutil.rmtree(folder, ignore_errors=True)
+
+
+def _wait_for_picture(picture: Path, chrome_process) -> bytes | None:
+    """The screenshot's bytes once Chrome has finished writing it, or None (Chrome gave up, or too slow)."""
+    deadline = time.monotonic() + RENDER_TIMEOUT_SECONDS
+    last_size = -1
+    while time.monotonic() < deadline:
+        size = picture.stat().st_size if picture.exists() else -1
+        if size > 0 and size == last_size:
+            return picture.read_bytes()
+        if size < 0 and chrome_process.poll() is not None:
+            return None
+        last_size = size
+        time.sleep(0.25)
+    return None
+
+
+# ---------------------------------------------------------------- asking the model to look
+def _model_key() -> tuple:
+    settings = llm.current()
+    return settings["provider"], settings["model"]
+
+
+def _image_refused(error: Exception) -> bool:
+    """True when the provider says the model cannot take an image (not a timeout or a busy server)."""
+    return getattr(error, "status_code", None) in IMAGE_REFUSED_STATUSES
+
+
+def _usable_svg(svg) -> bool:
+    text = str(svg or "").strip()
+    return text.startswith("<svg") and text.endswith("</svg>") and len(text) <= MAX_SVG_CHARACTERS and "<script" not in text.lower()
+
+
+def _look(step: dict, title: str, picture: bytes, look_number: int) -> dict:
+    prompt = prompt_text("figure_check", title=title, dialogue=step.get("dialogue", ""),
+                         caption=f' Caption under it: "{step["caption"]}".' if step.get("caption") else "",
+                         look=("This is a corrected version: check it just as strictly." if look_number > 1 else ""),
+                         svg=step["body"])
+    image_url = "data:image/png;base64," + base64.b64encode(picture).decode()
+    message = llm.llm_call(messages=[{"role": "user", "content": [
+        {"type": "text", "text": prompt},
+        {"type": "image_url", "image_url": {"url": image_url}},
+    ]}], json_mode=True)
+    return parse_json(message.content)
+
+
+def check_figure(step: dict, title: str) -> bool:
+    """Looks at one SVG step and puts the model's fix on the board when it found a problem.
+    Returns whether the figure was changed."""
+    changed = False
+    for look_number in range(1, MAX_LOOKS + 1):
+        with _lock:
+            if _model_key() in _models_without_vision:
+                return changed
+        picture = render_figure(step["body"])
+        if picture is None:
+            return changed
+        try:
+            verdict = _look(step, title, picture, look_number)
+        except Exception as error:
+            if _image_refused(error):
+                with _lock:
+                    _models_without_vision.add(_model_key())
+                print(f"Figure check skipped: {_model_key()[1]} did not accept a picture ({error})")
+            else:
+                print(f"Figure check failed: {error}")
+            return changed
+        if verdict.get("ok") is not False:
+            return changed
+        if not _usable_svg(verdict.get("svg")):
+            return changed
+        step["body"] = str(verdict["svg"]).strip()
+        changed = True
+    return changed
+
+
+def _check_safely(step: dict, title: str) -> bool:
+    """check_figure that can never break the lesson: anything unexpected leaves the figure as it is."""
+    try:
+        return check_figure(step, title)
+    except Exception as error:
+        print(f"Figure check skipped a figure: {error}")
+        return False
+
+
+def check_figures(steps: list, title: str) -> int:
+    """The visual check for every SVG step (several at once). Returns how many figures were fixed."""
+    figures = [step for step in steps if step.get("format") == "svg" and step.get("body")]
+    if not figures or not enabled():
+        return 0
+    # the first one alone: a model that cannot see pictures is found out with a single request
+    fixed = int(_check_safely(figures[0], title))
+    with ThreadPoolExecutor(max_workers=PARALLEL_FIGURES) as pool:
+        fixed += sum(pool.map(lambda step: _check_safely(step, title), figures[1:]))
+    print(f"Figure check: {len(figures)} figures looked at, {fixed} fixed")
+    return fixed

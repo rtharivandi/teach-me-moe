@@ -1,0 +1,416 @@
+/* slides.css — "Bring your slides" (#/slides): drop zone, then Net-san's plan to review.
+   Part of frontend/css/. Loaded in the order listed in index.html. */
+.slidestile {
+  background: linear-gradient(135deg,#fff,#efe7ff);
+}
+
+.slidestile.dropping,.sdrop.dropping {
+  outline: 3px dashed var(--rose);
+  outline-offset: -6px;
+  background: var(--butter);
+}
+
+.slidesgrid {
+  --net-column: clamp(200px,18vw,280px);
+  display: grid;
+  grid-template-columns: minmax(0,1fr) var(--net-column);
+  gap: var(--s4);
+  min-height: 0;
+  flex: 1;
+  width: 100%;
+  max-width: 1180px;
+  margin-inline: auto;
+}
+
+.scol {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 2px 2px var(--s4);
+}
+
+.slidesgrid .sbox {
+  justify-content: flex-end;
+  align-self: end;
+  margin-bottom: var(--net-drop);
+}
+
+.slidesgrid .nsprite {
+  max-height: 300px;
+  width: auto;
+  max-width: 100%;
+}
+
+@media(min-width:1200px) {
+  .slidesgrid {
+    padding-left: calc(var(--net-column) + var(--s4));
+    max-width: calc(1180px + var(--net-column) + var(--s4));
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  #v-slides.active .scol>*:not([hidden]) {
+    animation: rise .3s cubic-bezier(.2,1.2,.4,1) both;
+  }
+}
+
+/* step 1: drop zone */
+.sdrop {
+  display: flex;
+  align-items: center;
+  gap: var(--s5);
+  flex-wrap: wrap;
+  padding: var(--s7) var(--s6);
+  border-style: dashed;
+  border-color: var(--pink2);
+}
+
+.sdrop .ic {
+  font-size: 2.6rem;
+}
+
+.sdroptext {
+  flex: 1;
+  min-width: 220px;
+}
+
+.sdroptext .yuruka {
+  font-size: 1.4rem;
+  color: var(--rose);
+}
+
+.sdroptext small {
+  display: block;
+  color: var(--ink-2);
+  line-height: 1.5;
+  margin-top: var(--s1);
+}
+
+.sbusy {
+  padding: var(--s6);
+  font-weight: 700;
+  font-size: var(--fs-lg);
+  color: var(--rose-d);
+}
+
+/* step 2: review */
+#sreview:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+}
+
+.shead {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--s4);
+  flex-wrap: wrap;
+  padding: var(--s4) var(--s5);
+}
+
+.sdeck {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  min-width: 0;
+}
+
+.sdeck .ic {
+  font-size: 1.8rem;
+}
+
+.sdeck b {
+  display: block;
+  font-family: var(--yuruka);
+  font-weight: 400;
+  font-size: 1.25rem;
+  color: var(--rose);
+}
+
+.sdeck small {
+  color: var(--ink-2);
+  font-size: var(--fs-sm);
+}
+
+.ssubject {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  flex-wrap: wrap;
+}
+
+.ssubject label {
+  font-weight: 800;
+  font-size: var(--fs-sm);
+}
+
+.ssubject select {
+  font: inherit;
+  height: 40px;
+  border: 3px solid var(--pink2);
+  border-radius: var(--r-pill);
+  padding: 0 var(--s3);
+  background: #fff;
+  color: var(--ink);
+  max-width: 16rem;
+}
+
+.ssubject input {
+  height: 40px;
+  width: 14rem;
+}
+
+.splan {
+  padding: var(--s4) var(--s5);
+}
+
+.splanhint {
+  margin: 0 0 var(--s3);
+  font-size: var(--fs-sm);
+  color: var(--ink-2);
+}
+
+.schap {
+  border-radius: var(--r-md);
+  background: var(--cream);
+  border: 2px solid var(--pink);
+  padding: var(--s2) var(--s3) var(--s3);
+  margin-bottom: var(--s3);
+}
+
+.schaphead {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  padding: var(--s1) 0 var(--s2);
+  border-radius: var(--r-sm);
+}
+
+.schaphead .sname {
+  font-size: var(--fs-xs);
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  font-weight: 800;
+  color: var(--rose-d);
+}
+
+.sbadge {
+  font-size: var(--fs-xs);
+  background: var(--lav);
+  color: #3b2a7a;
+  border-radius: var(--r-pill);
+  padding: 0 var(--s2);
+  font-weight: 700;
+}
+
+.sconcept {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  background: #fff;
+  border-radius: var(--r-sm);
+  padding: var(--s2) var(--s3);
+  margin-top: var(--s2);
+  box-shadow: 0 2px 0 var(--pink2);
+}
+
+.smain {
+  flex: 1;
+  min-width: 0;
+}
+
+.stitle {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s2);
+  flex-wrap: wrap;
+}
+
+.sconcept .sname {
+  font-weight: 800;
+}
+
+.sslides {
+  font-size: var(--fs-xs);
+  color: var(--rose-d);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.ssections {
+  font-size: var(--fs-sm);
+  color: var(--ink-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sname[title] {
+  cursor: text;
+}
+
+.shandle {
+  cursor: grab;
+  color: var(--ink-2);
+  font-size: 1.1rem;
+  line-height: 1;
+  user-select: none;
+  padding: 0 2px;
+}
+
+.schap.off>.schaphead .sname,.sconcept.off .smain {
+  opacity: .45;
+  text-decoration: line-through;
+}
+
+.sconcept.off {
+  background: #fbf6f9;
+  box-shadow: none;
+}
+
+/* merge / split appear on hover or keyboard focus, so the list stays calm */
+.stools {
+  display: flex;
+  gap: var(--s1);
+  flex: none;
+  opacity: 0;
+  transition: opacity .15s;
+}
+
+.sconcept:hover .stools,.sconcept:focus-within .stools {
+  opacity: 1;
+}
+
+@media (hover:none) {
+  .stools {
+    opacity: 1;
+  }
+}
+
+.stools button {
+  padding: var(--s1) var(--s2);
+  font-size: var(--fs-xs);
+  box-shadow: 0 2px 0 var(--pink2);
+}
+
+#splan .dragging {
+  opacity: .45;
+}
+
+#splan .drop-before {
+  box-shadow: 0 -3px 0 var(--rose);
+}
+
+#splan .drop-into {
+  background: var(--butter);
+  outline: 2px dashed #e0bf4a;
+  outline-offset: -2px;
+}
+
+#sskipped {
+  margin-top: var(--s2);
+  font-size: var(--fs-sm);
+}
+
+#sskipped>summary {
+  cursor: pointer;
+  color: var(--ink-2);
+  font-weight: 700;
+}
+
+.sskip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+  padding: var(--s1) 0 var(--s1) var(--s4);
+  color: var(--ink-2);
+}
+
+.sskip button {
+  padding: 0 var(--s3);
+  font-size: var(--fs-xs);
+  box-shadow: 0 2px 0 var(--pink2);
+}
+
+.sredo {
+  display: flex;
+  gap: var(--s2);
+}
+
+.sredo input {
+  flex: 1;
+  height: 44px;
+}
+
+.sactions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--s2);
+  flex-wrap: wrap;
+}
+
+#sapprove {
+  background: linear-gradient(135deg,var(--rose),#ff7fae);
+  font-size: var(--fs-lg);
+  padding: var(--s2) var(--s6);
+}
+
+@media(max-width:1040px) {
+  .slidesgrid {
+    grid-template-columns: 1fr;
+  }
+  .slidesgrid .sbox {
+    display: none;
+  }
+}
+
+/* U15: the empty state is a big dashed sheet of paper with the three steps, not a thin bar */
+.sdrop {
+  min-height: min(360px,55vh);
+  flex-direction: column;
+  justify-content: center;
+  text-align: center;
+  gap: var(--s4);
+  background: repeating-linear-gradient(#fffdf6 0 29px,#e7eef6 29px 30px);
+  border: 3px dashed var(--pink2);
+}
+
+.sdrop .ic {
+  font-size: 3.6rem;
+}
+
+.sdroptext {
+  flex: none;
+  max-width: 520px;
+}
+
+.sdroptext .yuruka {
+  font-size: 1.8rem;
+}
+
+.sdropsteps {
+  display: flex;
+  gap: var(--s3);
+  flex-wrap: wrap;
+  justify-content: center;
+  font-weight: 700;
+  color: var(--rose-d);
+  font-size: var(--fs-sm);
+}
+
+.sdropsteps span {
+  background: #fff;
+  border-radius: var(--r-pill);
+  padding: var(--s1) var(--s3);
+  box-shadow: 0 2px 0 var(--pink2);
+}
+
+.shandle {
+  font-size: 1.35rem;
+  padding: 0 4px;
+}

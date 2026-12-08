@@ -1,0 +1,36 @@
+{
+  "_about": "Which drawing is which (the machine-readable version of README.md). Edit this, then run: python3 scripts/build_sprites.py. That writes small web copies to sprites/net-san/, which the app uses. 'when' is what Net-san reads to choose the expression; 'model': false keeps one out of her choices (the app shows it itself). 'frames' with more than one file play once in order and stay on the last one, unless 'loop' is true (then they repeat, but only while she is busy waiting for an answer; picked as an expression, they play once). 'talking' alternates while she speaks.",
+  "expressions": {
+    "relaxed": {"frames": ["relaxed"], "when": "warm welcomes, steady explanations, a right answer"},
+    "casual": {"frames": ["casual"], "when": "jokes, asides, recaps, small talk"},
+    "determined": {"frames": ["determined"], "when": "the one key idea, a challenge, 'now you try'"},
+    "concerned": {"frames": ["concerned"], "when": "a real trap, a wrong answer, a student who is stuck, tired or upset"},
+    "angry": {"frames": ["angry"], "when": "a PLAYFUL scold aimed at a trap, an idea or a cast member (never the student), at most once per lesson"},
+    "happy": {"frames": ["happy"], "when": "a big win: a perfect answer, 'Yatta!', the student finally getting it"},
+    "flustered": {"frames": ["flustered"], "when": "caught off guard: asked her age, a student flirting, 'Ehh?!'"},
+    "smug": {"frames": ["smug"], "when": "teasing: the made-up name joke, 'you're not real', turning down flirting, a student doing well"},
+    "embarrassed": {"frames": ["embarassed"], "when": "a small mistake of her own, 'oops', a drawing that went wrong"},
+    "thinking": {"frames": ["thinking", "thinking_2"], "loop": true, "frame_ms": 1600, "when": "working something out, a tricky question, 'hmm, let me see'"},
+    "sleepy": {"frames": ["sleepy", "sleepy_rubbing_eyes", "yawning", "sleepy"], "frame_ms": 1300, "when": "late at night, a long session, a tired student"},
+    "pouting": {"frames": ["pouting_openmouth", "pouting_facingaway", "pouting_openmouth"], "frame_ms": 1300, "when": "playfully offended: being poked, being ignored, 'hmph'"},
+    "sympathetic": {"frames": ["sympathetic_closed"], "talking": ["sympathetic_closed", "sympathetic_open"], "when": "gentle comfort: a stressed or sad student, a hard result, an honest serious answer"},
+    "pointing": {"frames": ["pointing"], "when": "pointing at the blackboard: 'look at this part'"},
+    "chalk": {"frames": ["chalk"], "when": "starting something new on the board, 'now you try'"},
+    "waving": {"frames": ["waving"], "when": "hello and goodbye: the first line of a lesson or chat, a sign-off"},
+    "bowing": {"frames": ["apologizing"], "when": "apologizing: 'Gomen nasai!'"},
+    "marking": {"frames": ["marking"], "model": false, "when": "while she marks an answer (the app shows this one)"}
+  },
+  "skits": {
+    "tea": ["tea_1", "tea_2", "tea_3", "tea_4", "tea_5"],
+    "origami": ["origami_1", "origami_2", "origami_3"],
+    "deck": ["deck_1", "deck_2", "deck_3", "deck_4", "deck_5", "apologizing"],
+    "bubbles": ["bubble_1", "bubble_2"]
+  },
+  "props": {
+    "paper_plane": "paper_origami"
+  },
+  "files": {
+    "chalk": "q3ea5uiysp6sijmv"
+  },
+  "avatar": {"from": "avatar"}
+}

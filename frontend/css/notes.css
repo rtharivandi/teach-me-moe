@@ -1,0 +1,477 @@
+/* notes.css — TL;DR notes page (#/notes/<chapter>): study picker + Net-san's notes on notebook paper.
+   Part of frontend/css/. Loaded in the order listed in index.html. */
+.notesgrid {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) 190px;
+  gap: var(--s4);
+  min-height: 0;
+  flex: 1;
+}
+
+.ncol {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 0 2px var(--s4);
+}
+
+.notesgrid .sbox {
+  justify-content: flex-end;
+  align-self: end;
+  margin-bottom: var(--net-drop);
+}
+
+.notesgrid .nsprite {
+  max-height: 300px;
+  width: auto;
+  max-width: 100%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  #v-notes.active .nstudy,#v-notes.active .notebook {
+    animation: rise .32s cubic-bezier(.2,1.2,.4,1) both;
+  }
+  #v-notes.active .notebook {
+    animation-delay: 60ms;
+  }
+}
+
+/* study picker */
+.nstudy {
+  padding: var(--s4) var(--s5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+  flex: none;
+}
+
+.nstudyhead {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s3);
+  flex-wrap: wrap;
+}
+
+.nsubject {
+  background: none;
+  box-shadow: none;
+  padding: 0;
+  color: var(--rose);
+  font-family: var(--yuruka);
+  font-weight: 400;
+  font-size: 1.4rem;
+  border-radius: var(--r-sm);
+  text-align: left;
+}
+
+.nsubject::after {
+  content: " ✎";
+  font-size: .9rem;
+  color: var(--ink-2);
+}
+
+.nsubject,#nchapter,.nconcepthead h3 {
+  cursor: text;
+}
+
+.nstudyhead input.rename-input,.ntitle input.rename-input,.nconcepthead input.rename-input {
+  height: auto;
+  font-family: var(--yuruka);
+  font-size: 1.3rem;
+  padding: 0 var(--s2);
+  max-width: 28rem;
+}
+
+.nstudylabel {
+  font-size: var(--fs-xs);
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+  font-weight: 800;
+}
+
+.nchips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+
+.nchip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  padding: var(--s1) var(--s3) var(--s1) var(--s2);
+  border-radius: var(--r-pill);
+  background: #fff;
+  border: 2px solid var(--pink2);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  cursor: pointer;
+  user-select: none;
+}
+
+.nchip:has(input:checked) {
+  background: var(--butter);
+  border-color: #e0bf4a;
+}
+
+.nchip.empty {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
+.nchip input {
+  width: 16px;
+  height: 16px;
+}
+
+.nstudyact {
+  display: flex;
+  gap: var(--s2);
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.nstudyact .grow {
+  flex: 1;
+}
+
+#ntest {
+  background: linear-gradient(135deg,var(--rose),#ff7fae);
+}
+
+/* notebook paper: ruled lines, red margin, washi tape. Line height = rule spacing so text sits on the lines. */
+.notebook {
+  --rule: 30px;
+  position: relative;
+  flex: none;
+  padding: calc(var(--rule) * 1.2) var(--s7) var(--s6) 64px;
+  border-radius: 6px 6px 14px 6px;
+  color: #3d2a36;
+  background-color: #fffdf6;
+  background-image: linear-gradient(90deg,transparent 46px,rgba(238,93,148,.45) 46px,rgba(238,93,148,.45) 48px,transparent 48px), repeating-linear-gradient(#fffdf6 0 calc(var(--rule) - 1px),#dbe7f3 calc(var(--rule) - 1px) var(--rule));
+  background-position: 0 0,0 14px;
+  box-shadow: 0 1px 0 #fff inset,0 6px 0 #f0e4d6,0 14px 28px rgba(120,70,90,.14);
+  line-height: var(--rule);
+  font-size: var(--fs-md);
+}
+
+.tape {
+  position: absolute;
+  top: -12px;
+  left: 50%;
+  width: 120px;
+  height: 28px;
+  margin-left: -60px;
+  transform: rotate(-3deg);
+  border-radius: 2px;
+  background: repeating-linear-gradient(45deg,rgba(255,173,201,.75) 0 8px,rgba(255,211,226,.75) 8px 16px);
+  box-shadow: 0 1px 2px rgba(0,0,0,.08);
+}
+
+.nhead {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: var(--s3);
+  flex-wrap: wrap;
+}
+
+.ntitle small {
+  display: block;
+  font-family: var(--yuruka);
+  color: var(--rose);
+  font-size: var(--fs-sm);
+  letter-spacing: .12em;
+  line-height: 1.2;
+}
+
+.ntitle h2 {
+  margin: 0;
+  font-family: var(--yuruka);
+  font-weight: 400;
+  font-size: clamp(1.4rem,2.4vw,1.9rem);
+  line-height: 1.3;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.ntools {
+  display: flex;
+  gap: var(--s1);
+  flex-wrap: wrap;
+}
+
+.ntools button {
+  padding: var(--s1) var(--s3);
+  font-size: var(--fs-sm);
+  box-shadow: 0 3px 0 var(--pink2);
+}
+
+/* one section per concept, separated by a dashed fold */
+.nconcept {
+  padding-top: calc(var(--rule) / 2);
+  margin-top: calc(var(--rule) / 2);
+  border-top: 2px dashed #ecdce4;
+  scroll-margin-top: var(--s4);
+  border-radius: 6px;
+}
+
+.nconcept:first-child {
+  border-top: 0;
+  margin-top: 0;
+}
+
+.nconcept.flash {
+  animation: conceptflash 1.6s ease-out;
+}
+
+@keyframes conceptflash {
+  0%,30% {
+    background: rgba(255,229,138,.55);
+  }
+  100% {
+    background: transparent;
+  }
+}
+
+.nconcepthead {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--s3);
+  flex-wrap: wrap;
+}
+
+.nconcepthead h3 {
+  margin: 0;
+  font-family: var(--yuruka);
+  font-weight: 400;
+  font-size: 1.3rem;
+  line-height: var(--rule);
+  color: var(--rose);
+}
+
+.nconcepthead h3::before {
+  content: "✿ ";
+  font-size: .9rem;
+}
+
+.nconcepthead .ntools button {
+  padding: 0 var(--s3);
+  font-size: var(--fs-sm);
+}
+
+.nstatusrow {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  flex-wrap: wrap;
+  min-height: var(--rule);
+}
+
+.nstatusrow button {
+  padding: 0 var(--s3);
+  font-size: var(--fs-sm);
+  box-shadow: 0 3px 0 var(--pink2);
+}
+
+.nstatus {
+  font-size: var(--fs-sm);
+  color: var(--ink-2);
+  font-weight: 700;
+}
+
+.nstatus.stale {
+  color: #b86a00;
+}
+
+.nstatus.err {
+  color: #c0123f;
+}
+
+.nwait {
+  color: var(--ink-2);
+  font-weight: 700;
+}
+
+/* the notes themselves */
+.nmd {
+  overflow-wrap: break-word;
+}
+
+.nmd>:first-child {
+  margin-top: 0;
+}
+
+/* half a rule under blocks + half above headings = one ruled line between sections */
+.nmd p,.nmd ul,.nmd ol {
+  margin: 0 0 calc(var(--rule) / 2);
+}
+
+.nmd h1,.nmd h2,.nmd h3,.nmd h4 {
+  font-family: var(--yuruka);
+  font-weight: 400;
+  line-height: var(--rule);
+  margin: calc(var(--rule) / 2) 0 0;
+  color: var(--rose-d);
+}
+
+.nmd h4 {
+  font-size: 1.05rem;
+  display: inline-block;
+  background: linear-gradient(transparent 55%,rgba(255,229,138,.85) 55%);
+  padding: 0 .2rem;
+}
+
+.nmd h4+* {
+  margin-top: 0;
+}
+
+.nmd ul {
+  list-style: none;
+  padding-left: var(--s4);
+}
+
+.nmd ul>li {
+  position: relative;
+  padding-left: 1.3rem;
+}
+
+.nmd ul>li::before {
+  content: "✿";
+  position: absolute;
+  left: 0;
+  color: var(--rose);
+  font-size: .8rem;
+}
+
+.nmd ol {
+  padding-left: 1.6rem;
+}
+
+.nmd ol>li::marker {
+  color: var(--rose-d);
+  font-weight: 800;
+}
+
+.nmd strong {
+  background: linear-gradient(transparent 60%,rgba(143,229,201,.6) 60%);
+  padding: 0 .1rem;
+}
+
+.nmd code {
+  background: #f6eef2;
+  border-radius: 5px;
+  padding: 0 .3rem;
+  font-size: .9em;
+}
+
+.nmd pre {
+  background: #f6eef2;
+  border-radius: var(--r-sm);
+  padding: var(--s2) var(--s3);
+  overflow: auto;
+  line-height: 1.5;
+}
+
+.nmd table {
+  border-collapse: collapse;
+  margin: 0 0 var(--rule);
+  background: #fffdf6;
+}
+
+.nmd th,.nmd td {
+  border: 2px solid #ecdce4;
+  padding: 0 var(--s2);
+  text-align: left;
+}
+
+.nmd blockquote {
+  margin: 0 0 var(--rule);
+  padding: 0 var(--s3);
+  border-left: 4px solid var(--pink2);
+  color: var(--ink-2);
+}
+
+.nmd .katex-display {
+  margin: 0 0 var(--rule);
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+/* self-check answers fold like a sticky note */
+.nmd details {
+  display: inline-block;
+  margin: 0 0 var(--s1);
+  padding: 0 var(--s3);
+  border-radius: var(--r-sm);
+  background: #fff6c9;
+  box-shadow: 0 2px 0 #eed98a;
+}
+
+.nmd details>summary {
+  cursor: pointer;
+  font-weight: 800;
+  font-size: var(--fs-sm);
+  color: #7a5200;
+}
+
+.nmd details[open] {
+  display: block;
+}
+
+.nlessons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+  margin-bottom: var(--s2);
+}
+
+.nlessonslabel {
+  font-size: var(--fs-xs);
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+  font-weight: 800;
+}
+
+.nlessons a {
+  color: var(--rose-d);
+  font-weight: 700;
+  text-decoration: none;
+  background: #fff;
+  border-radius: var(--r-sm);
+  padding: 0 var(--s3);
+  box-shadow: 0 2px 0 var(--pink2);
+  font-size: var(--fs-sm);
+}
+
+.nlessons a:hover {
+  text-decoration: underline;
+}
+
+.nlessons .bst {
+  color: #c98a00;
+}
+
+@media(max-width:1040px) {
+  .notesgrid {
+    grid-template-columns: 1fr;
+  }
+  .notesgrid .sbox {
+    display: none;
+  }
+}
+
+@media(max-width:600px) {
+  .notebook {
+    padding-left: 36px;
+    padding-right: var(--s4);
+    background-image: linear-gradient(90deg,transparent 22px,rgba(238,93,148,.45) 22px,rgba(238,93,148,.45) 24px,transparent 24px),repeating-linear-gradient(#fffdf6 0 calc(var(--rule) - 1px),#dbe7f3 calc(var(--rule) - 1px) var(--rule));
+  }
+}

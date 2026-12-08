@@ -1,0 +1,195 @@
+"""
+Net-san's tools: what the model may call while it works (calculate, list/read the student's notes,
+remember things, look things up on the web). all_tools() is the full list for lessons and chat (TOOLS
+plus the web tools when looking things up is on); CALCULATOR_ONLY for one-off tasks.
+Each tool is a plain function in TOOL_HANDLERS, described to the model in TOOLS.
+"""
+from __future__ import annotations
+import datetime
+import json
+import re
+from pathlib import Path
+
+from materials import library
+from ai.calculator import TOOL_DESCRIPTION as CALCULATOR_DESCRIPTION, calculate
+from core import paths
+from internet import web_images
+from internet import web_lookup
+
+MAX_STUDENT_FACTS = 40
+MAX_MATERIAL_CHARACTERS = 20000
+
+
+def list_materials() -> str:
+    """The student's library (subjects, chapters, which chapters have TL;DR notes) plus any other files."""
+    paths.MATERIALS_DIR.mkdir(parents=True, exist_ok=True)
+    return library.describe_for_agent()
+
+
+def _extract_pdf_text(path: Path) -> str:
+    from pypdf import PdfReader
+    return "\n".join((page.extract_text() or "") for page in PdfReader(str(path)).pages)
+
+
+def read_material(path: str) -> str:
+    materials_root = paths.MATERIALS_DIR.resolve()
+    target = (materials_root / path).resolve()
+    if not target.is_relative_to(materials_root):
+        return "Error: Access denied outside materials/."
+    if not target.is_file():
+        return f"Error: {path} does not exist."
+    if target.suffix.lower() == ".pdf":
+        text = _extract_pdf_text(target)
+    else:
+        text = target.read_text(encoding="utf-8", errors="replace")
+    return text[:MAX_MATERIAL_CHARACTERS]
+
+
+def update_student(note: str) -> str:
+    paths.MEMORY_FILE.parent.mkdir(parents=True, exist_ok=True)
+    with paths.MEMORY_FILE.open("a", encoding="utf-8") as memory:
+        memory.write(f"- {note.strip()}\n")
+    return "Saved."
+
+
+def student_profile() -> dict:
+    """fact -> {"value": ..., "saved": "YYYY-MM-DD"} for what the student said about themselves."""
+    if not paths.STUDENT_FILE.exists():
+        return {}
+    try:
+        return json.loads(paths.STUDENT_FILE.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return {}
+
+
+def _fact_key(fact: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "_", str(fact).strip().lower()).strip("_")[:40]
+
+
+def remember_about_student(fact: str, value: str = "") -> str:
+    """One fact per key: saving the same key again replaces it; an empty value forgets it."""
+    key = _fact_key(fact)
+    if not key:
+        return "Give the fact a short name, like name or age."
+    profile = student_profile()
+    value = str(value or "").strip()[:200]
+    if value and key not in profile and len(profile) >= MAX_STUDENT_FACTS:
+        return "Too many facts saved already; replace an existing one instead."
+    if value:
+        profile[key] = {"value": value, "saved": datetime.date.today().isoformat()}
+    else:
+        profile.pop(key, None)
+    paths.STUDENT_FILE.parent.mkdir(parents=True, exist_ok=True)
+    paths.STUDENT_FILE.write_text(json.dumps(profile, ensure_ascii=False, indent=1), encoding="utf-8")
+    return "Remembered." if value else "Forgotten."
+
+
+def names_given() -> list:
+    """The made-up 'full names' Net-san has already told this student, oldest first."""
+    if not paths.NETSAN_FILE.exists():
+        return []
+    try:
+        return json.loads(paths.NETSAN_FILE.read_text(encoding="utf-8")).get("names_given", [])
+    except (OSError, json.JSONDecodeError):
+        return []
+
+
+def remember_name_i_gave(name: str) -> str:
+    state = json.loads(paths.NETSAN_FILE.read_text(encoding="utf-8")) if paths.NETSAN_FILE.exists() else {}
+    names = state.setdefault("names_given", [])
+    name = str(name).strip()[:60]
+    if name and name not in names:
+        names.append(name)
+    paths.NETSAN_FILE.parent.mkdir(parents=True, exist_ok=True)
+    paths.NETSAN_FILE.write_text(json.dumps(state, ensure_ascii=False, indent=1), encoding="utf-8")
+    return "Remembered."
+
+
+def calculate_tool(lines) -> str:
+    return "\n".join(calculate(lines))
+
+
+# Notes (TL;DR files) are written by the server after every lesson, not by the model,
+# so there is deliberately no tool that lets the model write files.
+TOOL_HANDLERS = {
+    "calculate": calculate_tool,
+    "list_materials": list_materials,
+    "read_material": read_material,
+    "update_student": update_student,
+    "remember_name_i_gave": remember_name_i_gave,
+    "remember_about_student": remember_about_student,
+    "web_search": web_lookup.web_search,
+    "read_web_page": web_lookup.read_web_page,
+    "find_image": web_images.find_image,
+}
+
+
+def _tool(name, description, properties, required):
+    return {"type": "function", "function": {
+        "name": name, "description": description,
+        "parameters": {"type": "object", "properties": properties, "required": required}}}
+
+
+CALCULATOR_TOOL = _tool("calculate", CALCULATOR_DESCRIPTION,
+                        {"lines": {"type": "array", "items": {"type": "string"}}}, ["lines"])
+
+TOOLS = [
+    CALCULATOR_TOOL,
+    _tool("list_materials",
+          "Shows the student's library: subjects, their chapters, and the path of each chapter's TL;DR review notes.",
+          {}, []),
+    _tool("read_material",
+          "Reads a file from the materials folder by its relative path (e.g. a chapter's TL;DR notes, or a PDF).",
+          {"path": {"type": "string"}}, ["path"]),
+    _tool("remember_about_student",
+          "Save one fact the student tells you about THEMSELVES, the moment they say it: name, age, pronouns, what and where they study, year, exam dates, job, hobbies, likes, how they like to be taught. Only facts that will still be true next week, not today's plans or moods. "
+          "One short key per fact (name, age, studies, exam_microeconomics...). Saving a key again replaces the old value; an empty value forgets it. "
+          "Keep facts current: the moment a saved fact changes or is over (they took the exam, finished the course, moved, changed job), save the SAME key again with what is true now "
+          "(e.g. exam_microeconomics = 'took it on 2026-12-07, felt good'), or forget it. Write dates as dates (2026-12-07), never 'tomorrow', 'tonight' or 'next week'.",
+          {"fact": {"type": "string"}, "value": {"type": "string"}}, ["fact", "value"]),
+    _tool("update_student",
+          "Saves a concise durable note about the student's level, goals or misconceptions in a subject. Never record story characters/cast names or per-lesson recaps. Personal facts go to remember_about_student instead.",
+          {"note": {"type": "string"}}, ["note"]),
+    _tool("remember_name_i_gave",
+          "Call this whenever you tell the student a made-up 'full name' for yourself, so next time you give a different one and can tease them about the old one.",
+          {"name": {"type": "string"}}, ["name"]),
+]
+
+
+# Looking things up (web_lookup.py). With Claude these two are replaced by Anthropic's own web search
+# and web fetch (anthropic_messages.convert_tools), so keep the names.
+WEB_TOOLS = [
+    _tool("web_search",
+          "Searches the web and returns the top results (title, address, a short extract). Use it to check what you are not completely sure of before you teach it: "
+          "dates, names, figures and constants, exact definitions and the wording of laws, anything recent. Short queries in English work best. "
+          "NEVER put the student's name or anything else personal in a query.",
+          {"query": {"type": "string"}}, ["query"]),
+    _tool("read_web_page",
+          "Reads the text of a web page, usually one from web_search, when its extract is not enough.",
+          {"url": {"type": "string"}}, ["url"]),
+    _tool("find_image",
+          "Finds real pictures (portraits, paintings, photos, maps, documents) on Wikipedia and Wikimedia Commons, all free to use. "
+          "Search specifically: a person's name, an event, a painting's title, a place. Returns numbered candidates with a file name and a "
+          "description; show one by its file name exactly as written (see the output format). NEVER put anything personal in a query.",
+          {"query": {"type": "string"}}, ["query"]),
+]
+
+
+def all_tools() -> list:
+    """Net-san's tools for lessons, raised hands and chat."""
+    return TOOLS + WEB_TOOLS if web_lookup.enabled() else list(TOOLS)
+
+
+# For calls that must not read files or write memory (grading, notes, lessons from slides).
+CALCULATOR_ONLY = [CALCULATOR_TOOL]
+
+
+def execute_tool(name: str, raw_arguments: str) -> str:
+    handler = TOOL_HANDLERS.get(name)
+    if not handler:
+        return f"Error: Unknown tool {name}"
+    try:
+        arguments = json.loads(raw_arguments or "{}")
+        return str(handler(**arguments))
+    except Exception as error:
+        return f"Tool execution error: {error}"

@@ -1,0 +1,54 @@
+/* FIH mode (js/fih.js): Net-san walks off to the right to change and walks back in.
+   After the other page files, so a walk beats an idle hop that starts meanwhile. */
+.nsprite.walkoff {
+  animation: walk-off 1.5s ease-in 1 forwards!important;
+}
+
+.nsprite.walkin {
+  animation: walk-off 1.5s ease-out 1 reverse both!important;
+}
+
+@keyframes walk-off {
+  0% {
+    transform: none;
+  }
+  10% {
+    transform: translateX(1vw) translateY(-10px) rotate(4deg);
+  }
+  20% {
+    transform: translateX(4vw) translateY(0) rotate(-3deg);
+  }
+  30% {
+    transform: translateX(8vw) translateY(-10px) rotate(4deg);
+  }
+  40% {
+    transform: translateX(14vw) translateY(0) rotate(-3deg);
+  }
+  50% {
+    transform: translateX(21vw) translateY(-10px) rotate(4deg);
+  }
+  60% {
+    transform: translateX(30vw) translateY(0) rotate(-3deg);
+  }
+  70% {
+    transform: translateX(41vw) translateY(-10px) rotate(4deg);
+  }
+  80% {
+    transform: translateX(54vw) translateY(0) rotate(-3deg);
+  }
+  90% {
+    transform: translateX(70vw) translateY(-10px) rotate(4deg);
+  }
+  100% {
+    transform: translateX(100vw);
+  }
+}
+
+/* The suit can be any shape (the fish is wide): it gets at most the room Net-san has. */
+.nsprite.fihsuit {
+  max-width: 100%;
+}
+
+.hero .nsprite.fihsuit {
+  max-width: 230px;
+}

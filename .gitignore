@@ -1,0 +1,23 @@
+# secrets and the local environment
+.env
+.env.secret
+.venv/
+__pycache__/
+.DS_Store
+
+# the student's private data: all of teacher-memory/ except Net-san's personality (IDENTITY.md),
+# which the app needs (the folders inside are created when the app starts)
+teacher_memory/
+teacher-memory/*
+!teacher-memory/IDENTITY.md
+
+# the owner's commercial fonts (not ours to publish): everyone else gets Mochiy Pop One + BIZ UDPGothic
+frontend/fonts/*
+!frontend/fonts/README.md
+
+# local only
+font-backups/
+audit*
+AUDIT*
+todo*
+TODO*

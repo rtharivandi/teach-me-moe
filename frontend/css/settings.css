@@ -1,0 +1,269 @@
+/* settings.css — Settings view: card grid, label/control rows.
+   Part of frontend/css/. Loaded in the order listed in index.html. */
+/* Entry animation when Settings becomes the active view (see home.css). */
+@media (prefers-reduced-motion: no-preference) {
+  #v-settings.active>.set {
+    animation: rise .3s cubic-bezier(.2,1.2,.4,1) both;
+  }
+  #v-settings.active>.set:nth-child(2) {
+    animation-delay: 70ms;
+  }
+}
+
+/* two aligned cards on wide screens instead of one narrow column with a dead right side */
+#v-settings.view.active {
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(400px,1fr));
+  gap: var(--s4);
+  align-content: start;
+  align-items: start;
+  width: 100%;
+  max-width: 1120px;
+  margin-inline: auto;
+}
+
+#v-settings details {
+  margin-top: var(--s2);
+}
+
+#v-settings details>summary {
+  cursor: pointer;
+  font-weight: 700;
+  font-size: var(--fs-sm);
+  color: var(--rose-d);
+  padding: var(--s2) 0;
+}
+
+.set {
+  padding: var(--s5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+}
+
+.set h3 {
+  margin: 0 0 var(--s3);
+}
+
+.srow {
+  display: grid;
+  grid-template-columns: 150px minmax(0,1fr);
+  gap: var(--s1) var(--s3);
+  align-items: center;
+  margin: 0;
+  padding: var(--s1) 0;
+}
+
+.srow label {
+  font-weight: 700;
+  font-size: var(--fs-sm);
+}
+
+.srow input[type=text],.srow input[type=password],.srow input[type=number],.srow select {
+  width: 100%;
+  height: 40px;
+  min-width: 0;
+}
+
+.srow select {
+  font: inherit;
+  border: 3px solid var(--pink2);
+  border-radius: var(--r-pill);
+  padding: 0 var(--s3);
+  background: #fff;
+  color: var(--ink);
+}
+
+input[type=password] {
+  font: inherit;
+  border: 3px solid var(--pink2);
+  border-radius: 999px;
+  padding: .5rem 1rem;
+  background: #fff;
+  color: var(--ink);
+}
+
+input[type=password]:focus {
+  border-color: var(--rose);
+  outline: none;
+  box-shadow: 0 0 0 4px rgba(238,93,148,.18);
+}
+
+.srow small {
+  grid-column: 2;
+  margin: 0;
+  font-size: var(--fs-xs);
+  color: var(--ink-2);
+}
+
+.srow>button {
+  justify-self: start;
+}
+
+.set>small {
+  color: var(--ink-2);
+  font-size: var(--fs-xs);
+  margin-top: var(--s2);
+}
+
+.sact {
+  display: flex;
+  gap: var(--s2);
+  align-items: center;
+  margin-top: var(--s4);
+  flex-wrap: wrap;
+}
+
+input[type=checkbox] {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--rose);
+  cursor: pointer;
+  margin: 0;
+  justify-self: start;
+}
+
+#smsg {
+  font-weight: 700;
+  font-size: .9rem;
+}
+
+#smsg.ok {
+  color: var(--mint-d);
+}
+
+#smsg.no {
+  color: #c0123f;
+}
+
+#ckeys {
+  display: flex;
+  gap: var(--s1);
+  flex-wrap: wrap;
+}
+
+.keychip {
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  padding: 1px var(--s2);
+  border-radius: var(--r-pill);
+  background: #f3eef1;
+  color: var(--ink-2);
+}
+
+.keychip.saved {
+  background: #d8f8ec;
+  color: #115c43;
+}
+
+/* what Net-san remembers about you */
+.sethint {
+  margin: 0 0 var(--s2);
+  font-size: var(--fs-sm);
+  color: var(--ink-2);
+}
+
+.facts {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+}
+
+.facts li {
+  display: grid;
+  grid-template-columns: 150px minmax(0,1fr) auto;
+  gap: var(--s3);
+  align-items: center;
+  padding: var(--s1) 0;
+  border-bottom: 1px dashed var(--pink2);
+}
+
+.facts li:last-child {
+  border-bottom: 0;
+}
+
+.facts b {
+  font-size: var(--fs-sm);
+  text-transform: capitalize;
+}
+
+.facts button {
+  padding: 2px 10px;
+  font-size: var(--fs-sm);
+}
+
+.facts .empty {
+  display: block;
+  color: var(--ink-2);
+  font-size: var(--fs-sm);
+  border: 0;
+}
+
+.snamebox {
+  display: flex;
+  gap: var(--s2);
+  min-width: 0;
+}
+
+.snamebox input {
+  flex: 1;
+  min-width: 0;
+  height: 40px;
+}
+
+/* the provider tabs of the model settings */
+.ptabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  margin: 0 0 var(--s2);
+}
+
+.ptabs button {
+  padding: 6px 12px;
+  font-size: var(--fs-sm);
+  background: #fff;
+  color: var(--rose-d);
+  box-shadow: 0 3px 0 var(--pink2);
+}
+
+.ptabs button[aria-selected="true"] {
+  background: var(--rose);
+  color: #fff;
+  box-shadow: 0 3px 0 var(--rose-d);
+}
+
+.ptabs .inuse {
+  margin-left: .3rem;
+  font-size: var(--fs-xs);
+  font-weight: 800;
+  padding: 0 6px;
+  border-radius: var(--r-pill);
+  background: var(--mint);
+  color: #115c43;
+}
+
+.modelpick {
+  display: flex;
+  gap: var(--s2);
+  min-width: 0;
+}
+
+.modelpick select {
+  flex: 1;
+  min-width: 0;
+  height: 40px;
+  font: inherit;
+  border: 3px solid var(--pink2);
+  border-radius: var(--r-pill);
+  padding: 0 var(--s3);
+  background: #fff;
+  color: var(--ink);
+}
+
+.modelpick button {
+  padding: 0 .8rem;
+}

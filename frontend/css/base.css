@@ -1,0 +1,160 @@
+/* base.css — Element defaults: reset, page background/ambient layers, buttons, .card surface, form controls.
+   Part of frontend/css/. Loaded in the order listed in index.html. */
+* {
+  box-sizing: border-box;
+}
+
+html,body {
+  margin: 0;
+  height: 100%;
+}
+
+body {
+  font-family: var(--body);
+  color: var(--ink);
+  font-size: var(--fs-md);
+  line-height: 1.5;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  background: radial-gradient(circle at 15% 10%,#ffe9f1 0,transparent 40%),radial-gradient(circle at 90% 90%,#f3dcff 0,transparent 45%),var(--pink);
+  position: relative;
+}
+
+body::before {
+  content: "";
+  position: fixed;
+  inset: -50%;
+  pointer-events: none;
+  z-index: 0;
+  background-image: repeating-linear-gradient(45deg,rgba(255,255,255,.4) 0 2px,transparent 2px 52px),repeating-linear-gradient(-45deg,rgba(255,255,255,.22) 0 1px,transparent 1px 84px);
+  animation: drift 50s linear infinite;
+}
+
+@keyframes drift {
+  to {
+    transform: translate(104px,52px);
+  }
+}
+
+/* View-entry motion, shared by home.css / settings.css. Same idea as the `pop`
+   used for chat messages, with a little more spring (matches the card deal). */
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.spark {
+  position: fixed;
+  z-index: 0;
+  pointer-events: none;
+  color: #fff;
+  opacity: .75;
+  animation: float linear infinite;
+  text-shadow: 0 0 6px var(--pink2);
+}
+
+@keyframes float {
+  0% {
+    transform: translateY(105vh) rotate(0);
+  }
+  100% {
+    transform: translateY(-12vh) rotate(360deg);
+  }
+}
+
+@media(prefers-reduced-motion:reduce) {
+  body::before,.spark,.nsprite,.bob {
+    animation: none!important;
+  }
+}
+
+header {
+  position: relative;
+  z-index: 30;
+}
+
+main {
+  position: relative;
+  z-index: 1;
+}
+
+.yuruka {
+  font-family: var(--yuruka);
+}
+
+button {
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  border: 0;
+  border-radius: 999px;
+  padding: .55rem 1.2rem;
+  background: var(--rose);
+  color: #fff;
+  box-shadow: 0 4px 0 var(--rose-d);
+  transition: transform .08s,filter .15s;
+}
+
+button:hover:not(:disabled) {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+}
+
+button:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 var(--rose-d);
+}
+
+button:disabled {
+  opacity: .45;
+  cursor: not-allowed;
+  filter: grayscale(.3);
+}
+
+button.ghost {
+  background: #fff;
+  color: var(--rose-d);
+  box-shadow: 0 4px 0 var(--pink2);
+}
+
+button:focus-visible,input:focus-visible,summary:focus-visible {
+  outline: 3px solid var(--lav);
+  outline-offset: 2px;
+}
+
+/* NOTE: .card deliberately has no backdrop-filter. blur(4px) looked identical here
+   (the card is 88% opaque white, so the blurred backdrop contributes ~12%), but it
+   forced Chrome to re-blur every card on every frame while anything moved behind
+   them -- 73% of the page's idle CPU/GPU. Dropping it: max 10/255 difference on
+   1.35% of pixels, measured against the blurred version. */
+.card {
+  background: rgba(255,255,255,.88);
+  border: 3px solid #fff;
+  border-radius: var(--r-xl);
+  box-shadow: var(--sh-card);
+}
+
+/* inputs */
+input[type=text],input[type=number],input:not([type]) {
+  font: inherit;
+  border: 3px solid var(--pink2);
+  border-radius: 999px;
+  padding: .5rem 1rem;
+  background: #fff;
+  color: var(--ink);
+  min-width: 0;
+  transition: border-color .15s,box-shadow .15s;
+}
+
+input:focus {
+  border-color: var(--rose);
+  box-shadow: 0 0 0 4px rgba(238,93,148,.18);
+  outline: none;
+}

@@ -1,0 +1,7 @@
+openai
+fastapi
+uvicorn
+python-dotenv
+pypdf
+zstandard
+anthropic>=0.125,<1

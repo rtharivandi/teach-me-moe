@@ -1,0 +1,224 @@
+/* final-question.js — the final question card at the end of a lesson: the student types an answer,
+   Net-san grades it against her marking scheme (marks → 1-5 stars). Earlier questions and their
+   grades stay listed above. Only the first answer to each question counts for the best score. */
+import { refreshHistory, updateNav } from './lesson.js';
+import { renderQuestion, updateStageMode } from './questions.js';
+import { state } from './state.js';
+import { closeTestResults } from './test-results.js';
+import { bubbleLine, playAnimation, say, sayLine, setSprite } from './ui.js';
+import { $, element, nav, post } from './util.js';
+
+const STAR_COUNT = 5;
+const MIN_ANSWER_CHARACTERS = 3;
+
+const stars = (score) => '★'.repeat(score) + '☆'.repeat(STAR_COUNT - score);
+const verdictSymbol = (verdict) => (verdict === 'met' ? '✓' : verdict === 'partly' ? '◐' : '○');
+const formatMarks = (value) => (Number.isInteger(value) ? String(value) : value.toFixed(1));
+
+function showFinalMessage(text) {
+  $('fmsg').textContent = text || '';
+}
+
+/* The first time per visit that the final card needs her spot, she says so and moves aside. */
+function scoochOnce() {
+  let scooched = false;
+  try {
+    scooched = sessionStorage.getItem('scooched') === '1';
+    sessionStorage.setItem('scooched', '1');
+  } catch (storageError) {
+    /* private mode: just move without the line */
+  }
+  if (!scooched) {
+    playAnimation('sway');
+    setTimeout(() => bubbleLine('scooch', 3200, 'embarrassed'), 250);
+  }
+}
+
+/* Whether the final question on the card has been answered (its grade is showing). */
+export const finalAnswered = () => $('fres').childElementCount > 0;
+
+/* The lesson's best grade counts only the first attempt at each final question. */
+export function bestFirstAttemptScore(record) {
+  const attempts = (record.finals || []).flatMap((final) => final.attempts || []);
+  const scores = attempts.filter((attempt) => attempt.scored !== false).map((attempt) => attempt.score);
+  return scores.length ? Math.max(...scores) : null;
+}
+
+export function closeFinal() {
+  state.finalOpen = false;
+  document.body.classList.remove('final');
+  $('fcard').classList.remove('show');
+  renderQuestion();
+  updateNav();
+  if (state.steps[state.stepIndex]) say(state.steps[state.stepIndex].dialogue, state.steps[state.stepIndex].expression);
+}
+
+/* Earlier questions of this lesson, folded: their stars, the first answer and how it was marked. */
+function renderFinalHistory(history) {
+  const container = $('fhistory');
+  container.innerHTML = '';
+  history.forEach((final, number) => {
+    const scored = final.attempts.filter((attempt) => attempt.scored !== false);
+    const best = Math.max(0, ...final.attempts.map((attempt) => attempt.score || 0));
+    const details = document.createElement('details');
+    const summary = document.createElement('summary');
+    summary.append(element('span', 'stars', best ? stars(best) : '—'), element('span', 'qtext', `Q${number + 1}: ${final.prompt}`));
+    details.append(summary, element('div', 'hq', final.prompt));
+    const shown = scored[0] || final.attempts[0];
+    if (shown) {
+      details.append(element('div', 'ha', shown.answer));
+      (shown.points || []).forEach((point) =>
+        details.append(element('div', 'point ' + point.verdict, `${verdictSymbol(point.verdict)} ${point.point}`)),
+      );
+      if (shown.feedback) details.append(element('div', 'fb', '💬 ' + shown.feedback));
+    }
+    container.appendChild(details);
+  });
+}
+
+/* Opens the card with the current question, or a new one when `fresh`. */
+export async function openFinal(fresh) {
+  if (!state.sessionId || state.finalBusy) return;
+  const firstOpen = !state.finalOpen;
+  state.finalOpen = true;
+  closeTestResults();
+  document.body.classList.add('final');
+  updateStageMode();
+  if (firstOpen) scoochOnce();
+  state.finalBusy = true;
+  $('qcard').classList.remove('show');
+  $('fcard').classList.add('show');
+  $('fres').innerHTML = '';
+  showFinalMessage('');
+  $('fin').value = '';
+  $('fin').disabled = true;
+  $('fsubmit').disabled = true;
+  $('fnew').disabled = true;
+  $('fprompt').textContent = 'Net-san is thinking of a question… ✿';
+  setFinalButtons(null);
+  updateNav();
+  try {
+    const response = await post(`/api/sessions/${state.sessionId}/final`, { fresh: !!fresh });
+    renderFinalHistory(response.history || []);
+    $('fprompt').textContent = response.prompt;
+    /* the full question is on the card; the dialogue box just hands it over */
+    sayLine('final_handover', 'chalk');
+    $('fin').focus();
+    const lastAttempt = response.attempts[response.attempts.length - 1];
+    if (lastAttempt) renderResult({ ...lastAttempt, best: response.best, attempts: response.attempts.length }, false);
+  } catch (error) {
+    $('fprompt').textContent = "Hmm, I couldn't come up with a question.";
+    showFinalMessage(error.message);
+  } finally {
+    state.finalBusy = false;
+    $('fin').disabled = false;
+    $('fsubmit').disabled = false;
+    $('fnew').disabled = false;
+  }
+}
+
+/* The grade: big stars and marks on top (sticky), then each marking point, then the details. */
+export function renderResult(result, react = true) {
+  const results = $('fres');
+  results.innerHTML = '';
+  const scoreRow = element('div', 'scorerow');
+  scoreRow.append(element('span', 'stars', stars(result.score)));
+  if (result.total) scoreRow.append(element('span', 'marks', `${formatMarks(result.marks)} / ${result.total} marks`));
+  if (result.scored === false) scoreRow.append(element('span', 'practice', 'practice round: your first answer counts for the best score'));
+  results.appendChild(scoreRow);
+  if (result.points && result.points.length) {
+    const scheme = element('ul', 'points');
+    result.points.forEach((point) => {
+      const line = element('li', 'point ' + point.verdict,
+        `${verdictSymbol(point.verdict)} ${point.point}  (${formatMarks(point.awarded)}/${point.marks})`);
+      if (point.reason) line.appendChild(element('small', '', point.reason));
+      scheme.appendChild(line);
+    });
+    results.appendChild(scheme);
+  }
+  const section = (title, className, items) => {
+    if (!items || !items.length) return; /* an empty box (especially a red one) reads as an error */
+    const box = element('div', 'sec ' + className);
+    box.appendChild(element('h4', '', title));
+    const list = document.createElement('ul');
+    items.forEach((item) => list.appendChild(element('li', '', item)));
+    box.appendChild(list);
+    results.appendChild(box);
+  };
+  /* the marking points above already say what was right and what is missing; only false statements
+     get a box of their own. (Older grades have no points, so they still show their lists.) */
+  if (!result.points || !result.points.length) {
+    section('✓ What you got right', 'ok', result.correct);
+    section('◇ What to add', 'miss', result.missing);
+  }
+  section('✗ Mistakes to fix', 'no', result.incorrect);
+  if (result.feedback) results.appendChild(element('div', 'fb', '💬 ' + result.feedback));
+  if (result.best) results.appendChild(element('div', 'meta', `Best score on this lesson: ${result.best}/5`));
+  setFinalButtons(result.score);
+  if (react) {
+    state.currentExpression = result.expression;
+    say(result.feedback || 'Good job~!', result.expression);
+    playAnimation(result.score >= 4 ? 'hop' : 'tilt');
+    setTimeout(() => bubbleLine('final_score_' + result.score, 4500, result.expression), 600);
+  }
+  /* show the score row, not the bottom of the card */
+  $('fcard').scrollTo({ top: results.offsetTop - 8, behavior: react ? 'smooth' : 'auto' });
+}
+
+/* The card's single button row. `score` is null while answering, the stars once graded:
+   answering -> Submit answer · Different question · Back to lesson
+   graded    -> Submit again (practice) · Another question (highlighted after 4+ stars) · Back to lesson · Finish */
+function setFinalButtons(score = null) {
+  const graded = score !== null && score !== undefined;
+  $('fsubmit').textContent = graded ? 'Submit again ✎' : 'Submit answer ✎';
+  $('fsubmit').title = graded ? 'Edit your answer above and resubmit (practice: your first answer counts)' : '';
+  $('fsubmit').classList.toggle('ghost', graded && score >= 4);
+  $('fnew').textContent = graded ? 'Another question ✎' : 'Different question';
+  $('fnew').classList.toggle('ghost', !(graded && score >= 4));
+  $('ffinish').hidden = !graded;
+}
+
+async function submitAnswer() {
+  const answer = $('fin').value.trim();
+  if (answer.length < MIN_ANSWER_CHARACTERS) {
+    showFinalMessage('Write a little more first ✎');
+    return;
+  }
+  if (state.finalBusy) return;
+  state.finalBusy = true;
+  showFinalMessage('');
+  $('fsubmit').disabled = true;
+  $('fsubmit').textContent = 'Net-san is grading… ✿';
+  document.body.classList.add('busy');
+  setSprite('marking', false, true);
+  try {
+    const result = await post(`/api/sessions/${state.sessionId}/final/grade`, { answer });
+    state.bestScore = result.best;
+    renderResult(result);
+    updateNav();
+    refreshHistory();
+  } catch (error) {
+    showFinalMessage(error.message);
+    setSprite(state.currentExpression || 'relaxed', false, true);
+  } finally {
+    state.finalBusy = false;
+    $('fsubmit').disabled = false;
+    if ($('fsubmit').textContent.startsWith('Net-san')) setFinalButtons(null); /* grading failed: still answering */
+    document.body.classList.remove('busy');
+  }
+}
+
+$('fsubmit').onclick = submitAnswer;
+$('fnew').onclick = () => openFinal(true);
+$('fback').onclick = closeFinal;
+$('ffinish').onclick = () => {
+  closeFinal();
+  nav('#/home');
+  setTimeout(() => bubbleLine('sign_off', 4500, 'waving'), 500);
+};
+$('fin').addEventListener('keydown', (event) => {
+  if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+    event.preventDefault();
+    $('fsubmit').click();
+  }
+});

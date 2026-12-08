@@ -1,0 +1,387 @@
+/* components.css — Reusable pieces used in the header and over everything: pomodoro widget, confirm <dialog>.
+   Part of frontend/css/. Loaded in the order listed in index.html. */
+/* pomodoro: always the small pill (ring with the session number, time, one button). Anything else
+   it has to say ("Break #3", "Paused", "Break over…") appears in the same pill stretched to the left
+   for a few seconds (#pnote), then it shrinks back. */
+#pomo {
+  --pomo-break: #24876b;
+  display: flex;
+  align-items: center;
+  gap: var(--s1);
+  padding: 2px var(--s2) 2px 2px;
+  border-radius: var(--r-pill);
+  box-shadow: 0 3px 0 var(--pink2);
+  position: relative;
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+#ring {
+  width: 32px;
+  height: 32px;
+  flex: none;
+}
+
+#ring circle {
+  fill: none;
+  stroke-width: 6;
+  stroke-linecap: round;
+}
+
+#ring .bg {
+  stroke: var(--pink);
+}
+
+#ring .fg {
+  stroke: var(--rose);
+  transition: stroke-dashoffset .5s linear;
+  transform: rotate(-90deg);
+  transform-origin: 50% 50%;
+}
+
+#pomo.break #ring .fg {
+  stroke: var(--pomo-break);
+}
+
+#pnum {
+  font-family: var(--yuruka);
+  font-size: 24px;
+  fill: var(--rose-d);
+}
+
+#pomo.break #pnum {
+  fill: var(--pomo-break);
+}
+
+#pnote {
+  max-width: 0;
+  min-width: 0;
+  flex: 0 1 auto;
+  opacity: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  margin-right: calc(-1 * var(--s1));
+  padding-left: 0;
+  font-size: .8rem;
+  font-weight: 700;
+  color: var(--rose-d);
+  transition: max-width .45s ease,opacity .3s ease,margin .45s ease,padding .45s ease;
+  cursor: pointer;
+}
+
+#pomo.noting #pnote {
+  max-width: min(380px,36vw);
+  opacity: 1;
+  margin-right: var(--s1);
+  padding-left: var(--s3);
+}
+
+#pomo.break #pnote {
+  color: var(--pomo-break);
+}
+
+#ptext {
+  display: flex;
+  flex: none;
+  line-height: 1;
+}
+
+#pmode {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+}
+
+/* for screen readers; shown in the note instead */
+#ptime {
+  font-family: var(--yuruka);
+  font-size: 1.1rem;
+  color: var(--ink-2);
+}
+
+#pomo.running #ptime {
+  color: var(--ink);
+}
+
+#pomo button {
+  padding: .2rem .7rem;
+  font-size: .8rem;
+  flex: none;
+}
+
+#pgo {
+  background: #fff;
+  color: var(--rose-d);
+  box-shadow: 0 3px 0 var(--pink2);
+}
+
+#pomo.running #pgo {
+  background: var(--rose);
+  color: #fff;
+  box-shadow: 0 3px 0 var(--rose-d);
+}
+
+#preset {
+  display: none;
+  padding: .2rem .45rem!important;
+}
+
+#pomo.partway #preset {
+  display: inline-block;
+}
+
+/* only while paused partway through */
+#pset {
+  position: relative;
+}
+
+#pset summary {
+  list-style: none;
+  cursor: pointer;
+  width: 2rem;
+  height: 2rem;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #fff;
+  color: var(--rose-d);
+}
+
+#pset summary::-webkit-details-marker {
+  display: none;
+}
+
+#pset .pop {
+  position: absolute;
+  right: 0;
+  top: 2.4rem;
+  padding: .7rem;
+  display: grid;
+  gap: .5rem;
+  z-index: 20;
+  min-width: 11rem;
+  font-size: .85rem;
+}
+
+#pset label {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: .5rem;
+}
+
+#pset input {
+  width: 4.5rem;
+}
+
+/* confirm dialog — native <dialog>, styled to match (see Modern Web Guidance "dialog") */
+#askdlg {
+  border: 3px solid #fff;
+  border-radius: 22px;
+  background: var(--cream);
+  color: var(--ink);
+  padding: 1.2rem 1.4rem 1.1rem;
+  max-width: min(32rem,90vw);
+  box-shadow: 0 8px 0 var(--pink2),0 18px 40px rgba(190,70,120,.28);
+}
+
+#askdlg::backdrop {
+  background: rgba(91,39,69,.38);
+}
+
+#askdlg h1 {
+  margin: 0 0 .9rem;
+  font-family: var(--yuruka);
+  font-weight: 400;
+  font-size: 1.3rem;
+  line-height: 1.35;
+  color: var(--rose-d);
+}
+
+#askdlg .row {
+  display: flex;
+  gap: .6rem;
+  justify-content: flex-end;
+}
+
+#askdlg button {
+  box-shadow: 0 4px 0 var(--rose-d);
+}
+
+#askdlg button.ghost {
+  box-shadow: 0 4px 0 var(--pink2);
+}
+
+/* MANDATORY: without these, scrolling over the backdrop scrolls the page behind the modal */
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+/* form dialog (js/ui.js formDialog): move/rename/new chapter */
+#formdlg {
+  border: 3px solid #fff;
+  border-radius: 22px;
+  background: var(--cream);
+  color: var(--ink);
+  padding: 1.2rem 1.4rem 1.1rem;
+  width: min(28rem,92vw);
+  box-shadow: 0 8px 0 var(--pink2),0 18px 40px rgba(190,70,120,.28);
+}
+
+#formdlg::backdrop {
+  background: rgba(91,39,69,.38);
+}
+
+#formdlg h1 {
+  margin: 0 0 .8rem;
+  font-family: var(--yuruka);
+  font-weight: 400;
+  font-size: 1.25rem;
+  line-height: 1.35;
+  color: var(--rose-d);
+  overflow-wrap: anywhere;
+}
+
+#formdlg .row {
+  display: flex;
+  gap: .6rem;
+  align-items: center;
+  margin-top: 1rem;
+}
+
+#formdlg .row .grow {
+  flex: 1;
+}
+
+#formdlg #formok {
+  order: 2;
+}
+
+/* Enter submits OK (first in markup) but it shows last */
+#formdlg button.danger {
+  background: #fff;
+  color: #c0123f;
+  box-shadow: 0 4px 0 #ffb3c2;
+}
+
+.formfields {
+  display: grid;
+  gap: .5rem;
+}
+
+.formlabel {
+  display: block;
+  font-weight: 700;
+  font-size: var(--fs-sm);
+  margin-bottom: .3rem;
+}
+
+.formnote {
+  margin: 0;
+  font-size: var(--fs-sm);
+  color: var(--ink-2);
+}
+
+#formdlg select {
+  font: inherit;
+  width: 100%;
+  height: 42px;
+  border: 3px solid var(--pink2);
+  border-radius: var(--r-pill);
+  padding: 0 var(--s3);
+  background: #fff;
+  color: var(--ink);
+}
+
+#formdlg input[type=text] {
+  width: 100%;
+  height: 42px;
+}
+
+/* the destructive action in a dialog: a small red link, away from Cancel/OK */
+#formdlg button.danger {
+  background: none;
+  box-shadow: none;
+  color: #c0123f;
+  padding: 0;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+#formdlg button.danger:hover {
+  background: none;
+  filter: none;
+  transform: none;
+  color: #8f0d2e;
+}
+
+/* A real picture (Wikimedia Commons) on the board or in chat: pinned up like a photo with a strip
+   of washi tape, its author and licence written underneath. */
+.photo {
+  position: relative;
+  width: fit-content;
+  max-width: 100%;
+  margin: var(--s3) auto var(--s2);
+  padding: 8px 8px 6px;
+  background: #fffdf6;
+  border-radius: 4px;
+  box-shadow: 0 6px 14px rgba(0,0,0,.25);
+  transform: rotate(-1deg);
+}
+
+.photo::before {
+  content: "";
+  position: absolute;
+  top: -10px;
+  left: 50%;
+  width: 72px;
+  height: 20px;
+  background: rgba(255,214,232,.85);
+  box-shadow: 0 1px 2px rgba(0,0,0,.15);
+  transform: translateX(-50%) rotate(2deg);
+}
+
+.photo img {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: min(44vh,420px);
+  border-radius: 2px;
+}
+
+.photo figcaption {
+  /* as wide as the picture, never wider: the credit wraps instead of stretching the frame */
+  width: 0;
+  min-width: 100%;
+  margin-top: 5px;
+  font-family: var(--yuruka);
+  font-size: .72rem;
+  line-height: 1.3;
+  color: #6b5560;
+  text-shadow: none;
+  letter-spacing: 0;
+  overflow-wrap: anywhere;
+}
+
+.photo figcaption a {
+  color: inherit;
+}
+
+.photo.cphoto {
+  margin: var(--s2) 0 var(--s1);
+  transform: rotate(1deg);
+}
+
+.photo.cphoto img {
+  max-height: 240px;
+}
