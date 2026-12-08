@@ -1,3 +1,5 @@
+![logo](teachmemoelogo.png)
+
 # teach-me.moe: Learn with Net-san!
 
 ![display](display.png)
