@@ -116,15 +116,17 @@ main.nosb aside {
 
 /* layout */
 main {
+  --rail-width: clamp(275px,20vw,330px);
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: clamp(275px,20vw,330px) minmax(0,1fr);
+  grid-template-columns: var(--rail-width) minmax(0,1fr);
   gap: var(--s4);
   padding: 0 var(--s5) var(--s5);
 }
 
 aside {
+  position: relative;
   padding: var(--s4) var(--s3);
   overflow: hidden;
   display: flex;
@@ -141,19 +143,71 @@ aside {
   padding: 0 var(--s1);
 }
 
+.libhead-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--s1);
+  flex: none;
+}
+
 aside h2 {
   margin: 0;
   font-family: var(--yuruka);
   font-weight: 400;
   font-size: 1.2rem;
   color: var(--rose);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-#libcollapse {
+#libcollapse,
+#railhide {
   padding: 2px 9px;
   font-size: var(--fs-sm);
   box-shadow: 0 2px 0 var(--pink2);
   line-height: 1.4;
+}
+
+.railresize {
+  position: absolute;
+  top: 12px;
+  right: 0;
+  bottom: 12px;
+  width: 9px;
+  cursor: col-resize;
+  z-index: 6;
+  touch-action: none;
+}
+
+.railresize::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  right: 2px;
+  width: 3px;
+  height: 44px;
+  transform: translateY(-50%);
+  border-radius: var(--r-pill);
+  background: var(--pink2);
+  opacity: 0;
+  transition: opacity .15s,background .15s;
+}
+
+.railresize:hover::after,
+body.rail-resizing .railresize::after {
+  opacity: 1;
+  background: var(--rose);
+}
+
+body.rail-resizing {
+  user-select: none;
+  cursor: col-resize;
+}
+
+body.rail-resizing iframe {
+  pointer-events: none;
 }
 
 .libfilterwrap {
@@ -235,7 +289,8 @@ aside h2 {
   min-height: 0;
   overflow: auto;
   overscroll-behavior: contain;
-  padding-right: 2px;
+  scrollbar-gutter: stable;
+  padding-right: 8px;
 }
 
 .subj {
@@ -282,14 +337,24 @@ aside h2 {
   font-weight: 800;
 }
 
-.subj>summary::after {
+.subj>summary::before {
   content: "▸";
   transition: transform .2s;
   color: var(--rose-d);
+  font-size: .8rem;
+  flex: none;
 }
 
-.subj[open]>summary::after {
+.subj[open]>summary::before {
   transform: rotate(90deg);
+}
+
+.subj>summary .nm {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .topic {
@@ -632,12 +697,39 @@ input.rename-input {
   color: var(--ink);
 }
 
-/* ---------- the library as a slim rail below 1100px (opens as a drawer) ---------- */
+/* ---------- collapsible desktop sidebar + slim rail drawer below 1100px ---------- */
 .railtoggle {
   display: none;
 }
 
+@media(min-width:1101px) {
+  body.rail-collapsed main:not(.nosb) {
+    grid-template-columns: 52px minmax(0,1fr);
+  }
+  body.rail-collapsed main:not(.nosb) aside {
+    padding: var(--s2) 4px;
+    align-items: center;
+  }
+  body.rail-collapsed main:not(.nosb) aside>:not(.railtoggle) {
+    display: none;
+  }
+  body.rail-collapsed .railtoggle {
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    font-size: 1.2rem;
+    background: #fff;
+    box-shadow: 0 3px 0 var(--pink2);
+  }
+}
+
 @media(max-width:1100px) {
+  #railhide,
+  .railresize {
+    display: none;
+  }
   main:not(.nosb) {
     grid-template-columns: 52px minmax(0,1fr);
   }

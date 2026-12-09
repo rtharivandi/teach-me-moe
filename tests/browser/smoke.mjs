@@ -85,6 +85,10 @@ async function run(page) {
   check('home: the face is not in the words', (await text('#v-home .bubble')).startsWith('Hmph!'), await text('#v-home .bubble'));
   check('home: she settles back to her casual pose', await waitFor(`document.getElementById('hsprite').src.endsWith(${JSON.stringify(await drawingOf('casual'))})`, 12000));
   check('library rail: subject shown', (await text('aside')).includes('Physics'));
+  await click('#railhide');
+  check('library rail: desktop sidebar collapses to slim strip', await page.evaluate(`document.body.classList.contains('rail-collapsed') && document.querySelector('main > aside').getBoundingClientRect().width < 70`));
+  await click('#railtoggle');
+  check('library rail: desktop sidebar expands back', await page.evaluate(`!document.body.classList.contains('rail-collapsed') && document.querySelector('main > aside').getBoundingClientRect().width > 200`));
   await page.evaluate(`(() => { const select = document.getElementById('libsort'); select.value = 'score-asc'; select.dispatchEvent(new Event('change')); })()`);
   check('library rail: sort selector updates hint', (await text('#libhint')).includes('Lowest score first'));
   await page.evaluate(`(() => { const select = document.getElementById('libsort'); select.value = 'custom'; select.dispatchEvent(new Event('change')); })()`);
