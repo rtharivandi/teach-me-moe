@@ -119,10 +119,11 @@ def run() -> list:
         call("move lesson", "POST", "/api/library/move", {"kind": "lesson", "id": session_id, "to": fridge_id})
         call("move concept to new chapter", "POST", "/api/library/move",
              {"kind": "concept", "id": fridge_id, "new_chapter": "Cooling", "subject_name": "Physics"})
-        call("library after moves", "GET", "/api/library")
+        after_moves = call("library after moves", "GET", "/api/library")
+        cooling_chapter = after_moves["subjects"][0]["chapters"][0]
 
         # ---- Test me (a lesson that uses an engine it never declared)
-        test = call("test me", "POST", "/api/study", {"mode": "test", "chapter_ids": [chapter["id"]]})
+        test = call("test me", "POST", "/api/study", {"mode": "test", "chapter_ids": [cooling_chapter["id"]]})
 
         # ---- slides: upload, plan, approve, build the concept
         deck = (sandbox.FIXTURES / "slides.html").read_bytes()
@@ -159,7 +160,7 @@ def run() -> list:
         call("test connection", "POST", "/api/config/test")
         call("delete test session", "DELETE", f"/api/sessions/{test['id']}")
         call("delete concept with a lesson (refused)", "DELETE", f"/api/library/concepts/{new_concept['concept_id']}")
-        empty = call("new empty concept", "POST", "/api/library/concepts", {"name": "Scratch", "chapter_id": chapter["id"]})
+        empty = call("new empty concept", "POST", "/api/library/concepts", {"name": "Scratch", "chapter_id": cooling_chapter["id"]})
         call("delete empty concept", "DELETE", f"/api/library/concepts/{empty['concept_id']}")
         call("final library", "GET", "/api/library")
 

@@ -133,6 +133,11 @@ ONE_SHOT_REPLIES = [
     ("planning lessons from a student's lecture slides", "slides-plan", json.dumps(SLIDES_PLAN)),
     ("clicked the term", "keyword", "The highest efficiency any engine between two temperatures can reach."),
     ("helping a student review a flashcard", "card-explain", json.dumps({"reply": "Think of it like a waterfall.", "expression": "relaxed"})),
+    ("turning study material from", "make-cards", json.dumps({"cards": [
+        {"front": "What is the Carnot efficiency limit?", "back": "η = 1 - T_c / T_h, using temperatures in Kelvin."},
+        {"front": "Why can no engine between 300 K and 600 K reach 60%?", "back": "Its Carnot ceiling is 1 - 300/600 = 50%, so 60% is impossible."}]})),
+    ("redrawing ONE chalkboard SVG figure", "redraw-figure", json.dumps({
+        "svg": "<svg viewBox='0 0 480 270' xmlns='http://www.w3.org/2000/svg'><rect x='40' y='40' width='120' height='60' fill='none' stroke='#ffe58a'/><text x='60' y='75' fill='#f7f7ef'>Redrawn</text></svg>"})),
 ]
 
 
@@ -160,7 +165,7 @@ class FakeModel:
         return {"api_key": "test-key", "base_url": "https://example.invalid/v1", "model": "fake-model",
                 "max_tokens": 8192, "reasoning_effort": "", "thinking": False, "provider": provider}
 
-    def anthropic_call(self, settings, messages, tools, max_tokens):
+    def anthropic_call(self, settings, messages, tools, max_tokens, thinking=None):
         """The "Anthropic" provider in tests: answered by this fake too, never by the real API."""
         response = self.create(messages=messages, tools=tools or [], max_tokens=max_tokens)
         return response.choices[0].message, response.choices[0].finish_reason

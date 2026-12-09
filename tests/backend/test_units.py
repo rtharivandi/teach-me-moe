@@ -79,6 +79,41 @@ class Names(unittest.TestCase):
     def test_folder_names_are_safe(self):
         self.assertEqual(library.safe_folder_name("Heat / Engines: 101?"), "Heat Engines 101")
 
+    def test_emptied_concepts_are_pruned_while_slide_concepts_stay(self):
+        import json
+        import tempfile
+        from pathlib import Path
+        from unittest import mock
+        from core import paths
+        folder = Path(tempfile.mkdtemp(prefix="teachme-lib-"))
+        sessions_dir = folder / "sessions"
+        materials_dir = folder / "materials"
+        sessions_dir.mkdir()
+        materials_dir.mkdir()
+        with mock.patch.object(paths, "SESSIONS_DIR", sessions_dir), \
+             mock.patch.object(paths, "MATERIALS_DIR", materials_dir):
+            record = {"id": "1700000000001", "kind": "lesson", "topic": "RIP", "created": 1,
+                      "lecture": {"subject": "Networking", "chapter": "Routing", "concept": "RIPv1", "title": "RIP", "pages": []}}
+            library.write_session(record)
+            library.file_lesson("1700000000001", "Networking", "Routing", "RIPv1")
+            target = library.create_concept("Dynamic Routing", chapter_name="Routing", subject_name="Networking")
+            library.move_lesson("1700000000001", target["concept_id"])
+            names_after_move = [concept["name"] for _, _, concept in library._all_concepts(library.load_library())]
+            self.assertEqual(names_after_move, ["Dynamic Routing"])
+
+            # An already-orphaned concept with stale notes is pruned on load; an unbuilt slide concept stays.
+            manifest = json.loads(library.library_file().read_text(encoding="utf-8"))
+            chapter = manifest["subjects"][0]["chapters"][0]
+            chapter["concepts"].append({"id": "c_orphan", "name": "Stale", "lessons": [], "notes_written_from": ["old"]})
+            chapter["concepts"].append({"id": "c_slides", "name": "From Slides", "lessons": [], "source": {"deck": "d1", "slides": [[1, 2]]}})
+            library.save_library(manifest)
+            names_after_load = [concept["name"] for _, _, concept in library._all_concepts(library.load_library())]
+            self.assertEqual(names_after_load, ["Dynamic Routing", "From Slides"])
+
+            library.remove_session("1700000000001")
+            names_after_delete = [concept["name"] for _, _, concept in library._all_concepts(library.load_library())]
+            self.assertEqual(names_after_delete, ["From Slides"])
+
 
 if __name__ == "__main__":
     unittest.main()
@@ -158,6 +193,64 @@ class AnthropicTranslation(unittest.TestCase):
             self.translator.note_sources(cited[:1])
         self.assertEqual([source["url"] for source in sources], ["https://a.example", "https://b.example"])
 
+    def test_prompt_caching_on_system_and_tool_requests_only(self):
+        settings = {"model": "claude-sonnet-5-5", "max_tokens": 8192, "reasoning_effort": ""}
+        calculator_tool = [{"type": "function", "function": {"name": "calculate", "description": "Maths", "parameters": {"type": "object"}}}]
+
+        lesson = self.translator.build_request(
+            settings,
+            [{"role": "system", "content": "You are Net-san."}, {"role": "user", "content": "Teach me"}],
+            calculator_tool,
+            None,
+        )
+        self.assertEqual(lesson["system"], [{"type": "text", "text": "You are Net-san.", "cache_control": {"type": "ephemeral"}}])
+        self.assertEqual(lesson["cache_control"], {"type": "ephemeral"})
+
+        review = self.translator.build_request(settings, [{"role": "user", "content": "Check this lesson"}], calculator_tool, 4000, thinking=False)
+        self.assertNotIn("system", review)
+        self.assertEqual(review["cache_control"], {"type": "ephemeral"})
+
+        one_shot = self.translator.build_request(settings, [{"role": "user", "content": "Look at this SVG"}], None, None, thinking=False)
+        self.assertNotIn("cache_control", one_shot)
+
+    def test_helper_calls_use_low_effort_even_when_settings_ask_for_high(self):
+        settings = {"model": "claude-sonnet-5-5", "max_tokens": 8192, "reasoning_effort": "high"}
+        lesson = self.translator.build_request(settings, [{"role": "user", "content": "Teach me"}], None, None)
+        helper = self.translator.build_request(settings, [{"role": "user", "content": "Look at this SVG"}], None, None, thinking=False)
+        self.assertEqual(lesson["output_config"], {"effort": "high"})
+        self.assertEqual(helper["output_config"], {"effort": "low"})
+        self.assertEqual(lesson["max_tokens"], self.translator.THINKING_MIN_MAX_TOKENS)
+        self.assertEqual(helper["max_tokens"], self.translator.MIN_MAX_TOKENS)
+
+    def test_system_prompt_splits_before_volatile_tail(self):
+        settings = {"model": "claude-sonnet-5-5", "max_tokens": 8192, "reasoning_effort": ""}
+        lesson_system = "Stable rules and memory.\n\n## How This Student's Lessons Are Filed\nLibrary and format."
+        request = self.translator.build_request(
+            settings, [{"role": "system", "content": lesson_system}, {"role": "user", "content": "Teach me"}], None, None)
+        self.assertEqual(len(request["system"]), 2)
+        self.assertEqual(request["system"][0], {"type": "text", "text": "Stable rules and memory.", "cache_control": {"type": "ephemeral"}})
+        self.assertEqual(request["system"][1], {"type": "text", "text": "## How This Student's Lessons Are Filed\nLibrary and format."})
+
+        chat_system = "Chat rules and memory.\n\n## Lessons they have studied recently\nHeat."
+        chat_request = self.translator.build_request(
+            settings, [{"role": "system", "content": chat_system}, {"role": "user", "content": "Hi"}], None, None)
+        self.assertEqual(len(chat_request["system"]), 2)
+        self.assertEqual(chat_request["system"][0]["cache_control"], {"type": "ephemeral"})
+        self.assertNotIn("cache_control", chat_request["system"][1])
+
+    def test_make_client_reuses_client_for_same_key(self):
+        from unittest import mock
+        created = []
+        with mock.patch.object(self.translator.anthropic, "Anthropic", side_effect=lambda **kwargs: created.append(kwargs) or object()):
+            self.translator._client = None
+            self.translator._client_key = None
+            first = self.translator.make_client("key-a")
+            second = self.translator.make_client("key-a")
+            third = self.translator.make_client("key-b")
+        self.assertIs(first, second)
+        self.assertIsNot(first, third)
+        self.assertEqual(len(created), 2)
+
 
 class WebLookup(unittest.TestCase):
     """web_lookup.py without the network."""
@@ -206,9 +299,10 @@ class FigureCheck(unittest.TestCase):
             patch.stop()
         self.figure_check._models_without_vision.clear()
 
-    def fake_call(self, messages, json_mode=False):
+    def fake_call(self, messages, json_mode=False, thinking=None):
         import json
         from types import SimpleNamespace
+        self.assertIs(thinking, False)
         self.requests.append(messages)
         reply = self.replies.pop(0)
         if isinstance(reply, Exception):
@@ -242,6 +336,24 @@ class FigureCheck(unittest.TestCase):
         step = self.step()
         self.assertEqual(self.figure_check.check_figures([step], "Heat"), 0)
         self.assertEqual(step["body"], self.DRAWN)
+
+    def test_regression_fixes_are_rejected(self):
+        with_cast = ("<svg viewBox='0 0 480 270' xmlns='http://www.w3.org/2000/svg'>"
+                     "<image href='/sprites/stock_characters/aiko.png' x='20' y='80' width='100' height='100'/>"
+                     "<rect x='150' y='80' width='180' height='90' stroke='#f4f4ee' fill='none'/>"
+                     "<text x='180' y='130'>Packet #5</text></svg>")
+        dropped_cast = ("<svg viewBox='0 0 480 270' xmlns='http://www.w3.org/2000/svg'>"
+                        "<rect x='150' y='80' width='180' height='90' stroke='#f4f4ee' fill='none'/>"
+                        "<text x='180' y='130'>Packet #5</text></svg>")
+        stripped_text = ("<svg viewBox='0 0 480 270' xmlns='http://www.w3.org/2000/svg'>"
+                         "<image href='/sprites/stock_characters/aiko.png' x='20' y='80' width='100' height='100'/>"
+                         "<rect x='150' y='80' width='180' height='90'/></svg>")
+        gutted = "<svg viewBox='0 0 480 270'><image href='/sprites/stock_characters/aiko.png'/><text>x</text></svg>"
+        for bad_fix in (dropped_cast, stripped_text, gutted):
+            self.replies = [{"ok": False, "svg": bad_fix}]
+            step = {"format": "svg", "body": with_cast, "dialogue": "Packet #5", "caption": ""}
+            self.assertEqual(self.figure_check.check_figures([step], "TCP"), 0)
+            self.assertEqual(step["body"], with_cast)
 
     def test_without_chrome_nothing_is_asked(self):
         from unittest import mock
@@ -321,7 +433,7 @@ class PicturePass(unittest.TestCase):
             {"page": 1, "title": "February", "steps": [{"format": "markdown", "body": "Bread riots", "dialogue": "It starts with bread."},
                                                         {"format": "svg", "body": "<svg/>", "dialogue": "The Tsar gives up."}]},
             {"page": 2, "title": "October", "steps": [{"format": "markdown", "body": "Lenin returns", "dialogue": "Then Lenin comes back."}]}]}
-        with mock.patch.object(picture_pass, "llm_call", lambda messages, json_mode=False: SimpleNamespace(content=json.dumps(replies.pop(0)))), \
+        with mock.patch.object(picture_pass, "llm_call", lambda messages, json_mode=False, thinking=None: SimpleNamespace(content=json.dumps(replies.pop(0)))), \
              mock.patch.object(picture_pass.web_images, "search_images", search or (lambda query: [portrait])), \
              mock.patch.object(picture_pass.web_lookup, "enabled", lambda: True):
             added = picture_pass.add_pictures(lecture)
@@ -405,3 +517,540 @@ class LocalHostsOnly(unittest.TestCase):
         self.assertEqual(TestClient(server.app, base_url="http://evil.example").get("/api/lines").status_code, 400)
         self.assertEqual(TestClient(server.app, base_url="http://localhost").get("/api/lines").status_code, 200)
         self.assertEqual(TestClient(server.app, base_url="http://127.0.0.1:8000").get("/api/lines").status_code, 200)
+
+
+class LearningProfileTree(unittest.TestCase):
+    """MEMORY_MODE=tree (ai/student_memory.py): a short profile whose entries point to lines of the
+    growing log; the server and Net-san open entries within a strict budget; the profile is rebuilt
+    from the whole log every few new lines and only replaced when the new one passes the checks."""
+
+    LOG = ("This file contains everything the teacher needs to know about the student's preferences.\n"
+           "- Third request for TCP packet loss detection: dup ACKs, RTO, SACK.\n"
+           "- Fifth request for TCP packet loss detection; the cost framing finally worked.\n"
+           "- Asked what W_max means in CUBIC; define formula symbols first.\n"
+           "- Requested an intro to BBR congestion control.\n"
+           "- Likes visual, intuition-first explanations.\n")
+    PROFILE = ("## How they learn\n- (P1) Intuition first, with pictures. [log 6]\n"
+               "## Struggles and patterns\n- (P2) Re-asked TCP packet loss detection 5+ times; cost framing worked. [log 2-3]\n"
+               "- (P3) Define formula symbols (W_max) before using them. [log 4]\n"
+               "## Solid on\n- (P4) BBR basics. [log 5]\n")
+
+    def setUp(self):
+        import os
+        import tempfile
+        from pathlib import Path
+        from unittest import mock
+        from core import paths
+        folder = Path(tempfile.mkdtemp(prefix="teachme-profile-"))
+        self.files = {"MEMORY_FILE": folder / "MEMORY.md", "PROFILE_FILE": folder / "LEARNING_PROFILE.md",
+                      "PROFILE_BACKUP_FILE": folder / "LEARNING_PROFILE.prev.md",
+                      "PROFILE_STATE_FILE": folder / "learning_profile.json"}
+        for name, path in self.files.items():
+            patcher = mock.patch.object(paths, name, path)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        environment = mock.patch.dict(os.environ, {"MEMORY_MODE": "tree"})
+        environment.start()
+        self.addCleanup(environment.stop)
+        self.files["MEMORY_FILE"].write_text(self.LOG, encoding="utf-8")
+
+    def write_profile(self):
+        import json
+        self.files["PROFILE_FILE"].write_text(self.PROFILE, encoding="utf-8")
+        self.files["PROFILE_STATE_FILE"].write_text(json.dumps({"condensed_through": 6}), encoding="utf-8")
+
+    def test_entries_and_their_lines(self):
+        from ai import student_memory
+        self.assertEqual(student_memory.line_numbers("8-10, 18"), [8, 9, 10, 18])
+        entries = student_memory.parse_profile(self.PROFILE)
+        self.assertEqual(sorted(entries), ["P1", "P2", "P3", "P4"])
+        self.assertEqual(entries["P2"]["lines"], [2, 3])
+
+    def test_a_bad_profile_is_rejected(self):
+        from ai import student_memory
+        notes = student_memory.log_lines()
+        self.assertIsNone(student_memory.check_profile(self.PROFILE, [], notes))
+        self.assertIn("empty", student_memory.check_profile("", [], notes))
+        self.assertIn("don't exist", student_memory.check_profile("- (P1) Something. [log 99]", [], notes))
+        self.assertIn("neither used nor marked trivial", student_memory.check_profile("- (P1) Visual. [log 6]", [], notes))
+        self.assertIsNone(student_memory.check_profile("- (P1) Visual. [log 6]", [2, 3, 4, 5], notes))
+        self.assertIn("same ID", student_memory.check_profile("- (P1) A. [log 2-5]\n- (P1) B. [log 6]", [], notes))
+        self.assertIn("over", student_memory.check_profile("- (P1) " + "x" * 3000 + " [log 2-6]", [], notes))
+
+    def test_the_prompt_gets_the_profile_newer_notes_and_the_matching_entry(self):
+        from ai import prompts, student_memory, tools
+        self.write_profile()
+        tools.update_student("Mixed up rwnd and cwnd.")
+        with student_memory.note_budget(student_memory.LESSON_OPEN_LIMIT):
+            notes = prompts.learning_notes("How does TCP detect packet loss?")
+            self.assertEqual(student_memory.open_note("P2"), "Already in your notes above.")
+        self.assertIn("(P3) Define formula symbols", notes)
+        self.assertRegex(notes, r"Newer notes, not in the profile yet:\nline 7: \[\d{4}-\d\d-\d\d\] Mixed up rwnd and cwnd\.")
+        self.assertIn("P2:\nline 2: Third request for TCP packet loss detection", notes)
+        self.assertNotIn("P4:\n", notes)  # BBR does not match this request
+        self.assertIn("at most 2 this time", notes)
+
+    def test_without_a_profile_or_in_full_mode_the_whole_log_is_used(self):
+        import os
+        from unittest import mock
+        from ai import prompts
+        self.assertIn("Likes visual, intuition-first", prompts.learning_notes("TCP"))
+        self.write_profile()
+        with mock.patch.dict(os.environ, {"MEMORY_MODE": "full"}):
+            self.assertIn("Third request for TCP", prompts.learning_notes("TCP"))
+
+    def test_opening_is_strictly_limited(self):
+        from ai import student_memory
+        self.write_profile()
+        with student_memory.note_budget(student_memory.LESSON_OPEN_LIMIT):
+            self.assertIn("line 4: Asked what W_max means", student_memory.open_note("p3"))
+            self.assertEqual(student_memory.open_note("P3"), "Already in your notes above.")
+            self.assertIn("line 5", student_memory.open_note("P4"))
+            self.assertEqual(student_memory.open_note("P1"), "No more notes this time: teach with what you have.")
+            self.assertIn("There is no entry P9", student_memory.open_note("P9"))
+        with student_memory.note_budget(student_memory.CHAT_OPEN_LIMIT):
+            self.assertIn("line 6", student_memory.open_note("P1"))
+            self.assertIn("No more notes", student_memory.open_note("P2"))
+
+    def test_lesson_loop_keeps_to_the_budget(self):
+        """Net-san asks for three entries in one turn: two are opened, the third is refused."""
+        import json
+        from types import SimpleNamespace
+        from unittest import mock
+        from ai import agent
+        self.write_profile()
+        replies = []
+
+        def fake_call(messages, tools=None, **options):
+            if not any(message.get("role") == "tool" for message in messages):
+                calls = [SimpleNamespace(id=f"call_{entry_id}", type="function",
+                                         function=SimpleNamespace(name="open_note", arguments=json.dumps({"entry_id": entry_id})))
+                         for entry_id in ("P1", "P3", "P4")]
+                self.assertIn("open_note", [tool["function"]["name"] for tool in tools])
+                return SimpleNamespace(content="", tool_calls=calls), "stop"
+            replies.extend(message["content"] for message in messages if message.get("role") == "tool")
+            return SimpleNamespace(content='{"title": "BBR", "pages": []}', tool_calls=None), "stop"
+
+        with mock.patch.object(agent, "llm_call_with_finish_reason", fake_call):
+            agent.run_teacher_agent("Teach me: BBR")
+        self.assertEqual(len(replies), 3)
+        self.assertEqual(sum("No more notes" in reply for reply in replies), 1)
+
+    def test_rebuilt_every_five_new_lines_from_the_whole_log(self):
+        import json
+        from types import SimpleNamespace
+        from unittest import mock
+        from ai import llm, student_memory
+        prompts_sent = []
+        good = json.dumps({"profile": self.PROFILE, "trivial": []})
+
+        def fake_call(messages, **options):
+            prompts_sent.append(messages[0]["content"])
+            return SimpleNamespace(content=good)
+
+        with mock.patch.object(llm, "llm_call", fake_call):
+            student_memory.condense_if_due()  # five notes, none condensed yet
+            self.assertEqual(len(prompts_sent), 1)
+            self.assertIn("line 2: Third request for TCP", prompts_sent[0])
+            self.assertEqual(self.files["PROFILE_FILE"].read_text(encoding="utf-8").strip(), self.PROFILE.strip())
+            student_memory.condense_if_due()  # nothing new since
+            self.assertEqual(len(prompts_sent), 1)
+
+        with self.files["MEMORY_FILE"].open("a", encoding="utf-8") as log:
+            log.write("".join(f"- Note {number}.\n" for number in range(5)))
+        good = json.dumps({"profile": "- (P1) Only this. [log 99]", "trivial": []})
+        with mock.patch.object(llm, "llm_call", fake_call):
+            student_memory.condense_if_due()  # a bad rewrite: the old profile stays
+        self.assertEqual(len(prompts_sent), 2)
+        self.assertIn("line 11: Note 4.", prompts_sent[1])
+        self.assertIn("(P4) BBR basics", self.files["PROFILE_FILE"].read_text(encoding="utf-8"))
+
+
+class UsageLog(unittest.TestCase):
+    """Every model request's tokens go to usage.jsonl (no content), with the code that asked."""
+
+    def test_deepseek_usage_with_cache_hits_and_reasoning(self):
+        import json
+        import tempfile
+        from pathlib import Path
+        from types import SimpleNamespace
+        from unittest import mock
+        from ai import usage_log
+        from core import paths
+        usage_file = Path(tempfile.mkdtemp(prefix="teachme-usage-")) / "usage.jsonl"
+        usage = SimpleNamespace(prompt_tokens=16000, completion_tokens=7000, prompt_cache_hit_tokens=12000,
+                                completion_tokens_details=SimpleNamespace(reasoning_tokens=2500))
+        with mock.patch.object(paths, "USAGE_FILE", usage_file):
+            usage_log.record_openai_style("deepseek", "deepseek-flash", usage)
+            usage_log.record_openai_style("deepseek", "deepseek-flash", None)  # no usage reported: nothing written
+        entries = [json.loads(line) for line in usage_file.read_text(encoding="utf-8").splitlines()]
+        self.assertEqual(len(entries), 1)
+        self.assertEqual({key: entries[0][key] for key in ("input", "output", "cache_hit", "reasoning")},
+                         {"input": 16000, "output": 7000, "cache_hit": 12000, "reasoning": 2500})
+        self.assertTrue(entries[0]["caller"].endswith("test_deepseek_usage_with_cache_hits_and_reasoning"))
+
+
+class DeepSeekOptions(unittest.TestCase):
+    """DeepSeek thinking toggle, helper-call override, token room, and reasoning_content echo."""
+
+    def _capture_request(self, settings: dict, **call_options) -> dict:
+        from types import SimpleNamespace
+        from unittest import mock
+        from ai import llm
+        captured = []
+
+        def fake_create(**request):
+            captured.append(request)
+            reply = SimpleNamespace(content="ok", tool_calls=None)
+            return SimpleNamespace(choices=[SimpleNamespace(message=reply, finish_reason="stop")], usage=None)
+
+        fake_client = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=fake_create)))
+        with mock.patch.object(llm, "current", lambda: settings), \
+             mock.patch.object(llm, "get_client", lambda: fake_client):
+            llm.llm_call([{"role": "user", "content": "hi"}], **call_options)
+        return captured[0]
+
+    def _deepseek_settings(self, **overrides) -> dict:
+        base = {"provider": "deepseek", "api_key": "test-key", "base_url": "https://api.deepseek.com",
+                "model": "deepseek-flash", "max_tokens": 8192, "reasoning_effort": "high", "thinking": False}
+        return {**base, **overrides}
+
+    def test_deepseek_unticked_sends_disabled_and_drops_effort(self):
+        request = self._capture_request(self._deepseek_settings(thinking=False))
+        self.assertEqual(request["extra_body"], {"thinking": {"type": "disabled"}})
+        self.assertNotIn("reasoning_effort", request)
+        self.assertEqual(request["max_tokens"], 8192)
+
+    def test_deepseek_ticked_enables_thinking_and_guarantees_room(self):
+        from ai import llm
+        request = self._capture_request(self._deepseek_settings(thinking=True))
+        self.assertEqual(request["extra_body"], {"thinking": {"type": "enabled"}})
+        self.assertEqual(request["reasoning_effort"], "high")
+        self.assertEqual(request["max_tokens"], llm.DEEPSEEK_THINKING_MIN_TOKENS)
+
+    def test_helper_call_turns_deepseek_thinking_off_even_when_ticked(self):
+        request = self._capture_request(self._deepseek_settings(thinking=True), max_tokens=4000, thinking=False)
+        self.assertEqual(request["extra_body"], {"thinking": {"type": "disabled"}})
+        self.assertNotIn("reasoning_effort", request)
+        self.assertEqual(request["max_tokens"], 4000)
+
+    def test_deepseek_reasoner_never_sends_disabled_and_keeps_room(self):
+        from ai import llm
+        request = self._capture_request(self._deepseek_settings(model="deepseek-reasoner", thinking=False),
+                                        max_tokens=4000, thinking=False)
+        self.assertNotIn("extra_body", request)
+        self.assertEqual(request["max_tokens"], llm.DEEPSEEK_THINKING_MIN_TOKENS)
+
+    def test_openai_unticked_does_not_send_thinking_extra_body(self):
+        settings = {"provider": "openai", "api_key": "test-key", "base_url": "https://api.openai.com/v1",
+                    "model": "gpt-4o", "max_tokens": 8192, "reasoning_effort": "", "thinking": False}
+        request = self._capture_request(settings, thinking=False)
+        self.assertNotIn("extra_body", request)
+        self.assertEqual(request["max_completion_tokens"], 8192)
+
+    def test_tool_call_entry_preserves_reasoning_content(self):
+        from types import SimpleNamespace
+        from ai import agent
+        direct = SimpleNamespace(content="", tool_calls=None, reasoning_content="step 1")
+        from_extra = SimpleNamespace(content="", tool_calls=None, model_extra={"reasoning_content": "step 2"})
+        plain = SimpleNamespace(content="hello", tool_calls=None)
+        self.assertEqual(agent.tool_call_entry(direct)["reasoning_content"], "step 1")
+        self.assertEqual(agent.tool_call_entry(from_extra)["reasoning_content"], "step 2")
+        self.assertNotIn("reasoning_content", agent.tool_call_entry(plain))
+
+
+class LessonPipelineGuards(unittest.TestCase):
+    """Engine challenge validation and parallel post-generation figure checking."""
+
+    def test_invalid_engine_challenge_is_dropped(self):
+        from unittest import mock
+        from lessons import lesson_pipeline
+        engine = {"name": "carnot-limit", "schema": [{"name": "cold", "type": "number", "min": 50, "max": 590, "default": 300}],
+                  "state": ["efficiency"]}
+        good_step = {"format": "engine", "engine": {"name": "carnot-limit", "params": {"cold": 300}},
+                     "challenge": {"prompt": "Reach 75%", "check": "state.efficiency >= 0.75 && state['cold'] <= 150"}}
+        bad_key_step = {"format": "engine", "engine": {"name": "carnot-limit", "params": {"cold": 300}},
+                        "challenge": {"prompt": "Typo", "check": "state.eff >= 0.75"}}
+        no_state_step = {"format": "engine", "engine": {"name": "carnot-limit", "params": {"cold": 300}},
+                         "challenge": {"prompt": "Always true", "check": "true"}}
+        with mock.patch.object(lesson_pipeline.engines, "load", lambda name: engine if name == "carnot-limit" else None):
+            lesson_pipeline.resolve_engine_steps([good_step, bad_key_step, no_state_step])
+        self.assertIn("challenge", good_step)
+        self.assertNotIn("challenge", bad_key_step)
+        self.assertNotIn("challenge", no_state_step)
+
+    def test_parallel_pipeline_checks_initial_and_added_svgs_once_each(self):
+        from unittest import mock
+        from lessons import lesson_pipeline
+        checked_bodies = []
+        reference_seen = []
+        raw_lecture = {
+            "subject": "Physics", "chapter": "Heat", "concept": "Carnot", "title": "Carnot",
+            "pages": [{"page": 1, "title": "One", "steps": [
+                {"format": "svg", "body": "<svg>initial</svg>", "dialogue": "Look!", "action": "replace"},
+                {"format": "markdown", "body": "Text", "dialogue": "More.", "action": "append"},
+            ]}],
+        }
+
+        def fake_illustrate(lecture, reference_drawing=None):
+            reference_seen.append(reference_drawing)
+            lecture["pages"][0]["steps"][1].update(format="svg", body="<svg>added</svg>")
+            return lecture
+
+        def fake_check(steps, title):
+            checked_bodies.extend(step["body"] for step in steps)
+            return 0
+
+        with mock.patch.object(lesson_pipeline, "run_teacher_agent", lambda *args, **kwargs: raw_lecture), \
+             mock.patch.object(lesson_pipeline, "review_lecture", lambda lecture: []), \
+             mock.patch.object(lesson_pipeline, "build_new_engines", lambda raw, steps: None), \
+             mock.patch.object(lesson_pipeline, "add_pictures", lambda lecture: 0), \
+             mock.patch.object(lesson_pipeline, "add_illustrations", fake_illustrate), \
+             mock.patch.object(lesson_pipeline, "check_figures", fake_check):
+            lesson_pipeline.generate_lecture("Carnot", mode="lecture")
+        self.assertEqual(reference_seen, ["<svg>initial</svg>"])
+        self.assertEqual(sorted(checked_bodies), ["<svg>added</svg>", "<svg>initial</svg>"])
+
+    def test_generate_lecture_reports_progress_stages(self):
+        from unittest import mock
+        from lessons import lesson_pipeline
+        stages = []
+        raw_lecture = {
+            "subject": "Physics", "chapter": "Heat", "concept": "Carnot", "title": "Carnot",
+            "pages": [{"page": 1, "title": "One", "steps": [
+                {"format": "markdown", "body": "Text", "dialogue": "Hi!", "action": "replace"},
+            ]}],
+        }
+        with mock.patch.object(lesson_pipeline, "run_teacher_agent", lambda *args, **kwargs: raw_lecture), \
+             mock.patch.object(lesson_pipeline, "review_lecture", lambda lecture: []), \
+             mock.patch.object(lesson_pipeline, "build_new_engines", lambda raw, steps: None), \
+             mock.patch.object(lesson_pipeline, "add_pictures", lambda lecture: 0), \
+             mock.patch.object(lesson_pipeline, "add_illustrations", lambda lecture, **kwargs: lecture), \
+             mock.patch.object(lesson_pipeline, "check_figures", lambda steps, title: 0):
+            lesson_pipeline.generate_lecture("Carnot", mode="lecture",
+                                             on_progress=lambda stage, label, sprite: stages.append((stage, sprite)))
+        self.assertEqual([stage for stage, _ in stages], ["drafting", "reviewing", "visuals", "saving"])
+
+    def test_truncated_lesson_json_raises_instead_of_plucking_nested_page(self):
+        import json as json_mod
+        from ai import agent
+        truncated = (
+            '{"subject": "Networking", "title": "TCP", "pages": ['
+            '{"page": 1, "title": "Intro", "steps": [{"dialogue": "Hi!", "body": "TCP"}]}, '
+            '{"page": 2, "title": "Cut off", "steps": [{"dialogue": "And then'
+        )
+        with self.assertRaises(json_mod.JSONDecodeError):
+            agent.parse_json(truncated)
+        # Complete JSON wrapped in prose still parses cleanly
+        wrapped = 'Here is your lesson:\n{"pages": [{"page": 1, "steps": [{"dialogue": "Hi!"}]}]}\nDone!'
+        self.assertEqual(agent.parse_json(wrapped)["pages"][0]["page"], 1)
+
+    def test_teacher_agent_retries_truncated_reply_instead_of_returning_empty_lecture(self):
+        import json as json_mod
+        from types import SimpleNamespace
+        from unittest import mock
+        from ai import agent
+        truncated = (
+            'Sure! {"subject": "Networking", "pages": ['
+            '{"page": 1, "title": "Intro", "steps": [{"dialogue": "Hi!"}]}, '
+            '{"page": 2, "steps": [{"dialogue": "Cut'
+        )
+        complete = json_mod.dumps({
+            "subject": "Networking", "chapter": "Transport", "concept": "TCP", "title": "TCP",
+            "pages": [{"page": 1, "title": "Intro", "steps": [{"dialogue": "Hi!", "body": "TCP"}]}],
+        })
+        replies = iter([
+            (SimpleNamespace(content=truncated, tool_calls=None), "length"),
+            (SimpleNamespace(content=complete, tool_calls=None), "stop"),
+        ])
+        seen_prompts = []
+
+        def fake_call(messages, tools=None, **kwargs):
+            seen_prompts.append(messages[-1]["content"])
+            return next(replies)
+
+        with mock.patch.object(agent, "build_system_prompt", lambda *args, **kwargs: "system"), \
+             mock.patch.object(agent, "llm_call_with_finish_reason", fake_call):
+            result = agent._teacher_agent_loop("Teach TCP", mode="slides", context=None, tools=[])
+        self.assertEqual(len(result["pages"]), 1)
+        self.assertEqual(len(seen_prompts), 2)
+        self.assertIn("cut off at the output limit", seen_prompts[1])
+
+
+class StudyFeatureEndpoints(unittest.TestCase):
+    """Generated flashcards, SSE lesson streaming, blackboard SVG redraw, and Settings usage readout."""
+
+    def setUp(self):
+        import json as json_mod
+        import time as time_mod
+        from unittest import mock
+        from fastapi.testclient import TestClient
+        from .fake_model import FakeModel
+        from visuals import figure_check
+        self._json = json_mod
+        self._time = time_mod
+        self.memory_dir = sandbox.start()
+        self.fake = FakeModel()
+        self.fake.install()
+        self._patch_render = mock.patch.object(figure_check, "render_figure", lambda svg: b"PNG")
+        self._patch_render.start()
+        import server
+        self.client = TestClient(server.app, base_url="http://localhost")
+
+    def tearDown(self):
+        self._patch_render.stop()
+        sandbox.stop(self.memory_dir)
+
+    def test_card_maker_deduplicates_and_routes_work(self):
+        from materials import card_maker
+        first = card_maker.save_generated_cards("Physics", "Heat", [
+            {"front": "What is Carnot?", "back": "The maximum efficiency limit."},
+            {"front": "What is Carnot?", "back": "Duplicate front skipped."},
+        ])
+        self.assertEqual(first["added"], 1)
+        self.assertEqual(first["total"], 1)
+        second = card_maker.save_generated_cards("Physics", "Heat", [
+            {"front": "what is carnot?", "back": "Case-insensitive duplicate."},
+            {"front": "Formula?", "back": "1 - T_c / T_h"},
+        ])
+        self.assertEqual(second["id"], first["id"])
+        self.assertEqual(second["added"], 1)
+        self.assertEqual(second["total"], 2)
+
+        lesson_resp = self.client.post("/api/lecture", json={"topic": "Carnot"})
+        self.assertEqual(lesson_resp.status_code, 200)
+        lesson_data = lesson_resp.json()
+        chapter_id = lesson_data["filing"]["chapter_id"]
+        session_id = lesson_data["id"]
+
+        from_chapters = self.client.post("/api/anki/from-chapters", json={"chapter_ids": [chapter_id]})
+        self.assertEqual(from_chapters.status_code, 200)
+        self.assertGreaterEqual(from_chapters.json()["added"], 1)
+
+        self.client.post(f"/api/sessions/{session_id}/final", json={"fresh": False})
+        self.client.post(f"/api/sessions/{session_id}/final/grade", json={"answer": "The Carnot limit is 50%."})
+        from_final = self.client.post("/api/anki/from-final", json={"session_id": session_id})
+        self.assertEqual(from_final.status_code, 200)
+        self.assertIn("name", from_final.json())
+
+    def test_lecture_sse_stream_emits_progress_and_done(self):
+        response = self.client.post("/api/lecture?stream=1", json={"topic": "Carnot"})
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("text/event-stream", response.headers.get("content-type", ""))
+        events = []
+        for line in response.text.splitlines():
+            if line.startswith("data:"):
+                events.append(self._json.loads(line[5:].strip()))
+        types = [event["type"] for event in events]
+        self.assertIn("progress", types)
+        self.assertEqual(types[-1], "done")
+        self.assertIn("id", events[-1]["record"])
+
+    def test_redraw_figure_updates_saved_svg_step(self):
+        session_id = "1700000000777"
+        record = {
+            "id": session_id, "kind": "lesson", "topic": "SVG test", "created": 1700000000.0,
+            "lecture": {"subject": "Physics", "chapter": "Heat", "concept": "Carnot", "title": "Carnot",
+                        "pages": [{"page": 1, "title": "One", "steps": [
+                            {"format": "svg", "body": "<svg viewBox='0 0 480 270'><rect width='10' height='10'/></svg>",
+                             "dialogue": "Here is the box.", "action": "replace"},
+                        ]}]},
+            "detours": [{"id": "d1700000000778", "after": "1.0", "question": "Why?", "title": "Why",
+                         "steps": [{"format": "svg", "body": "<svg viewBox='0 0 480 270'><circle r='5'/></svg>",
+                                    "dialogue": "Detour drawing.", "action": "append"}]}],
+        }
+        library.write_session(record)
+        response = self.client.post(f"/api/sessions/{session_id}/redraw",
+                                    json={"step_id": "1.0", "feedback": "labels overlap"})
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("Redrawn", response.json()["body"])
+        saved = library.read_session(session_id)
+        self.assertIn("Redrawn", saved["lecture"]["pages"][0]["steps"][0]["body"])
+
+        detour_response = self.client.post(f"/api/sessions/{session_id}/redraw",
+                                           json={"step_id": "d1700000000778.0", "feedback": ""})
+        self.assertEqual(detour_response.status_code, 200)
+        saved_after = library.read_session(session_id)
+        self.assertIn("Redrawn", saved_after["detours"][0]["steps"][0]["body"])
+
+    def test_usage_summary_and_endpoint(self):
+        from ai import usage_log
+        now = self._time.time()
+        usage_log.paths.USAGE_FILE.write_text("\n".join([
+            self._json.dumps({"time": now - 60, "caller": "a", "provider": "anthropic", "model": "claude-sonnet-5-5",
+                              "input": 10000, "output": 2000, "cache_hit": 6000, "reasoning": None}),
+            self._json.dumps({"time": now - 3 * 86400, "caller": "b", "provider": "deepseek", "model": "deepseek-chat",
+                              "input": 20000, "output": 1000, "cache_hit": 10000, "reasoning": 500}),
+            self._json.dumps({"time": now - 20 * 86400, "caller": "c", "provider": "anthropic", "model": "claude-sonnet-5-5",
+                              "input": 5000, "output": 500, "cache_hit": 0, "reasoning": None}),
+        ]) + "\n", encoding="utf-8")
+        response = self.client.get("/api/usage?days=7")
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        self.assertEqual(data["today"]["requests"], 1)
+        self.assertAlmostEqual(data["today"]["cache_rate"], 0.6, places=2)
+        self.assertEqual(data["window"]["requests"], 2)
+        self.assertEqual(data["all_time"]["requests"], 3)
+        self.assertEqual(len(data["by_model"]), 2)
+        self.assertIsNotNone(data["today"]["estimated_usd"])
+
+    def test_library_search_covers_body_svg_qa_notes_and_slides(self):
+        from materials import search
+        session_id = "1700000000999"
+        record = {
+            "id": session_id, "kind": "lesson", "topic": "TCP", "created": 1700000000.0,
+            "lecture": {
+                "subject": "Computer Networking", "chapter": "Transport Layer", "concept": "TCP Flow",
+                "title": "Keeping Packets Smooth",
+                "pages": [{"page": 1, "title": "Small Writes", "steps": [
+                    {"format": "markdown", "dialogue": "To avoid tiny segments, Nagle's algorithm buffers small writes.",
+                     "body": "Delay until ACK arrives.", "action": "replace"},
+                    {"format": "svg", "dialogue": "Watch the box.",
+                     "body": "<svg viewBox='0 0 480 270'><rect width='20' height='20'/><text x='10' y='20'>SillyWindowSyndrome</text></svg>",
+                     "action": "append"},
+                ]}],
+            },
+            "detours": [{"id": "d1700000001000", "after": "1.0", "question": "What about delayed ACK?",
+                         "title": "Delayed ACK", "steps": [{"format": "markdown", "dialogue": "They can interact badly.", "body": ""}]}],
+        }
+        library.write_session(record)
+        filing = library.file_lesson(session_id, "Computer Networking", "Transport Layer", "TCP Flow")
+        library.save_notes(filing["concept_id"], "## Summary\nKeepalives detect dead peers.", [session_id])
+
+        # Also add an unbuilt slide concept containing a term only on Slide 2
+        tree = library.load_library()
+        subject = tree["subjects"][0]
+        deck = {"id": "dk1", "title": "Lecture 5", "file": "lecture-5", "slides": 2}
+        subject.setdefault("decks", []).append(deck)
+        slides_dir = library.slides_dir(subject)
+        slides_dir.mkdir(parents=True, exist_ok=True)
+        (slides_dir / "lecture-5.slides.json").write_text(
+            self._json.dumps(["Title slide", "Slide 2 explains PAWS timestamp wrap protection."]), encoding="utf-8"
+        )
+        unbuilt_concept = {"id": "c_slide_only", "name": "TCP Options", "lessons": [],
+                           "source": {"deck": "dk1", "slides": [[1, 2]]}}
+        subject["chapters"][0]["concepts"].append(unbuilt_concept)
+        library.save_library(tree)
+
+        # Possessive/apostrophe-insensitive body search ("nagle algorithm" finds "Nagle's algorithm")
+        body_hit = self.client.get("/api/search", params={"q": "nagle algorithm"}).json()
+        self.assertIn(session_id, body_hit["lessons"])
+        self.assertIn("Nagle", body_hit["lessons"][session_id]["snippet"])
+
+        # SVG <text> label matches, while raw SVG tag name "viewBox" does NOT match
+        svg_hit = search.search_library("SillyWindowSyndrome")
+        self.assertIn(session_id, svg_hit["lessons"])
+        raw_svg_hit = search.search_library("viewBox")
+        self.assertEqual(raw_svg_hit["lessons"], {})
+
+        # Raised-hand Q&A matches
+        qa_hit = search.search_library("delayed ack")
+        self.assertEqual(qa_hit["lessons"][session_id]["where"], "Q&A")
+
+        # TL;DR notes match on the concept
+        notes_hit = search.search_library("dead peers")
+        self.assertEqual(notes_hit["concepts"][filing["concept_id"]]["where"], "Notes")
+
+        # Unbuilt slide deck matches on the unbuilt concept
+        slide_hit = search.search_library("PAWS timestamp")
+        self.assertEqual(slide_hit["concepts"]["c_slide_only"]["where"], "Slide 2")

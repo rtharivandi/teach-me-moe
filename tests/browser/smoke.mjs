@@ -74,6 +74,7 @@ async function run(page) {
   check('app starts', await waitFor(`document.querySelectorAll('#hrecent > *').length > 0 && document.getElementById('hgreet').textContent.includes('Mika')`));
   check('home: greets the student by name', (await text('#hgreet')).includes('Mika'), await text('#hgreet'));
   check('home: recent lessons listed', (await page.evaluate(`document.querySelectorAll('#hrecent > *').length`)) > 0);
+  check('home: revisit card highlights <=3 star lesson', await visible('#hrevisit'));
   check('home: Net-san is drawn', (await page.evaluate(`document.getElementById('hsprite').src`)).includes('/sprites/net-san/'));
   /* a line with its own face ("(pouting) Hmph!..." in the test lines), then back to her resting pose */
   const drawingOf = (expression) => page.evaluate(`(async () => (await import('/js/ui.js')).expressionUrl('${expression}'))()`);
@@ -84,6 +85,10 @@ async function run(page) {
   check('home: the face is not in the words', (await text('#v-home .bubble')).startsWith('Hmph!'), await text('#v-home .bubble'));
   check('home: she settles back to her casual pose', await waitFor(`document.getElementById('hsprite').src.endsWith(${JSON.stringify(await drawingOf('casual'))})`, 12000));
   check('library rail: subject shown', (await text('aside')).includes('Physics'));
+  await page.evaluate(`(() => { const input = document.getElementById('libfilter'); input.value = 'Aiko steam'; input.dispatchEvent(new Event('input')); })()`);
+  check('library rail: deep search finds text inside a lesson body', await waitFor(`document.querySelectorAll('#hist .matchsnip mark').length > 0`, 4000));
+  await click('#libfilterclear');
+  await sleep(200);
   await shot('home');
   pageErrors('home');
 
@@ -102,6 +107,10 @@ async function run(page) {
   await sleep(300);
   check('lesson: a real picture is pinned on the board', (await page.evaluate(`(document.querySelector('#board .photo img') || {}).src || ''`)).startsWith('https://upload.wikimedia.org/'));
   check('lesson: its author and licence are credited', (await text('#board .photo figcaption')).includes('Public domain'), await text('#board .photo figcaption'));
+  const svgStep = await state(`state.steps.findIndex((step) => step.format === 'svg')`);
+  await page.evaluate(`(async () => { const L = await import('/js/lesson.js'); L.show(${svgStep}, false); })()`);
+  await sleep(250);
+  check('lesson: SVG figure shows Redraw button', await visible('#board .svg-redraw'));
   check('lesson: subway map drawn', (await page.evaluate(`document.querySelectorAll('#subway circle').length`)) >= 5);
   await page.evaluate(`(async () => { const L = await import('/js/lesson.js'); L.show(0, false); })()`);
   await sleep(300);
@@ -176,6 +185,8 @@ async function run(page) {
   await click('#fsubmit');
   await sleep(2500);
   check('final: answer graded', (await text('#fres')).length > 0, (await text('#fres')).slice(0, 80));
+  await click('#fres .fcard-btn');
+  check('final: missed points can be turned into flashcards', await waitFor(`document.querySelector('#fres .fcard-msg').textContent.includes('Added') || document.querySelector('#fres .fcard-msg').textContent.includes('Already saved')`, 5000));
   await shot('final');
   pageErrors('final');
 
@@ -202,6 +213,8 @@ async function run(page) {
   const chapterId = await page.evaluate(`fetch('/api/library').then((r) => r.json()).then((tree) => tree.subjects[0].chapters[0].id)`);
   await page.goto(BASE + '#/notes/' + chapterId, 2500);
   check('notes: notes rendered', (await text('#v-notes')).includes('The big idea'));
+  await click('#ncards');
+  check('notes: Make cards adds flashcards from chapters', await waitFor(`!document.getElementById('ncardsmsg').hidden`, 5000));
   await shot('notes');
   pageErrors('notes');
 
@@ -289,6 +302,7 @@ async function run(page) {
   const bellStrikes = [await loudest('drawBell', 2.6, 0, 0.03), await loudest('drawBell', 2.6, 0.34, 0.37), await loudest('drawBell', 2.6, 0.68, 0.71)];
   check('sounds: the pomodoro bell goes CLING-CLING-CLING', bellStrikes.every((peak) => peak > 0.05) && (await loudest('drawBell', 2.6, 2.3, 2.6)) < 0.01, bellStrikes.join(', '));
   check('settings: button clicks can be turned off', await page.evaluate(`document.getElementById('pclicks').checked`));
+  check('settings: study usage readout loads', await waitFor(`!document.getElementById('usagesummary').textContent.includes('Loading')`, 5000));
   await shot('settings');
   pageErrors('settings');
 
