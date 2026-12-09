@@ -71,7 +71,7 @@ async function redrawFigure(step, stage, button) {
   input.placeholder = 'e.g. labels overlap, arrows miss the boxes (optional)';
   const field = element('div', 'field');
   field.append(element('label', '', 'What looks off? (leave blank for a general cleanup)'), input);
-  const choice = await formDialog('Redraw this figure', [field], { ok: 'Redraw ✎' });
+  const choice = await formDialog({ title: 'Redraw this figure', body: field, okLabel: 'Redraw ✎' });
   if (choice !== 'ok') return;
 
   const originalLabel = button.textContent;

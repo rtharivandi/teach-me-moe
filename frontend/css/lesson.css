@@ -30,20 +30,22 @@
   background: linear-gradient(135deg,var(--rose),#ff7fae);
 }
 
-/* status line floats over the stage instead of pushing it down (no layout jump) */
+/* status pill floats bottom-center inside the blackboard, right above the chalk tray (no layout jump) */
 #msg {
   position: absolute;
-  top: var(--s2);
+  bottom: 28px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 7;
-  max-width: min(80%,560px);
-  padding: var(--s2) var(--s4);
+  max-width: min(85%,560px);
+  padding: 7px var(--s4);
   border-radius: var(--r-pill);
-  background: #fff;
-  box-shadow: var(--sh-card);
-  font-size: .9rem;
-  font-weight: 700;
+  background: rgba(255,255,255,.96);
+  border: 2px solid var(--pink2);
+  box-shadow: 0 4px 0 var(--pink),0 10px 24px rgba(20,40,32,.22);
+  font-size: .88rem;
+  font-weight: 800;
+  color: var(--ink);
   pointer-events: none;
 }
 
@@ -53,6 +55,8 @@
 
 #msg.err {
   color: #c0123f;
+  background: #fff5f8;
+  border-color: #f7c3d1;
   pointer-events: auto;
 }
 
@@ -160,6 +164,7 @@ body.portrait:not(.has-card) .stage {
 }
 
 .boardwrap {
+  position: relative;
   display: flex;
   flex-direction: column;
   min-height: 0;

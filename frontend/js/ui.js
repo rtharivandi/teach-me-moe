@@ -65,10 +65,12 @@ export function setBusy(isBusy, message) {
   $('ask').disabled = isBusy || state.stepIndex < 0;
 
   if (!isBusy) {
+    $('ask').textContent = 'Ask';
     showMessage('');
     if (shownExpression === 'thinking') setSprite(state.currentExpression || 'relaxed', false, true);
     return;
   }
+  $('ask').innerHTML = '<span class="spin">✿</span>';
   startThinking();
   $('msg').className = '';
   $('msg').innerHTML = '<span class="spin">✿</span> ' + message;
