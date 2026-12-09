@@ -13,6 +13,7 @@ const STUDY_ICONS = { test: '✎', review: '📖' };
 
 /* Which folders the student opened or closed, remembered across reloads. */
 const openFolders = store.get('libraryOpen', {});
+let sortMode = store.get('librarySort', 'custom');
 let filterQuery = '';
 let suppressFolderSave = false;
 let deepMatches = { query: '', lessons: {}, concepts: {} };
@@ -21,6 +22,14 @@ let searchRequestId = 0;
 let searchPending = false;
 const SEARCH_DEBOUNCE_MS = 180;
 const MIN_DEEP_SEARCH_LENGTH = 2;
+const SORT_LABELS = {
+  custom: 'Custom order',
+  newest: 'Newest first',
+  oldest: 'Oldest first',
+  alpha: 'Name (A–Z)',
+  'score-asc': 'Lowest score first',
+  'score-desc': 'Highest score first',
+};
 
 /* Called after a lesson is deleted while it is open, so the lesson view can reset itself. */
 let onLessonDeleted = () => {};
@@ -667,6 +676,94 @@ function filteredSubjects(subjects, query) {
   return matched;
 }
 
+function compareNames(first, second) {
+  return String(first || '').localeCompare(String(second || ''), undefined, { numeric: true, sensitivity: 'base' });
+}
+
+function lessonCreated(lesson) {
+  return Number(lesson.created || 0);
+}
+
+function lessonScoreRank(lesson, ascending) {
+  if (lesson.best === null || lesson.best === undefined) return 99;
+  return ascending ? lesson.best : -lesson.best;
+}
+
+function sortLessons(lessons, mode) {
+  if (mode === 'custom') return lessons;
+  return lessons.slice().sort((first, second) => {
+    if (mode === 'newest') return lessonCreated(second) - lessonCreated(first) || compareNames(first.title, second.title);
+    if (mode === 'oldest') return lessonCreated(first) - lessonCreated(second) || compareNames(first.title, second.title);
+    if (mode === 'alpha') return compareNames(first.title, second.title);
+    if (mode === 'score-asc') {
+      return lessonScoreRank(first, true) - lessonScoreRank(second, true) || lessonCreated(second) - lessonCreated(first);
+    }
+    if (mode === 'score-desc') {
+      return lessonScoreRank(first, false) - lessonScoreRank(second, false) || lessonCreated(second) - lessonCreated(first);
+    }
+    return 0;
+  });
+}
+
+function groupMetric(lessons, mode) {
+  if (!lessons.length) return mode === 'oldest' ? Infinity : mode === 'newest' ? -1 : 99;
+  if (mode === 'newest') return Math.max(...lessons.map(lessonCreated));
+  if (mode === 'oldest') return Math.min(...lessons.map(lessonCreated));
+  if (mode === 'score-asc') return Math.min(...lessons.map((lesson) => lessonScoreRank(lesson, true)));
+  if (mode === 'score-desc') return Math.min(...lessons.map((lesson) => lessonScoreRank(lesson, false)));
+  return 0;
+}
+
+function compareGroups(firstName, firstLessons, secondName, secondLessons, mode) {
+  if (mode === 'alpha') return compareNames(firstName, secondName);
+  if (mode === 'newest') {
+    const difference = groupMetric(secondLessons, 'newest') - groupMetric(firstLessons, 'newest');
+    return difference || compareNames(firstName, secondName);
+  }
+  if (mode === 'oldest') {
+    const difference = groupMetric(firstLessons, 'oldest') - groupMetric(secondLessons, 'oldest');
+    return difference || compareNames(firstName, secondName);
+  }
+  if (mode === 'score-asc' || mode === 'score-desc') {
+    const difference = groupMetric(firstLessons, mode) - groupMetric(secondLessons, mode);
+    return difference || compareNames(firstName, secondName);
+  }
+  return 0;
+}
+
+function subjectLessons(subject) {
+  const collected = [];
+  subject.chapters.forEach((chapter) => chapter.concepts.forEach((concept) => collected.push(...concept.lessons)));
+  return collected;
+}
+
+function chapterLessons(chapter) {
+  const collected = [];
+  chapter.concepts.forEach((concept) => collected.push(...concept.lessons));
+  return collected;
+}
+
+function sortedSubjects(subjects, mode) {
+  if (mode === 'custom') return subjects;
+  return subjects
+    .map((subject) => {
+      const chapters = subject.chapters
+        .map((chapter) => {
+          const concepts = chapter.concepts
+            .map((concept) => ({ ...concept, lessons: sortLessons(concept.lessons, mode) }))
+            .sort((first, second) => compareGroups(first.name, first.lessons, second.name, second.lessons, mode));
+          return { ...chapter, concepts };
+        })
+        .sort((first, second) =>
+          compareGroups(first.name, chapterLessons(first), second.name, chapterLessons(second), mode),
+        );
+      return { ...subject, chapters, studies: sortLessons(subject.studies, mode) };
+    })
+    .sort((first, second) =>
+      compareGroups(first.name, subjectLessons(first), second.name, subjectLessons(second), mode),
+    );
+}
+
 function updateCollapseButton() {
   const collapseButton = $('libcollapse');
   if (!collapseButton) return;
@@ -677,12 +774,24 @@ function updateCollapseButton() {
   collapseButton.title = anyOpen ? 'Collapse all folders' : 'Expand all folders';
 }
 
+function updateSortHint() {
+  const hint = $('libhint');
+  if (!hint) return;
+  hint.textContent =
+    sortMode === 'custom'
+      ? 'Drag to move · double-click to rename · 📝 notes'
+      : `Sorted: ${SORT_LABELS[sortMode] || sortMode} · Custom order to drag-reorder`;
+}
+
 export function renderLibrary() {
   const rail = $('hist');
   rail.innerHTML = '';
   const allSubjects = state.library.subjects;
   const filterWrap = $('libfilterwrap');
+  const sortWrap = $('libsortwrap');
   if (filterWrap) filterWrap.hidden = !allSubjects.length;
+  if (sortWrap) sortWrap.hidden = !allSubjects.length;
+  updateSortHint();
   if (!allSubjects.length) {
     if ($('libcollapse')) $('libcollapse').hidden = true;
     rail.appendChild(
@@ -695,7 +804,7 @@ export function renderLibrary() {
     return;
   }
   const query = filterQuery.trim();
-  const subjects = filteredSubjects(allSubjects, query);
+  const subjects = sortedSubjects(filteredSubjects(allSubjects, query), sortMode);
   if (!subjects.length) {
     const emptyText = searchPending
       ? `Searching inside lessons, notes & slides…`
@@ -704,7 +813,10 @@ export function renderLibrary() {
     updateCollapseButton();
     return;
   }
-  subjects.forEach((subject, index) => rail.appendChild(subjectFolder(subject, index, subjects.length)));
+  const colorIndexById = new Map(allSubjects.map((subject, index) => [subject.id, index]));
+  subjects.forEach((subject, index) =>
+    rail.appendChild(subjectFolder(subject, colorIndexById.get(subject.id) ?? index, subjects.length)),
+  );
   if (query) {
     suppressFolderSave = true;
     rail.querySelectorAll('details').forEach((details) => {
@@ -776,6 +888,16 @@ if (filterClear) {
     setSearchQuery('');
     filterInput.focus();
   };
+}
+const sortSelect = $('libsort');
+if (sortSelect) {
+  if (!SORT_LABELS[sortMode]) sortMode = 'custom';
+  sortSelect.value = sortMode;
+  sortSelect.addEventListener('change', () => {
+    sortMode = SORT_LABELS[sortSelect.value] ? sortSelect.value : 'custom';
+    store.set('librarySort', sortMode);
+    renderLibrary();
+  });
 }
 if ($('libcollapse')) {
   $('libcollapse').onclick = () => {

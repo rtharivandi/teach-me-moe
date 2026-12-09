@@ -85,6 +85,9 @@ async function run(page) {
   check('home: the face is not in the words', (await text('#v-home .bubble')).startsWith('Hmph!'), await text('#v-home .bubble'));
   check('home: she settles back to her casual pose', await waitFor(`document.getElementById('hsprite').src.endsWith(${JSON.stringify(await drawingOf('casual'))})`, 12000));
   check('library rail: subject shown', (await text('aside')).includes('Physics'));
+  await page.evaluate(`(() => { const select = document.getElementById('libsort'); select.value = 'score-asc'; select.dispatchEvent(new Event('change')); })()`);
+  check('library rail: sort selector updates hint', (await text('#libhint')).includes('Lowest score first'));
+  await page.evaluate(`(() => { const select = document.getElementById('libsort'); select.value = 'custom'; select.dispatchEvent(new Event('change')); })()`);
   await page.evaluate(`(() => { const input = document.getElementById('libfilter'); input.value = 'Aiko steam'; input.dispatchEvent(new Event('input')); })()`);
   check('library rail: deep search finds text inside a lesson body', await waitFor(`document.querySelectorAll('#hist .matchsnip mark').length > 0`, 4000));
   await click('#libfilterclear');

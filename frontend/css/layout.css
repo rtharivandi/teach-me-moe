@@ -190,6 +190,46 @@ aside h2 {
   display: none;
 }
 
+.libsortwrap {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  padding: 0 var(--s1);
+}
+
+.libsortwrap[hidden] {
+  display: none;
+}
+
+.libsortwrap label {
+  flex: none;
+  font-size: var(--fs-xs);
+  font-weight: 800;
+  color: var(--ink-2);
+}
+
+#libsort {
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  padding: 0 var(--s2);
+  font: inherit;
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  color: var(--ink);
+  background: #fff;
+  border: 2px solid var(--pink2);
+  border-radius: var(--r-pill);
+  cursor: pointer;
+}
+
+#libsort:focus {
+  outline: none;
+  border-color: var(--rose);
+  box-shadow: 0 0 0 3px rgba(238,93,148,.16);
+}
+
 #hist {
   flex: 1;
   min-height: 0;
