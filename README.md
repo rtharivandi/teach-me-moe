@@ -51,7 +51,9 @@ teach-me-moe
 ├── teacher-memory
 │   ├── IDENTITY.md                 # Defines Net-san's personality and cadence.
 │   │                               # Everything below is created when the app starts (and is git-ignored):
-│   ├── MEMORY.md                   # Net-san's persistent memory
+│   ├── MEMORY.md                   # Net-san's learning notes about the student (a dated log, only grows)
+│   ├── LEARNING_PROFILE.md         # The short profile condensed from it (MEMORY_MODE=tree)
+│   ├── usage.jsonl                 # Tokens used by every model request (no content)
 │   ├── student.json                # What the student told her (name, age, ...), editable in Settings
 │   ├── anki                        # Anki cards (if added)
 │   ├── anki_media                  # Anki media
@@ -120,6 +122,7 @@ Currently, the LLM has the following tools by default (`backend/ai/tools.py`):
 - `remember_name_i_gave`: remembers the made-up "full name" she gave you, so she can tease you about it later
 - `web_search` and `read_web_page`: look things up (with Claude, Anthropic's own web search is used instead)
 - `find_image`: finds real pictures (portraits, paintings, maps, ...) on Wikipedia and Wikimedia Commons
+- `open_note` (only with `MEMORY_MODE=tree`): opens one entry of the learning profile to read the notes behind it, within a strict budget per request
 
 
 ## Structure of the Lectures

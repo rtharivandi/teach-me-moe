@@ -68,12 +68,21 @@ backend/
   ai/                  -- talking to the model --
     llm.py             The model call itself (llm_call) and the settings from .env.secret: the providers
                        (OpenAI, Anthropic, OpenRouter, DeepSeek, Custom), one key + model each, their model lists.
-    anthropic_messages.py  Claude through Anthropic's own SDK: translates the app's OpenAI-format conversation
-                       to the Messages API and back (Claude's thinking blocks are sent back unchanged).
-    agent.py           The conversation with the model: the tool loop for lessons, the chat, parse_json.
+                       Helper calls pass thinking=False (sends thinking: disabled on DeepSeek, low effort on Claude);
+                       when DeepSeek thinking is on, requests get at least 32,000 max_tokens.
+    anthropic_messages.py  Claude through Anthropic's own SDK (reused client): translates the app's OpenAI-format
+                       conversation to the Messages API and back (Claude's thinking blocks go back unchanged), sets
+                       prompt caching (split before the volatile tail of lesson/chat prompts + rolling conversation
+                       cache; skipped on one-shot calls), and lowers effort on helper passes.
+    agent.py           The conversation with the model: the tool loop for lessons, the chat, parse_json. Echoes
+                       Claude's provider_blocks and DeepSeek's reasoning_content back across tool-call turns.
     tools.py           The tools the model may call (calculate, read notes, remember facts, look things up...).
     calculator.py      The safe calculator behind the `calculate` tool.
     prompts.py         Builds the lesson and chat prompts: fills the slots of prompt_texts/lesson.md, chat.md.
+    student_memory.py  MEMORY_MODE=tree: the learning profile condensed from MEMORY.md, the notes opened for a
+                       request, the open_note tool and its budget (section 7).
+    usage_log.py       Tokens of every model request, appended to teacher-memory/usage.jsonl (no content),
+                       plus daily/weekly/per-model aggregation for Settings' Study usage readout.
     quick_answers.py   Keyword cards, flashcard explanations.
 
   lessons/             -- making and running lessons --
@@ -88,7 +97,8 @@ backend/
   visuals/             -- what goes on the board besides text --
     illustrator.py     The pass that adds SVG drawings to text-only steps.
     figure_check.py    The visual check: each SVG drawn like the board (headless Chrome), shown to the model
-                       as a picture, fixed when it looks wrong. Needs a model that can see images.
+                       as a picture, fixed when it looks wrong (rejects fixes that drop cast sprites, strip all
+                       labels, or gut the drawing). Also handles one-click "✎ Redraw" (`redraw_svg_step`). Needs a model that can see images (redraw falls back to text-only repair if not).
     picture_pass.py    After a lesson: real pictures where it is about real things (history, science...): plans
                        the spots, searches, lets the model choose, inserts picture steps. Maths/CS get none.
     engines.py         Storing and checking engines (interactive pictures).
@@ -97,8 +107,9 @@ backend/
   materials/           -- the student's own material --
     library.py         The library (Subject > Chapter > Concept > lessons): library.json, notes files, moving things.
     slides.py          Reading PDF/HTML decks into text.    slides_planner.py  Her plan for an uploaded deck.
-    anki.py            Importing Anki decks.
+    anki.py            Importing Anki decks.             card_maker.py      Generates flashcards from chapters or missed final points.
     notes_writer.py    A concept's TL;DR notes.             notes_jobs.py      When notes get (re)written.
+    search.py          In-memory mtime-cached keyword search across lessons (dialogue, board, SVG text, Q&A, finals), TL;DR notes, and uploaded slides.
 
   internet/            -- looking things up online --
     web_lookup.py      The web_search / read_web_page tools: Wikipedia, or Tavily with a key; with Claude,
@@ -129,15 +140,18 @@ backend   routes/lessons.py  lecture() → lesson_pipeline.generate_lecture(topi
                  • it may call tools while writing (tools.py): calculate, read notes, remember…
                  • if its JSON is broken or cut off, it is asked again (shorter)
             2. normalize_lecture()              keeps only well-formed steps, questions, challenges
-            3. lesson_review.review_lecture()   a second request re-checks numbers and quizzes;
-               apply_review_fixes()             its corrections are applied
-            4. build_new_engines()              code is written for engines she declared
-               resolve_engine_steps()
-            5. illustrator.add_illustrations()  SVG drawings are added where a step needs one
+            3. (in parallel)
+                 • lesson_review.review_lecture()  a second request re-checks numbers, quizzes and challenges
+                 • build_new_engines()             code is written for engines she declared
+               then apply_review_fixes() and resolve_engine_steps() (drops invalid engine challenges)
+            4. (in parallel)
+                 • figure_check.check_figures()    visual check of the SVGs Net-san already drew
+                 • picture_pass.add_pictures() → illustrator.add_illustrations()  real photos + extra SVGs
+               then figure_check.check_figures() on any newly added SVGs
           back in routes/lessons.py:
-            6. library.file_lesson()            the lesson goes into Subject > Chapter > Concept
-            7. saved as teacher-memory/sessions/<id>.json
-            8. (in the background) notes_jobs.refresh() rewrites that concept's TL;DR notes
+            5. library.file_lesson()            the lesson goes into Subject > Chapter > Concept
+            6. saved as teacher-memory/sessions/<id>.json
+            7. (in the background) notes_jobs.refresh() rewrites that concept's TL;DR notes
 frontend  lesson.js loadSession(record) → show(0), show(1), …
             show(i):  board.js paintBoard()       draws the board items of this page up to step i
                       questions.js renderQuestion()  the question card, if the step has one (blocks "Next")
@@ -228,8 +242,10 @@ Building one → `/api/concepts/{id}/build` → the lesson pipeline in `slides` 
 in the browser (localStorage), not on the server.
 
 **Flashcards**
-`cards.js`: Anki import (`anki.py`, `routes/flashcards.py`), spaced repetition in the browser
-(`card-schedule.js`), "💡 Quick explain" (`quick_answers.explain_card`). Her skits are in `skits.js`.
+`cards.js`: Anki import (`anki.py`, `routes/flashcards.py`), generating cards from chapters or missed
+final-question points (`card_maker.py`, saved into a per-subject deck under `teacher-memory/anki/`),
+spaced repetition in the browser (`card-schedule.js`), "💡 Quick explain" (`quick_answers.explain_card`).
+Her skits are in `skits.js`.
 
 **Engines (interactive pictures)**
 She declares an engine in a lesson; `engine_builder.build_engine` writes its JavaScript and
@@ -243,13 +259,13 @@ She declares an engine in a lesson; `engine_builder.build_engine` writes its Jav
 
 | File in `backend/routes/` | Endpoints |
 |---|---|
-| `lessons.py` | `/api/lecture`, `/api/sessions` (list, open, delete), `/api/study`, `/api/concepts/{id}/build`, `/api/interrupt`, `/api/keyword` |
+| `lessons.py` | `/api/lecture`, `/api/sessions` (list, open, delete, `/redraw`), `/api/study`, `/api/concepts/{id}/build` (all three support `?stream=1` SSE progress), `/api/interrupt`, `/api/keyword` |
 | `final_questions.py` | `/api/sessions/{id}/final`, `/api/sessions/{id}/final/grade` |
-| `library_notes.py` | `/api/library` (+ `/move`, `/rename`, `/concepts`, deleting), `/api/chapters/{id}/notes`, `/api/concepts/{id}/notes` |
+| `library_notes.py` | `/api/library` (+ `/move`, `/rename`, `/concepts`, deleting), `/api/search`, `/api/chapters/{id}/notes`, `/api/concepts/{id}/notes` |
 | `slide_decks.py` | `/api/slides` (upload, plan, approve, cancel) |
 | `engines_gallery.py` | `/api/engines` (list, improve, repair, delete) |
-| `chat_settings.py` | `/api/chat`, `/api/student`, `/api/lines`, `/api/sprites`, `/api/config` (+ `/models`, `/test`) |
-| `flashcards.py` | `/api/anki` (import, list, open, delete, explain) |
+| `chat_settings.py` | `/api/chat`, `/api/student`, `/api/lines`, `/api/sprites`, `/api/config` (+ `/models`, `/test`), `/api/usage` |
+| `flashcards.py` | `/api/anki` (import, list, open, delete, explain, `/from-chapters`, `/from-final`) |
 
 ---
 
@@ -265,9 +281,10 @@ layer first:
 | Lesson rules | `prompt_texts/lesson.md` | you / code | questions every 3-4 steps, option rules, calculator use, drawing rules, engines |
 | Mode rules | `prompt_texts/mode_*.md`, `interrupt_output.md` | you / code | what a review, test, slide lesson or raised hand does differently |
 | Chat rules | `prompt_texts/chat.md` (+ `chat_ask_name.md`, `chat_exam_eve.md`) | you / code | short replies, remembering facts, asking your name once, exam-eve line |
-| Other tasks | `prompt_texts/grading.md`, `notes.md`, `final_question.md`, `keyword.md`, `card_explain.md`, `review.md`, `illustrator.md`, `slides_plan.md`, `engine_*.md` | you / code | each one-off job she does |
+| Other tasks | `prompt_texts/grading.md`, `notes.md`, `final_question.md`, `keyword.md`, `card_explain.md`, `make_cards.md`, `redraw_figure.md`, `review.md`, `illustrator.md`, `slides_plan.md`, `engine_*.md` | you / code | each one-off job she does |
 | Student facts | `teacher-memory/student.json` | she saves; you edit in Settings | your name, age, studies… |
-| Learning notes | `teacher-memory/MEMORY.md` | she appends | what you struggle with, what you've covered |
+| Learning notes | `teacher-memory/MEMORY.md` | she appends | what you struggle with, what you've covered (a dated log) |
+| Learning profile | `teacher-memory/LEARNING_PROFILE.md` | rebuilt from the log (MEMORY_MODE=tree) | the short version that goes into her prompts |
 | Her own memory | `teacher-memory/netsan.json` | she saves | the fake full names she already gave |
 | Fixed lines | `NETSAN_LINES.md` | **you** | everything she says that is NOT written by the model (below) |
 
@@ -301,7 +318,24 @@ Lines marked `[TEMP]` are used only until you write your own. The flashcard reac
 
 - `student.json`: one entry per fact, overwritten on correction. Shown in Settings ("What Net-san
   remembers about you") with ✕ to delete. Your name there is used for "Welcome back, …!".
-- `MEMORY.md`: free-form learning notes, appended by the `update_student` tool.
+- `MEMORY.md`: learning notes, one dated line each, appended by the `update_student` tool. It only grows;
+  nothing deletes or rewrites a line, so a line number always points to the same note.
+- With `MEMORY_MODE=full` (the default, in `.env.secret` or the environment) the whole log goes into every
+  lesson, raised-hand and chat prompt. With `MEMORY_MODE=tree` (`ai/student_memory.py`) it is a tree:
+  - `LEARNING_PROFILE.md`: a short profile (how you learn, what you're solid on, struggles, where you're
+    heading). Every entry has an ID and names the log lines it sums up: `- (P3) Define symbols first. [log 18, 19]`.
+    Prompts get the profile, the log lines not condensed yet, and the full lines behind the entries that
+    match the request (at most 3 entries / 3,000 characters, picked by shared words).
+  - `open_note("P3")`: Net-san may open more entries herself, at most 2 per lesson or raised hand and 1 per
+    chat reply (3,000 characters). Entries already shown don't count; more are refused. Rules in
+    `prompt_texts/open_note_rules.md`.
+  - The condensing pass (`prompt_texts/condense_profile.md`) rebuilds the profile from the WHOLE log after a
+    lesson or raised hand, once 5 new lines have come in. A new profile replaces the old one only if it is
+    under 3,000 characters, cites only real lines and accounts for at least 75% of them; the previous one is
+    kept as `LEARNING_PROFILE.prev.md`, the progress in `learning_profile.json`. Until the first pass, the
+    whole log is used.
+- `usage.jsonl`: the tokens of every model request (input, output, cache hits, reasoning) and which code
+  asked. No content.
 - The chat history stays in your browser. Lessons, notes and memory files are on your disk only. The
   only thing that leaves your computer is the prompt sent to the model provider.
 
@@ -309,7 +343,15 @@ Why some code exists:
 - **Calculator** (`calculator.py`): the model must compute numbers with the `calculate` tool instead
   of guessing. It only does arithmetic, so text from slides can't make it run anything.
 - **Review pass** (`lesson_review.py`): a second request re-derives numbers and checks every quiz
-  before you see the lesson.
+  and engine challenge before you see the lesson.
+- **Challenge & figure guardrails**: `lesson_pipeline.resolve_engine_steps` drops challenges whose
+  `state.<key>` doesn't match the engine's declared state/params (so a typo can't lock you out),
+  and `figure_check._preserves_figure` rejects SVG "fixes" that drop cast sprites, strip all text
+  labels, or gut the drawing.
+- **Prompt caching** (`anthropic_messages.py`): lesson and chat system prompts put volatile slots
+  (`library`, `recent_openings`, `name_rest`, `output_format`) at the end and split before them, so
+  the stable prefix stays cached across tool rounds, raised hands, and consecutive lessons; unique
+  one-shot calls skip caching to avoid write surcharges.
 - **Engine sandbox** (`engines.js`): engine code runs in an isolated frame with no access to the app.
 - **Hidden answers**: final-question answers and marking schemes never reach the browser
   (`finals.public_final`).
