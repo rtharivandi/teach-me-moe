@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 
 from core import lines
 from ai import llm
+from ai import usage_log
 from ai.agent import run_chat
 from ai.prompts import sprite_manifest
 from ai.tools import remember_about_student, student_profile
@@ -33,6 +34,7 @@ def chat(request: ChatRequest):
     try:
         return run_chat([message.model_dump() for message in request.messages])
     except Exception as error:
+        print(f"Chat failed: {type(error).__name__}: {error}")
         raise HTTPException(502, f"Chat failed: {error}")
 
 
@@ -112,7 +114,13 @@ def provider_models(provider: str):
 @router.post("/api/config/test")
 def test_config():
     try:
-        message = llm.llm_call([{"role": "user", "content": "Reply with just: ok"}], max_tokens=16)
+        message = llm.llm_call([{"role": "user", "content": "Reply with just: ok"}], max_tokens=16, thinking=False)
         return {"ok": True, "reply": (message.content or "").strip()[:80], "model": llm.current()["model"]}
     except Exception as error:
         return {"ok": False, "error": str(error)[:300]}
+
+
+@router.get("/api/usage")
+def usage_summary(days: int = 7):
+    """Token counts, prompt-cache hit rate, and rough cost estimate from teacher-memory/usage.jsonl."""
+    return usage_log.summarize_usage(days=max(1, min(days, 90)))

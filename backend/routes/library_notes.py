@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 
 from materials import library
 from materials import notes_jobs
+from materials import search
 from lessons import session_store
 from materials import slides
 
@@ -49,6 +50,12 @@ def get_library():
         subjects.append({"id": subject["id"], "name": subject["name"],
                          "chapters": chapters, "studies": session_store.summaries(subject["studies"])})
     return {"subjects": subjects}
+
+
+@router.get("/api/search")
+def search_library(q: str = ""):
+    """Keyword search across lesson content, TL;DR notes, and uploaded slides."""
+    return search.search_library(q)
 
 
 class MoveRequest(BaseModel):

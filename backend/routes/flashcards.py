@@ -8,11 +8,19 @@ import time
 from pathlib import Path
 from urllib.parse import unquote
 
+from typing import List, Optional
+
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from materials import anki
+from materials import card_maker
+from materials import library
+from materials import notes_jobs
 from core import paths
+from lessons import finals
+from lessons import session_store
+from lessons.lesson_digest import lecture_digest
 from ai.quick_answers import explain_card
 
 router = APIRouter()
@@ -98,3 +106,98 @@ def explain(request: ExplainRequest):
         return explain_card(card.get("deck") or record["name"], card["front"], card["back"], request.question)
     except Exception as error:
         raise HTTPException(502, f"Explanation failed: {error}")
+
+
+class CardsFromChaptersRequest(BaseModel):
+    chapter_ids: List[str] = Field(min_length=1, max_length=30)
+
+
+@router.post("/api/anki/from-chapters")
+def cards_from_chapters(request: CardsFromChaptersRequest):
+    """Generates flashcards from one or more chapters' notes/lessons and appends them to the subject's deck."""
+    tree = library.load_library()
+    picked = [library.find_chapter(tree, chapter_id) for chapter_id in dict.fromkeys(request.chapter_ids)]
+    subject = picked[0][0]
+    if any(chapter_subject is not subject for chapter_subject, _ in picked):
+        raise HTTPException(400, "Pick chapters from one subject at a time.")
+    sections = []
+    chapter_names = []
+    for _, chapter in picked:
+        chapter_parts = []
+        for concept in chapter["concepts"]:
+            notes_markdown = library.read_notes_markdown(subject, chapter, concept)
+            if notes_markdown:
+                chapter_parts.append(f"### {concept['name']}\n{notes_markdown}")
+                continue
+            lessons_text = [
+                lecture_digest(record["lecture"], 1800)
+                for record in map(library.read_session, concept["lessons"])
+                if record
+            ]
+            if lessons_text:
+                chapter_parts.append(f"### {concept['name']}\n" + "\n\n".join(lessons_text))
+                continue
+            slide_text = notes_jobs.concept_slide_text(tree, concept, 2500)
+            if slide_text:
+                chapter_parts.append(f"### {concept['name']}\n{slide_text}")
+        if chapter_parts:
+            chapter_names.append(chapter["name"])
+            sections.append(f"## {chapter['name']}\n" + "\n\n".join(chapter_parts))
+    if not sections:
+        raise HTTPException(400, "These chapters are empty, so there is nothing to turn into cards yet.")
+    deck_label = chapter_names[0] if len(chapter_names) == 1 else ", ".join(chapter_names)[:80]
+    try:
+        cards = card_maker.generate_cards(subject["name"], deck_label, "\n\n".join(sections))
+        return card_maker.save_generated_cards(subject["name"], deck_label, cards)
+    except Exception as error:
+        print(f"Card generation from chapters failed: {type(error).__name__}: {error}")
+        raise HTTPException(502, f"Net-san could not make cards: {error}")
+
+
+class CardsFromFinalRequest(BaseModel):
+    session_id: str = Field(min_length=1, max_length=40)
+    final_index: Optional[int] = None
+
+
+@router.post("/api/anki/from-final")
+def cards_from_final(request: CardsFromFinalRequest):
+    """Generates flashcards targeting the missed/partial points of a lesson's final question."""
+    record = session_store.read_session_or_404(request.session_id)
+    all_finals = finals.finals_of(record)
+    if not all_finals:
+        raise HTTPException(400, "This lesson has no graded final question yet.")
+    index = len(all_finals) - 1 if request.final_index is None else request.final_index
+    if not 0 <= index < len(all_finals):
+        raise HTTPException(400, "That final question does not exist.")
+    target_final = all_finals[index]
+    attempts = target_final.get("attempts") or []
+    if not attempts:
+        raise HTTPException(400, "Answer the final question first before turning missed points into cards.")
+    latest = attempts[-1]
+    focus_points = []
+    for point in latest.get("points") or []:
+        if point.get("verdict") in ("partly", "not"):
+            reason = f" ({point['reason']})" if point.get("reason") else ""
+            focus_points.append(f"{point.get('point', '')}{reason}")
+    for mistake in latest.get("incorrect") or []:
+        focus_points.append(f"Mistake to fix: {mistake}")
+    for missing in latest.get("missing") or []:
+        if not latest.get("points"):
+            focus_points.append(str(missing))
+    lecture = record.get("lecture") or {}
+    subject_name = session_store.pretty_name(lecture.get("subject")) or "General"
+    concept_name = session_store.pretty_name(library.lecture_concept(lecture)) or lecture.get("title") or "Final Review"
+    source_parts = [
+        f"Question: {target_final.get('prompt', '')}",
+        f"Worked answer: {target_final.get('answer', '')}" if target_final.get("answer") else "",
+        f"Student's answer: {latest.get('answer', '')}",
+        f"Feedback: {latest.get('feedback', '')}" if latest.get("feedback") else "",
+        "Lesson summary:\n" + lecture_digest(lecture, 3500),
+    ]
+    source_text = "\n\n".join(part for part in source_parts if part)
+    try:
+        cards = card_maker.generate_cards(subject_name, concept_name, source_text, focus_points=focus_points or None)
+        return card_maker.save_generated_cards(subject_name, concept_name, cards)
+    except Exception as error:
+        print(f"Card generation from final failed: {type(error).__name__}: {error}")
+        raise HTTPException(502, f"Net-san could not make cards: {error}")

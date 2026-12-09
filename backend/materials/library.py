@@ -268,10 +268,18 @@ def _reconcile(library: dict) -> bool:
         kept_studies = [session_id for session_id in subject["studies"] if session_id in on_disk]
         changed |= kept_studies != subject["studies"]
         subject["studies"] = kept_studies
-    for _, _, concept in _all_concepts(library):
-        kept_lessons = [session_id for session_id in concept["lessons"] if session_id in on_disk]
-        changed |= kept_lessons != concept["lessons"]
-        concept["lessons"] = kept_lessons
+    for subject in list(library["subjects"]):
+        for chapter in list(subject["chapters"]):
+            for concept in list(chapter["concepts"]):
+                kept_lessons = [session_id for session_id in concept["lessons"] if session_id in on_disk]
+                had_lessons = bool(concept["lessons"])
+                changed |= kept_lessons != concept["lessons"]
+                concept["lessons"] = kept_lessons
+                # Drop concepts emptied by deleted lessons (or already orphaned with stale notes),
+                # while keeping unbuilt slide concepts (`source`) and freshly created empty concepts.
+                if not concept["lessons"] and not concept.get("source") and (had_lessons or concept.get("notes_written_from")):
+                    _drop_concept(subject, chapter, concept)
+                    changed = True
 
     for session_id in sorted(on_disk - _filed_session_ids(library)):
         try:
@@ -289,6 +297,8 @@ def _reconcile(library: dict) -> bool:
             concept["lessons"].append(session_id)
         changed = True
 
+    if changed:
+        _prune_empty(library)
     return changed
 
 
@@ -387,6 +397,12 @@ def _clean_name(name: str) -> str:
     return name[:80]
 
 
+def _drop_concept(subject: dict, chapter: dict, concept: dict) -> None:
+    """Removes an empty concept and its stale notes file."""
+    notes_path(subject, chapter, concept).unlink(missing_ok=True)
+    chapter["concepts"].remove(concept)
+
+
 def _prune_empty(library: dict) -> None:
     """Chapters without concepts and subjects without chapters, studies or decks hold nothing worth keeping."""
     for subject in list(library["subjects"]):
@@ -433,11 +449,10 @@ def file_study(session_id: str, subject_id: str) -> None:
 
 
 def remove_session(session_id: str) -> None:
-    """Deletes the session file and its place in the library. The concept stays (its notes
-    are now marked out of date) so the student never silently loses notes."""
+    """Deletes the session file and its place in the library; concepts emptied by it are pruned."""
     with LIBRARY_LOCK:
         session_path(session_id).unlink(missing_ok=True)
-        library = load_library()  # reconciling drops the id everywhere
+        library = load_library()  # reconciling drops the id and any emptied concept
         _prune_empty(library)
         save_library(library)
 
@@ -581,7 +596,7 @@ def concept_slides(library: dict, concept: dict) -> Optional[dict]:
 def move_lesson(session_id: str, concept_id: str, before_session_id: Optional[str] = None) -> None:
     with LIBRARY_LOCK:
         library = load_library()
-        _, _, old_concept = find_lesson(library, session_id)
+        old_subject, old_chapter, old_concept = find_lesson(library, session_id)
         if old_concept is None:
             raise LibraryError("Reviews and tests stay with their subject; only lessons can be moved.")
         new_subject, new_chapter, new_concept = find_concept(library, concept_id)
@@ -590,6 +605,9 @@ def move_lesson(session_id: str, concept_id: str, before_session_id: Optional[st
         old_concept["lessons"].remove(session_id)
         _insert_before(new_concept["lessons"], session_id, before_session_id)
         _set_session_filing(session_id, new_subject["name"], new_chapter["name"], new_concept["name"])
+        if old_concept is not new_concept and not old_concept["lessons"] and not old_concept.get("source"):
+            _drop_concept(old_subject, old_chapter, old_concept)
+            _prune_empty(library)
         save_library(library)
 
 
@@ -711,8 +729,7 @@ def delete_concept(concept_id: str) -> None:
         subject, chapter, concept = find_concept(library, concept_id)
         if concept["lessons"]:
             raise LibraryError("Move or delete this concept's lessons first.")
-        notes_path(subject, chapter, concept).unlink(missing_ok=True)
-        chapter["concepts"].remove(concept)
+        _drop_concept(subject, chapter, concept)
         _prune_empty(library)
         save_library(library)
 
