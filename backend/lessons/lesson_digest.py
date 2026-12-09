@@ -47,6 +47,11 @@ def lecture_for_review(lecture: dict) -> str:
                 lines.append(f"  board: (a drawing){' with labels: ' + labels if labels else ''}")
             elif step["format"] == "engine" and step.get("engine"):
                 lines.append(f"  board: interactive engine {step['engine']['name']} {json.dumps(step['engine'].get('params', {}))}")
+                challenge = step.get("challenge")
+                if challenge:
+                    lines.append(f"  CHALLENGE: {challenge['prompt']} (check: {challenge['check']})")
+                    if challenge.get("explanation"):
+                        lines.append(f"    explanation: {challenge['explanation']}")
             elif step["format"] == "image" and step.get("image"):
                 lines.append(f"  board: a picture, {step['image']['file']}: {step['image']['description']}")
             elif step.get("body"):

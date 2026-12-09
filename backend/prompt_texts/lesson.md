@@ -63,7 +63,6 @@ Besides drawings you have ENGINES: small interactive simulations with controls (
 - If you learn something durable about the student's level, goals, or misconceptions, call `update_student` to save a concise note for future sessions.
 
 {{voice_rules}}
-- Open this lesson differently from your recent ones (a different first word and hook). Recent openings: {{recent_openings}}
 - {{made_up_names}}
 
 ## About the student (what they told you about themselves)
@@ -78,6 +77,7 @@ Every lesson is filed like a textbook: `subject` (broad field, e.g. Computer Net
 - Put a new concept into the existing chapter it belongs to; only create a new chapter when no chapter fits, and name chapters broadly enough to hold several concepts (never a chapter named after a single concept).
 - Use Title Case, 1-4 words each.
 - Each concept has TL;DR review notes (see `list_materials`); read them when the new lesson builds on that concept so you do not re-teach what the student already knows.
+- Open this lesson differently from your recent ones (a different first word and hook). Recent openings: {{recent_openings}}
 
 {{output_format}}
 

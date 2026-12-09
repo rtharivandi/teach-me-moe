@@ -14,7 +14,7 @@ MAX_DRAWINGS_PER_PASS = 6
 REFERENCE_DRAWING_CHARACTERS = 1500
 
 
-def add_illustrations(lecture: dict) -> dict:
+def add_illustrations(lecture: dict, reference_drawing: str | None = None) -> dict:
     """Asks for drawings for the text-only steps that need them most and puts them on the board."""
     steps = [step for page in lecture["pages"] for step in page["steps"]]
     pictures = sum(step["format"] in ("svg", "engine", "image") for step in steps)
@@ -22,7 +22,9 @@ def add_illustrations(lecture: dict) -> dict:
     count = min(MAX_DRAWINGS_PER_PASS, max(0, wanted - pictures))
     if count <= 0:
         return lecture
-    reference_drawing = next((step["body"] for step in steps if step["format"] == "svg"), "")[:REFERENCE_DRAWING_CHARACTERS]
+    if reference_drawing is None:
+        reference_drawing = next((step["body"] for step in steps if step["format"] == "svg"), "")
+    reference_drawing = reference_drawing[:REFERENCE_DRAWING_CHARACTERS]
     listing = "\n".join(
         f"[{index}] ({step['format']}) Net-san says: {step['dialogue'][:160]} | board: {step['body'][:350]}"
         for index, step in enumerate(steps) if step["format"] not in ("svg", "engine", "image"))

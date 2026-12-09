@@ -37,6 +37,9 @@ RENDER_WIDTH = 960            # twice the 480x270 drawing area, so small text is
 RENDER_HEIGHT = 540
 RENDER_TIMEOUT_SECONDS = 40
 MAX_SVG_CHARACTERS = 8000
+MIN_FIX_LENGTH_RATIO = 0.4    # reject "fixes" that gut a detailed drawing
+MIN_SIZE_FOR_RATIO_CHECK = 200
+STOCK_SPRITE_HREF = re.compile(r"/sprites/stock_characters/[A-Za-z0-9_\-]+\.png")
 BOARD_COLOUR = "#2a5444"      # --board in frontend/css/tokens.css
 CHALK_COLOUR = "#f7f7ef"
 CHALK_FONT_URL = "https://fonts.googleapis.com/css2?family=Klee+One:wght@400;600&display=block"
@@ -148,6 +151,18 @@ def _usable_svg(svg) -> bool:
     return text.startswith("<svg") and text.endswith("</svg>") and len(text) <= MAX_SVG_CHARACTERS and "<script" not in text.lower()
 
 
+def _preserves_figure(original: str, fixed: str) -> bool:
+    """Guardrail against over-eager fixes that drop cast sprites, strip all labels, or gut the drawing."""
+    original_sprites = set(STOCK_SPRITE_HREF.findall(original))
+    if original_sprites and not original_sprites.issubset(set(STOCK_SPRITE_HREF.findall(fixed))):
+        return False
+    if "<text" in original.lower() and "<text" not in fixed.lower():
+        return False
+    if len(original) >= MIN_SIZE_FOR_RATIO_CHECK and len(fixed) < len(original) * MIN_FIX_LENGTH_RATIO:
+        return False
+    return True
+
+
 def _look(step: dict, title: str, picture: bytes, look_number: int) -> dict:
     prompt = prompt_text("figure_check", title=title, dialogue=step.get("dialogue", ""),
                          caption=f' Caption under it: "{step["caption"]}".' if step.get("caption") else "",
@@ -157,7 +172,7 @@ def _look(step: dict, title: str, picture: bytes, look_number: int) -> dict:
     message = llm.llm_call(messages=[{"role": "user", "content": [
         {"type": "text", "text": prompt},
         {"type": "image_url", "image_url": {"url": image_url}},
-    ]}], json_mode=True)
+    ]}], json_mode=True, thinking=False)
     return parse_json(message.content)
 
 
@@ -186,7 +201,11 @@ def check_figure(step: dict, title: str) -> bool:
             return changed
         if not _usable_svg(verdict.get("svg")):
             return changed
-        step["body"] = str(verdict["svg"]).strip()
+        candidate = str(verdict["svg"]).strip()
+        if not _preserves_figure(step["body"], candidate):
+            print(f"Figure check: rejected regression fix for {title!r}")
+            return changed
+        step["body"] = candidate
         changed = True
     return changed
 
@@ -211,3 +230,59 @@ def check_figures(steps: list, title: str) -> int:
         fixed += sum(pool.map(lambda step: _check_safely(step, title), figures[1:]))
     print(f"Figure check: {len(figures)} figures looked at, {fixed} fixed")
     return fixed
+
+
+def redraw_svg_step(step: dict, title: str, feedback: str = "") -> str:
+    """Redraws a single SVG step on student request (with an optional note describing what looks off).
+    Attaches a rendered screenshot of the current figure when Chrome + vision are available; falls back
+    cleanly to text-only SVG repair otherwise."""
+    feedback_text = str(feedback or "").strip()
+    feedback_block = (
+        f"\nStudent's note on what looks off: \"{feedback_text}\"\n"
+        if feedback_text
+        else "\nThe student asked for a cleaner, easier-to-read version of this figure.\n"
+    )
+    prompt = prompt_text(
+        "redraw_figure",
+        title=title,
+        dialogue=step.get("dialogue", ""),
+        caption=f' Caption under it: "{step["caption"]}".' if step.get("caption") else "",
+        feedback_block=feedback_block,
+        svg=step.get("body", ""),
+    )
+    with _lock:
+        can_send_image = _model_key() not in _models_without_vision
+    picture = render_figure(step.get("body", "")) if (can_send_image and enabled()) else None
+    message = None
+    if picture is not None:
+        image_url = "data:image/png;base64," + base64.b64encode(picture).decode()
+        try:
+            message = llm.llm_call(
+                messages=[{"role": "user", "content": [
+                    {"type": "text", "text": prompt},
+                    {"type": "image_url", "image_url": {"url": image_url}},
+                ]}],
+                json_mode=True,
+                thinking=False,
+            )
+        except Exception as error:
+            if _image_refused(error):
+                with _lock:
+                    _models_without_vision.add(_model_key())
+                message = None
+            else:
+                raise
+    if message is None:
+        message = llm.llm_call(
+            messages=[{"role": "user", "content": prompt}],
+            json_mode=True,
+            thinking=False,
+        )
+    parsed = parse_json(message.content or "")
+    candidate = str(parsed.get("svg") or "").strip() if isinstance(parsed, dict) else ""
+    if not _usable_svg(candidate):
+        raise ValueError("The model did not return a valid SVG.")
+    updated_step = {**step, "body": candidate}
+    if enabled():
+        _check_safely(updated_step, title)
+    return updated_step["body"]

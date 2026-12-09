@@ -20,7 +20,7 @@ import json
 import random
 import re
 from concurrent.futures import ThreadPoolExecutor
-from typing import Optional
+from typing import Callable, Optional
 
 from visuals import engines
 from materials import library
@@ -37,6 +37,8 @@ from lessons.session_store import pretty_name
 STEP_FORMATS = ("latex", "markdown", "svg", "engine", "image")
 ENGINE_BUILD_WORKERS = 3
 MAX_NEW_ENGINES_PER_LESSON = 2
+STATE_PROPERTY = re.compile(r"\bstate\.([A-Za-z_][A-Za-z0-9_]*)")
+STATE_BRACKET = re.compile(r"""\bstate\[['"]([A-Za-z_][A-Za-z0-9_]*)['"]\]""")
 
 
 # ---------------------------------------------------------------- cleaning the model's JSON
@@ -214,8 +216,19 @@ def build_new_engines(raw_lecture: dict, steps: list) -> None:
         list(pool.map(build, specs[:MAX_NEW_ENGINES_PER_LESSON]))
 
 
+def _challenge_valid_for_engine(challenge: dict, engine: dict) -> bool:
+    """True when challenge.check references at least one state key and every key exists on the engine."""
+    check = str(challenge.get("check") or "")
+    referenced = set(STATE_PROPERTY.findall(check)) | set(STATE_BRACKET.findall(check))
+    if not referenced:
+        return False
+    param_names = {param["name"] for param in engine.get("schema") or [] if isinstance(param, dict) and param.get("name")}
+    known = set(engine.get("state") or []) | param_names
+    return referenced.issubset(known)
+
+
 def resolve_engine_steps(steps: list) -> None:
-    """Engine steps keep only known engines and known params; the rest become plain caption steps."""
+    """Engine steps keep only known engines, known params, and valid challenges; the rest become plain captions."""
     for step in steps:
         if step["format"] != "engine":
             continue
@@ -229,22 +242,88 @@ def resolve_engine_steps(steps: list) -> None:
             step.pop("challenge", None)
             continue
         step["engine"] = {"name": engine["name"], "params": engines.normalize_params(engine["schema"], step["engine"]["params"])}
+        challenge = step.get("challenge")
+        if challenge and not _challenge_valid_for_engine(challenge, engine):
+            print(f"Dropped invalid challenge on engine {engine['name']}: {challenge.get('check')!r}")
+            step.pop("challenge", None)
+
+
+def _report(on_progress: Optional[Callable[[str, str, str], None]], stage: str, label: str, sprite: str) -> None:
+    if not on_progress:
+        return
+    try:
+        on_progress(stage, label, sprite)
+    except Exception:
+        pass
 
 
 # ---------------------------------------------------------------- the whole pipeline
-def generate_lecture(request_text: str, mode: str, tools: Optional[list] = None, illustrate: bool = True) -> dict:
-    """Net-san writes a lecture; a co-teacher pass checks its numbers and quizzes; new engines she
-    declared are built; real pictures and SVG illustrations are added; every drawing gets the visual check."""
+def generate_lecture(request_text: str, mode: str, tools: Optional[list] = None, illustrate: bool = True,
+                     on_progress: Optional[Callable[[str, str, str], None]] = None) -> dict:
+    """Net-san writes a lecture; review and engine builds run in parallel, then initial SVG checks run
+    in parallel with real pictures and extra illustrations before checking any newly added drawings."""
+    _report(on_progress, "drafting", "Drafting the lesson & checking every number…", "thinking")
     raw_lecture = run_teacher_agent(request_text, mode=mode, tools=tools)
     lecture = normalize_lecture(raw_lecture)
-    fixes = review_lecture(lecture)
-    print(f"Lesson review: {apply_review_fixes(lecture, fixes)} fixes applied ({len(fixes)} proposed)")
     steps = all_steps(lecture)
-    build_new_engines(raw_lecture, steps)
+
+    has_engine_work = any(
+        step["format"] == "engine" and step.get("engine", {}).get("name")
+        for step in steps
+    ) or bool(raw_lecture.get("new_engines"))
+    review_label = (
+        "Building interactive diagrams & double-checking the lesson…"
+        if has_engine_work
+        else "A co-teacher is checking the math & quizzes…"
+    )
+    _report(on_progress, "reviewing", review_label, "marking")
+
+    # Batch 1: review_lecture reads `lecture` without mutating it; build_new_engines writes engine files only.
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        review_future = pool.submit(review_lecture, lecture)
+        engines_future = pool.submit(build_new_engines, raw_lecture, steps)
+        fixes = review_future.result()
+        engines_future.result()
+
+    print(f"Lesson review: {apply_review_fixes(lecture, fixes)} fixes applied ({len(fixes)} proposed)")
     resolve_engine_steps(steps)
-    if illustrate:
+
+    # Batch 2: initial SVGs already have their reviewed dialogue/caption; checking them overlaps with
+    # finding real pictures and illustrating the remaining text-only steps.
+    initial_svgs = [step for step in steps if step["format"] == "svg" and step.get("body")]
+    initial_svg_ids = {id(step) for step in initial_svgs}
+    reference_drawing = initial_svgs[0]["body"] if initial_svgs else ""
+
+    if illustrate or initial_svgs:
+        visuals_label = (
+            "Adding pictures & checking drawings on the board…"
+            if illustrate
+            else "Inspecting the blackboard figures…"
+        )
+        _report(on_progress, "visuals", visuals_label, "chalk")
+
+    def run_visual_passes() -> None:
+        if not illustrate:
+            return
         if mode != "slides":  # a lesson from slides sticks to the slides
             add_pictures(lecture)
-        lecture = add_illustrations(lecture)
-    check_figures(all_steps(lecture), lecture["title"])
+        add_illustrations(lecture, reference_drawing=reference_drawing)
+
+    if initial_svgs and illustrate:
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            check_future = pool.submit(check_figures, initial_svgs, lecture["title"])
+            visuals_future = pool.submit(run_visual_passes)
+            check_future.result()
+            visuals_future.result()
+    else:
+        run_visual_passes()
+        if initial_svgs:
+            check_figures(initial_svgs, lecture["title"])
+
+    added_svgs = [step for step in all_steps(lecture)
+                  if step["format"] == "svg" and step.get("body") and id(step) not in initial_svg_ids]
+    if added_svgs:
+        _report(on_progress, "polishing", "Inspecting the new drawings & tidying the chalk…", "chalk")
+        check_figures(added_svgs, lecture["title"])
+    _report(on_progress, "saving", "Filing your lesson & opening the board…", "relaxed")
     return lecture

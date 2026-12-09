@@ -3,11 +3,13 @@ raised hands in the middle of a lesson, and the clickable [[keyword]] cards."""
 from __future__ import annotations
 
 import json
+import queue
 import threading
 import time
-from typing import List, Optional
+from typing import Callable, List, Optional
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from lessons import finals
@@ -17,13 +19,14 @@ from core import paths
 from lessons import session_store
 from materials import slides
 from ai.agent import run_teacher_agent
-from visuals.figure_check import check_figures
+from visuals.figure_check import check_figures, redraw_svg_step
 from lessons.lesson_digest import lecture_digest
 from lessons.lesson_pipeline import generate_lecture, normalize_step, resolve_engine_steps
 from lessons.lesson_requests import slides_lesson_request, study_request
 from ai.quick_answers import explain_keyword
 from lessons.session_store import pretty_name
 from ai.tools import CALCULATOR_ONLY
+from ai import student_memory
 
 router = APIRouter()
 
@@ -31,11 +34,50 @@ LESSON_CONTEXT_CHARACTERS = 3500     # of the current lesson, given to a raised-
 LESSON_SLIDES_CHARACTERS = 6000      # of its slides, for lessons built from slides
 STUDY_SLIDES_CHARACTERS = 4000       # of a concept's slides in a review/test request (when it has nothing else)
 LESSON_FROM_SLIDES_CHARACTERS = 16000
+SSE_KEEPALIVE_SECONDS = 8.0
 KEYWORDS_LOCK = threading.Lock()
 
 
 def _filing_response(filing: dict) -> dict:
     return {key: filing.get(key) for key in ("subject_id", "chapter_id", "concept_id")}
+
+
+def _stream_generation(run_job: Callable, background_tasks: Optional[BackgroundTasks] = None) -> StreamingResponse:
+    """Streams real lesson-pipeline stage updates as Server-Sent Events, ending with the saved record."""
+    events: queue.Queue = queue.Queue()
+
+    def emit(stage: str, label: str, sprite: str) -> None:
+        events.put({"type": "progress", "stage": stage, "label": label, "sprite": sprite})
+
+    def worker() -> None:
+        try:
+            result = run_job(emit)
+            events.put({"type": "done", "record": result})
+        except HTTPException as error:
+            events.put({"type": "error", "message": str(error.detail)})
+        except Exception as error:
+            print(f"Streamed generation failed: {type(error).__name__}: {error}")
+            events.put({"type": "error", "message": str(error)})
+
+    threading.Thread(target=worker, daemon=True).start()
+
+    def event_chunks():
+        while True:
+            try:
+                event = events.get(timeout=SSE_KEEPALIVE_SECONDS)
+            except queue.Empty:
+                yield ": ping\n\n"
+                continue
+            yield f"data: {json.dumps(event, ensure_ascii=False)}\n\n"
+            if event.get("type") in ("done", "error"):
+                break
+
+    return StreamingResponse(
+        event_chunks(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+        background=background_tasks,
+    )
 
 
 # ---------------------------------------------------------------- a new lesson on a typed topic
@@ -44,21 +86,28 @@ class LectureRequest(BaseModel):
 
 
 @router.post("/api/lecture")
-def lecture(request: LectureRequest, background_tasks: BackgroundTasks):
-    try:
-        lesson = generate_lecture(f"Teach me: {request.topic}", mode="lecture")
-    except Exception as error:
-        raise HTTPException(502, f"Lecture generation failed: {error}")
-    session_id = session_store.new_session_id()
-    record = {"id": session_id, "kind": "lesson", "topic": request.topic, "created": time.time(), "lecture": lesson}
-    library.write_session(record)
-    filing = library.file_lesson(session_id, lesson["subject"], lesson["chapter"], lesson["concept"])
-    filed_names = (filing["subject"], filing["chapter"], filing["concept"])
-    if filed_names != (lesson["subject"], lesson["chapter"], lesson["concept"]):
-        lesson["subject"], lesson["chapter"], lesson["concept"] = filed_names
+def lecture(request: LectureRequest, background_tasks: BackgroundTasks, stream: bool = False):
+    def run(on_progress=None):
+        try:
+            lesson = generate_lecture(f"Teach me: {request.topic}", mode="lecture", on_progress=on_progress)
+        except Exception as error:
+            print(f"Lecture generation failed: {type(error).__name__}: {error}")
+            raise HTTPException(502, f"Lecture generation failed: {error}")
+        session_id = session_store.new_session_id()
+        record = {"id": session_id, "kind": "lesson", "topic": request.topic, "created": time.time(), "lecture": lesson}
         library.write_session(record)
-    background_tasks.add_task(notes_jobs.refresh, filing["concept_id"])
-    return {**record, "filing": _filing_response(filing)}
+        filing = library.file_lesson(session_id, lesson["subject"], lesson["chapter"], lesson["concept"])
+        filed_names = (filing["subject"], filing["chapter"], filing["concept"])
+        if filed_names != (lesson["subject"], lesson["chapter"], lesson["concept"]):
+            lesson["subject"], lesson["chapter"], lesson["concept"] = filed_names
+            library.write_session(record)
+        background_tasks.add_task(notes_jobs.refresh, filing["concept_id"])
+        background_tasks.add_task(student_memory.condense_if_due)  # her new learning notes go into the profile
+        return {**record, "filing": _filing_response(filing)}
+
+    if stream:
+        return _stream_generation(run, background_tasks)
+    return run()
 
 
 # ---------------------------------------------------------------- listing, opening, deleting
@@ -102,7 +151,7 @@ class StudyRequest(BaseModel):
 
 
 @router.post("/api/study")
-def study(request: StudyRequest):
+def study(request: StudyRequest, stream: bool = False):
     tree = library.load_library()
     picked = [library.find_chapter(tree, chapter_id) for chapter_id in dict.fromkeys(request.chapter_ids)]
     subject = picked[0][0]
@@ -124,29 +173,35 @@ def study(request: StudyRequest):
     if not chapters:
         raise HTTPException(400, "These chapters are empty, so there is nothing to study yet.")
 
-    try:
-        request_text = study_request(request.mode, subject["name"], chapters)
-        # a test's board must not get extra drawings that could show the answers
-        lesson = generate_lecture(request_text, mode=request.mode, illustrate=request.mode == "review")
-    except Exception as error:
-        raise HTTPException(502, f"Net-san could not prepare that: {error}")
+    def run(on_progress=None):
+        try:
+            request_text = study_request(request.mode, subject["name"], chapters)
+            # a test's board must not get extra drawings that could show the answers
+            lesson = generate_lecture(request_text, mode=request.mode, illustrate=request.mode == "review", on_progress=on_progress)
+        except Exception as error:
+            print(f"Study generation failed ({request.mode}): {type(error).__name__}: {error}")
+            raise HTTPException(502, f"Net-san could not prepare that: {error}")
 
-    chapter_names = ", ".join(chapter["name"] for chapter in chapters)
-    label = "Test" if request.mode == "test" else "Review"
-    lesson["subject"] = subject["name"]
-    lesson["chapter"] = lesson["concept"] = f"{label}: {chapter_names}"[:120]
-    session_id = session_store.new_session_id()
-    record = {"id": session_id, "kind": request.mode, "topic": f"{label} on {chapter_names}", "created": time.time(),
-              "scope": {"subject_id": subject["id"], "chapter_ids": [chapter["id"] for _, chapter in picked]},
-              "lecture": lesson}
-    library.write_session(record)
-    library.file_study(session_id, subject["id"])
-    return {**record, "filing": {"subject_id": subject["id"], "chapter_id": None, "concept_id": None}}
+        chapter_names = ", ".join(chapter["name"] for chapter in chapters)
+        label = "Test" if request.mode == "test" else "Review"
+        lesson["subject"] = subject["name"]
+        lesson["chapter"] = lesson["concept"] = f"{label}: {chapter_names}"[:120]
+        session_id = session_store.new_session_id()
+        record = {"id": session_id, "kind": request.mode, "topic": f"{label} on {chapter_names}", "created": time.time(),
+                  "scope": {"subject_id": subject["id"], "chapter_ids": [chapter["id"] for _, chapter in picked]},
+                  "lecture": lesson}
+        library.write_session(record)
+        library.file_study(session_id, subject["id"])
+        return {**record, "filing": {"subject_id": subject["id"], "chapter_id": None, "concept_id": None}}
+
+    if stream:
+        return _stream_generation(run)
+    return run()
 
 
 # ---------------------------------------------------------------- a lesson from a concept's slides
 @router.post("/api/concepts/{concept_id}/build")
-def build_concept_lesson(concept_id: str, background_tasks: BackgroundTasks):
+def build_concept_lesson(concept_id: str, background_tasks: BackgroundTasks, stream: bool = False):
     """Builds the lesson for a concept planned from lecture slides."""
     tree = library.load_library()
     subject, chapter, concept = library.find_concept(tree, concept_id)
@@ -157,19 +212,26 @@ def build_concept_lesson(concept_id: str, background_tasks: BackgroundTasks):
     request_text = slides_lesson_request(subject["name"], chapter["name"], concept["name"], found["deck"]["title"],
                                          concept["source"].get("sections") or [], slide_text,
                                          language=found["deck"].get("language", ""))
-    try:
-        # The slides are in the request already; tools would only re-read the whole deck.
-        lesson = generate_lecture(request_text, mode="slides", tools=CALCULATOR_ONLY)
-    except Exception as error:
-        raise HTTPException(502, f"Lecture generation failed: {error}")
-    lesson["subject"], lesson["chapter"], lesson["concept"] = subject["name"], chapter["name"], concept["name"]
-    session_id = session_store.new_session_id()
-    record = {"id": session_id, "kind": "lesson", "topic": f"{concept['name']} (from {found['deck']['title']})",
-              "created": time.time(), "source": {"deck": found["deck"]["id"], "slides": found["ranges"]}, "lecture": lesson}
-    library.write_session(record)
-    filing = library.add_lesson_to_concept(session_id, concept_id)
-    background_tasks.add_task(notes_jobs.refresh, concept_id)
-    return {**record, "filing": _filing_response(filing)}
+
+    def run(on_progress=None):
+        try:
+            # The slides are in the request already; tools would only re-read the whole deck.
+            lesson = generate_lecture(request_text, mode="slides", tools=CALCULATOR_ONLY, on_progress=on_progress)
+        except Exception as error:
+            print(f"Slide lesson generation failed: {type(error).__name__}: {error}")
+            raise HTTPException(502, f"Lecture generation failed: {error}")
+        lesson["subject"], lesson["chapter"], lesson["concept"] = subject["name"], chapter["name"], concept["name"]
+        session_id = session_store.new_session_id()
+        record = {"id": session_id, "kind": "lesson", "topic": f"{concept['name']} (from {found['deck']['title']})",
+                  "created": time.time(), "source": {"deck": found["deck"]["id"], "slides": found["ranges"]}, "lecture": lesson}
+        library.write_session(record)
+        filing = library.add_lesson_to_concept(session_id, concept_id)
+        background_tasks.add_task(notes_jobs.refresh, concept_id)
+        return {**record, "filing": _filing_response(filing)}
+
+    if stream:
+        return _stream_generation(run, background_tasks)
+    return run()
 
 
 # ---------------------------------------------------------------- raising a hand in the middle of a lesson
@@ -235,10 +297,12 @@ def raise_hand(request: RaisedHandRequest, background_tasks: BackgroundTasks):
                 concept_id = session_store.concept_of_session(request.session_id)
                 if concept_id:
                     background_tasks.add_task(notes_jobs.refresh, concept_id)  # notes learn what was asked
+        background_tasks.add_task(student_memory.condense_if_due)
         return {"id": detour_id, "title": title, "steps": steps}
     except HTTPException:
         raise
     except Exception as error:
+        print(f"Raised-hand answer failed: {type(error).__name__}: {error}")
         raise HTTPException(502, f"Answer failed: {error}")
 
 
@@ -264,9 +328,69 @@ def keyword_card(request: KeywordRequest):
     try:
         explanation = explain_keyword(request.term.strip(), request.subject.strip(), request.sentence)
     except Exception as error:
+        print(f"Keyword explanation failed: {type(error).__name__}: {error}")
         raise HTTPException(502, f"Net-san could not explain that: {error}")
     with KEYWORDS_LOCK:
         cache = _read_keyword_cache()
         cache[key] = explanation
         paths.KEYWORDS_FILE.write_text(json.dumps(cache, indent=1, ensure_ascii=False), encoding="utf-8")
     return {"term": request.term, "explanation": explanation}
+
+
+# ---------------------------------------------------------------- redrawing a single blackboard SVG
+class RedrawFigureRequest(BaseModel):
+    step_id: str = Field(min_length=1, max_length=60)
+    feedback: str = Field(default="", max_length=400)
+
+
+def _find_step_in_record(record: dict, step_id: str) -> Optional[dict]:
+    """Locates a step by the frontend's _id ("<page>.<index>" for main pages, "<detour_id>.<index>" for detours)."""
+    if "." not in step_id:
+        return None
+    prefix, index_text = step_id.rsplit(".", 1)
+    try:
+        step_index = int(index_text)
+    except ValueError:
+        return None
+    if step_index < 0:
+        return None
+    if prefix.startswith("d"):
+        for detour in record.get("detours") or []:
+            if detour.get("id") == prefix:
+                steps = detour.get("steps") or []
+                return steps[step_index] if step_index < len(steps) else None
+        return None
+    try:
+        page_number = int(prefix)
+    except ValueError:
+        return None
+    for page in (record.get("lecture") or {}).get("pages") or []:
+        if page.get("page") == page_number:
+            steps = page.get("steps") or []
+            return steps[step_index] if step_index < len(steps) else None
+    return None
+
+
+@router.post("/api/sessions/{session_id}/redraw")
+def redraw_figure(session_id: str, request: RedrawFigureRequest):
+    """Redraws one SVG step in a saved lesson (with optional student feedback) and persists the replacement."""
+    record = session_store.read_session_or_404(session_id)
+    step = _find_step_in_record(record, request.step_id)
+    if not step:
+        raise HTTPException(404, "step not found")
+    if step.get("format") != "svg" or not step.get("body"):
+        raise HTTPException(400, "Only SVG figures on the blackboard can be redrawn.")
+    lesson_title = str((record.get("lecture") or {}).get("title") or record.get("topic") or "Lesson")
+    try:
+        new_svg = redraw_svg_step(step, lesson_title, request.feedback)
+    except Exception as error:
+        print(f"Figure redraw failed: {type(error).__name__}: {error}")
+        raise HTTPException(502, f"Net-san could not redraw that figure: {error}")
+
+    def apply_redraw(latest: dict) -> None:
+        target = _find_step_in_record(latest, request.step_id)
+        if target and target.get("format") == "svg":
+            target["body"] = new_svg
+
+    library.update_session(session_id, apply_redraw)
+    return {"step_id": request.step_id, "body": new_svg}
