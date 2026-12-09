@@ -26,7 +26,7 @@ def explain_card(deck: str, front: str, back: str, question: str = "") -> dict:
     prompt = prompt_text("card_explain", deck=deck or "(none)", front=_plain_card_text(front), back=_plain_card_text(back),
                          student_question=student_question, voice_rules=voice_rules(),
                          expressions=" | ".join(get_available_expressions()))
-    message = llm_call(messages=[{"role": "user", "content": prompt}], json_mode=True, max_tokens=700)
+    message = llm_call(messages=[{"role": "user", "content": prompt}], json_mode=True, max_tokens=700, thinking=False)
     answer = parse_json(message.content)
     reply = str(answer.get("reply") or "").strip()
     if not reply:
@@ -37,7 +37,7 @@ def explain_card(deck: str, front: str, back: str, question: str = "") -> dict:
 def explain_keyword(term: str, subject: str, sentence: str) -> str:
     """A 2-4 sentence explanation of a term Net-san marked in a lesson (Markdown)."""
     prompt = prompt_text("keyword", term=term, subject=subject or "general", sentence=sentence[:400], voice_rules=voice_rules())
-    text = strip_markdown_fence(llm_call(messages=[{"role": "user", "content": prompt}], max_tokens=500).content or "")
+    text = strip_markdown_fence(llm_call(messages=[{"role": "user", "content": prompt}], max_tokens=500, thinking=False).content or "")
     if len(text) < MIN_EXPLANATION_CHARACTERS:
         raise ValueError("Empty explanation.")
     return text

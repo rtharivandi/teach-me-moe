@@ -22,6 +22,7 @@ from dotenv import load_dotenv
 from openai import OpenAI
 
 from ai import anthropic_messages
+from ai import usage_log
 from core import paths
 from internet import web_lookup
 
@@ -47,6 +48,8 @@ LEGACY_KEY_VARIABLES = ("API_KEY", "OPENAI_API_KEY", "OPEN_AI_KEY")  # from befo
 GEMINI_COMPAT_URL = "https://generativelanguage.googleapis.com/v1beta/openai/"
 CLIENT_TIMEOUT_SECONDS = 240
 LIST_TIMEOUT_SECONDS = 20
+DEEPSEEK_THINKING_MIN_TOKENS = 32000  # thinking shares max_tokens with the answer
+DEEPSEEK_ALWAYS_THINKING = ("deepseek-reasoner",)
 NOT_CHAT_MODELS = re.compile(r"embed|tts|whisper|dall-e|image|audio|moderation|realtime|transcribe|search|computer-use|babbage|davinci")
 
 
@@ -227,32 +230,50 @@ def get_client() -> OpenAI:
 def llm_call(messages: list[dict],
              tools: list[dict] | None = None,
              json_mode: bool = False,
-             max_tokens: int | None = None):
-    """The model's reply message (see llm_call_with_finish_reason to also learn why it stopped)."""
-    message, _ = llm_call_with_finish_reason(messages, tools=tools, json_mode=json_mode, max_tokens=max_tokens)
+             max_tokens: int | None = None,
+             thinking: bool | None = None):
+    """The model's reply message (see llm_call_with_finish_reason to also learn why it stopped).
+    thinking=None follows the Settings checkbox; False turns thinking off for helper calls."""
+    message, _ = llm_call_with_finish_reason(
+        messages, tools=tools, json_mode=json_mode, max_tokens=max_tokens, thinking=thinking)
     return message
 
 
 def llm_call_with_finish_reason(messages: list[dict],
                                 tools: list[dict] | None = None,
                                 json_mode: bool = False,
-                                max_tokens: int | None = None):
+                                max_tokens: int | None = None,
+                                thinking: bool | None = None):
     """(message, finish_reason). finish_reason "length" means the answer was cut off at max_tokens."""
     settings = current()
     if not settings["api_key"]:
         raise RuntimeError("No API key configured. Open Settings and add one.")
     if settings["provider"] == "anthropic":
         # JSON answers come from the prompts (they all say "Output ONLY raw JSON"); there is no json_mode
-        return anthropic_messages.call(settings, messages, tools, max_tokens)
+        return anthropic_messages.call(settings, messages, tools, max_tokens, thinking=thinking)
     if settings["provider"] == "custom" and not settings["base_url"]:
         raise RuntimeError("The Custom provider needs a base URL. Open Settings and add one.")
-    request = {"model": settings["model"], "messages": messages, "stream": False,
-               "max_tokens": max_tokens or settings["max_tokens"]}
-    # Optional provider-specific extras (off by default for compatibility).
-    if settings["reasoning_effort"]:
-        request["reasoning_effort"] = settings["reasoning_effort"]
-    if settings["thinking"]:
-        request["extra_body"] = {"thinking": {"type": "enabled"}}
+    use_thinking = settings["thinking"] if thinking is None else thinking
+    is_deepseek = settings["provider"] == "deepseek"
+    always_thinks = is_deepseek and settings["model"] in DEEPSEEK_ALWAYS_THINKING
+    thinking_active = use_thinking or always_thinks
+    output_tokens = max_tokens or settings["max_tokens"]
+    if is_deepseek and thinking_active:
+        # DeepSeek's thinking tokens share max_tokens with the answer, so small caps starve the reply
+        output_tokens = max(DEEPSEEK_THINKING_MIN_TOKENS, output_tokens)
+    request = {"model": settings["model"], "messages": messages, "stream": False, "max_tokens": output_tokens}
+    if is_deepseek:
+        # DeepSeek enables thinking by default unless explicitly disabled; effort conflicts with disabled
+        if not always_thinks:
+            request["extra_body"] = {"thinking": {"type": "enabled" if use_thinking else "disabled"}}
+        if thinking_active and settings["reasoning_effort"]:
+            request["reasoning_effort"] = settings["reasoning_effort"]
+    else:
+        # Optional provider-specific extras (off by default for compatibility with strict OpenAI endpoints).
+        if settings["reasoning_effort"]:
+            request["reasoning_effort"] = settings["reasoning_effort"]
+        if use_thinking:
+            request["extra_body"] = {"thinking": {"type": "enabled"}}
     if tools:
         request["tools"] = tools
     if json_mode:
@@ -261,5 +282,6 @@ def llm_call_with_finish_reason(messages: list[dict],
         # OpenAI's newer models refuse max_tokens; max_completion_tokens works for all of them
         request["max_completion_tokens"] = request.pop("max_tokens")
     response = get_client().chat.completions.create(**request)
+    usage_log.record_openai_style(settings["provider"], settings["model"], getattr(response, "usage", None))
     choice = response.choices[0]
     return choice.message, choice.finish_reason

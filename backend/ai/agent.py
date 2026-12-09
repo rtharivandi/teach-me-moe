@@ -14,7 +14,8 @@ from ai.llm import llm_call, llm_call_with_finish_reason
 from internet import web_images
 from ai.prompts import build_chat_prompt, build_system_prompt
 from internet import web_lookup
-from ai.tools import CALCULATOR_ONLY, WEB_TOOLS, all_tools, execute_tool
+from ai.tools import CALCULATOR_ONLY, OPEN_NOTE_TOOL, WEB_TOOLS, all_tools, execute_tool
+from ai import student_memory
 
 MAX_TURNS = 10        # model calls per lesson (tool rounds + retries) before giving up
 MAX_CHAT_TURNS = 5    # model calls per chat reply
@@ -44,8 +45,14 @@ def parse_json(text: str) -> dict:
 
 def _first_json_object(text: str) -> dict:
     """The first complete JSON object in the text, skipping any words around it (models sometimes
-    write a sentence before the JSON, or answer twice)."""
+    write a sentence before the JSON, or answer twice). If the text already starts with '{' and that
+    outer object is incomplete (e.g. cut off at max_tokens), never walk inside it to pluck a nested dict."""
     decoder = json.JSONDecoder()
+    if text.startswith("{"):
+        result, _ = decoder.raw_decode(text, 0)
+        if isinstance(result, dict):
+            return result
+        raise json.JSONDecodeError("expected a JSON object", text, 0)
     position = text.find("{")
     while position != -1:
         try:
@@ -65,12 +72,26 @@ def strip_markdown_fence(text: str) -> str:
     return re.sub(r"^```(?:markdown|md)?\s*|\s*```$", "", text).strip()
 
 
+def _reasoning_content(message):
+    """DeepSeek's thinking text on a reply (stored as an attribute or in model_extra by the OpenAI SDK)."""
+    reasoning = getattr(message, "reasoning_content", None)
+    if reasoning is None:
+        extra = getattr(message, "model_extra", None)
+        if isinstance(extra, dict):
+            reasoning = extra.get("reasoning_content")
+    return reasoning
+
+
 def tool_call_entry(message) -> dict:
     """The model's reply as it goes back into the conversation (with its tool calls, if any)."""
     entry = {"role": "assistant", "content": message.content or ""}
     if getattr(message, "provider_blocks", None):
         # Claude's own content blocks (with its thinking), sent back unchanged next turn: anthropic_messages.py
         entry["provider_blocks"] = message.provider_blocks
+    reasoning = _reasoning_content(message)
+    if reasoning is not None:
+        # DeepSeek requires reasoning_content echoed back on assistant turns in thinking mode
+        entry["reasoning_content"] = reasoning
     if message.tool_calls:
         entry["tool_calls"] = [
             {"id": call.id, "type": "function",
@@ -85,17 +106,24 @@ def tool_results(message) -> list:
             for call in message.tool_calls]
 
 
-def ask_with_calculator(prompt: str, max_tokens: int = 2500, max_rounds: int = 5) -> str:
+def ask_with_calculator(prompt: str, max_tokens: int = 2500, max_rounds: int = 5,
+                        thinking: bool | None = None) -> str:
     """One request that may use the calculator a few times before answering. Returns the final text."""
     messages = [{"role": "user", "content": prompt}]
     for _ in range(max_rounds):
-        message, _ = llm_call_with_finish_reason(messages=messages, tools=CALCULATOR_ONLY, max_tokens=max_tokens)
+        message, finish_reason = llm_call_with_finish_reason(
+            messages=messages, tools=CALCULATOR_ONLY, max_tokens=max_tokens, thinking=thinking)
         messages.append(tool_call_entry(message))
         if not message.tool_calls:
+            if finish_reason == "length":
+                print(f"ask_with_calculator hit max_tokens ({max_tokens}); {len(message.content or '')} chars")
             return message.content or ""
         messages.extend(tool_results(message))
     messages.append({"role": "user", "content": "Stop calculating and give your final answer now."})
-    message, _ = llm_call_with_finish_reason(messages=messages, max_tokens=max_tokens)
+    message, finish_reason = llm_call_with_finish_reason(
+        messages=messages, max_tokens=max_tokens, thinking=thinking)
+    if finish_reason == "length":
+        print(f"ask_with_calculator hit max_tokens ({max_tokens}); {len(message.content or '')} chars")
     return message.content or ""
 
 
@@ -105,16 +133,31 @@ def run_teacher_agent(user_question: str, mode: str = "lecture", context: str | 
     the model's JSON, plus "sources": the web pages she looked up (set here, never by the model).
     `tools` defaults to all of Net-san's tools; pass CALCULATOR_ONLY when the request already contains
     all the material (e.g. lecture slides), because reading files again only burns context."""
-    with web_lookup.collect_sources() as sources:
+    with web_lookup.collect_sources() as sources, student_memory.note_budget(student_memory.LESSON_OPEN_LIMIT):
         answer = _teacher_agent_loop(user_question, mode, context, all_tools() if tools is None else tools)
     answer["sources"] = sources
     return answer
 
 
+def _has_expected_structure(answer: dict, mode: str, finish_reason: str) -> bool:
+    """Checks that a parsed reply actually has the top-level lesson/interrupt shape rather than a
+    nested object plucked out of a truncated or malformed response."""
+    if mode == "interrupt":
+        steps = answer.get("steps")
+        return isinstance(steps, list) and (finish_reason != "length" or any(isinstance(step, dict) for step in steps))
+    pages = answer.get("pages")
+    if not isinstance(pages, list):
+        return False
+    if finish_reason == "length":
+        return any(isinstance(page, dict) and isinstance(page.get("steps"), list) and page["steps"] for page in pages)
+    return True
+
+
 def _teacher_agent_loop(user_question: str, mode: str, context: str | None, tools: list) -> dict:
     user = user_question if not context else f"{context}\n\nStudent's question: {user_question}"
     messages = [
-        {"role": "system", "content": build_system_prompt(mode, can_look_up=WEB_SEARCH_TOOL in tools)},
+        {"role": "system", "content": build_system_prompt(mode, can_look_up=WEB_SEARCH_TOOL in tools, request_text=user_question,
+                                                          can_open_notes=OPEN_NOTE_TOOL in tools)},
         {"role": "user", "content": user},
     ]
     cut_off_count = 0
@@ -125,10 +168,15 @@ def _teacher_agent_loop(user_question: str, mode: str, context: str | None, tool
 
         if not message.tool_calls:
             try:
-                return parse_json(message.content)
+                parsed = parse_json(message.content)
+                if not _has_expected_structure(parsed, mode, finish_reason):
+                    raise json.JSONDecodeError("parsed JSON is missing lesson pages/steps", message.content or "", 0)
+                return parsed
             except json.JSONDecodeError as error:
                 answer_length = len(message.content or "")
-                print(f"Turn {turn}: invalid JSON ({error}); {answer_length} chars; finish_reason={finish_reason}")
+                reasoning_length = len(_reasoning_content(message) or "")
+                reasoning_note = f" ({reasoning_length} reasoning chars)" if reasoning_length else ""
+                print(f"Turn {turn}: invalid JSON ({error}); {answer_length} chars{reasoning_note}; finish_reason={finish_reason}")
                 # Keeping the broken answer would cost thousands of input tokens and anchor the
                 # model to the same length, so it is replaced by a one-line note.
                 messages[-1] = {"role": "assistant", "content": "[my previous answer was not valid JSON and was discarded]"}
@@ -139,7 +187,7 @@ def _teacher_agent_loop(user_question: str, mode: str, context: str | None, tool
                              f"Write the whole JSON again, much SHORTER: {budget}. Teach the most important ideas well "
                              "and mention the rest in one line of the final recap. Output ONLY the raw JSON object.")
                 else:
-                    retry = "That was not valid JSON. Output ONLY the raw JSON object, complete and valid."
+                    retry = "That was not a complete lesson JSON object with pages and steps. Output ONLY the raw JSON object, complete and valid."
                 messages.append({"role": "user", "content": retry})
                 continue
 
@@ -153,7 +201,7 @@ def _teacher_agent_loop(user_question: str, mode: str, context: str | None, tool
 def run_chat(history: list[dict]) -> dict:
     """Casual chat with Net-san. history = [{role: user|assistant, content: str}, ...]
     Returns {reply, expression}, an "image" when she shows a picture, and "sources" when she looked something up."""
-    with web_lookup.collect_sources() as sources:
+    with web_lookup.collect_sources() as sources, student_memory.note_budget(student_memory.CHAT_OPEN_LIMIT):
         answer = _chat_loop(history)
     if sources:
         answer["sources"] = sources

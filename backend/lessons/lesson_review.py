@@ -16,7 +16,7 @@ def review_lecture(lecture: dict) -> list[dict]:
     """Returns fixes: [{"step": index, "dialogue"/"caption"/"body"/"question": new value}]."""
     prompt = prompt_text("review", lesson=lecture_for_review(lecture))
     try:
-        result = parse_json(ask_with_calculator(prompt, max_tokens=4000, max_rounds=6))
+        result = parse_json(ask_with_calculator(prompt, max_tokens=4000, max_rounds=6, thinking=False))
     except (json.JSONDecodeError, ValueError) as error:
         print(f"Lesson review returned no usable fixes: {error}")
         return []

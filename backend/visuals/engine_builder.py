@@ -66,7 +66,7 @@ def declare_missing_engine(name: str, uses: list[str]) -> dict | None:
     """Net-san used engine `name` in a step without declaring it. Ask her once for the declaration."""
     prompt = prompt_text("declare_engine", name=name, uses=json.dumps(uses[:4], ensure_ascii=False))
     try:
-        return parse_json(llm_call(messages=[{"role": "user", "content": prompt}], json_mode=True, max_tokens=1200).content)
+        return parse_json(llm_call(messages=[{"role": "user", "content": prompt}], json_mode=True, max_tokens=1200, thinking=False).content)
     except Exception as error:
         print(f"Could not get a declaration for engine {name}: {error}")
         return None

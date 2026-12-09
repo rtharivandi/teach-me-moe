@@ -45,7 +45,7 @@ def _listing(steps: list) -> str:
 def _plan(lecture: dict, steps: list) -> list:
     prompt = prompt_text("pictures_plan", title=lecture["title"], subject=lecture.get("subject", ""),
                          count=MAX_PICTURES, steps=_listing(steps))
-    planned = parse_json(llm_call(messages=[{"role": "user", "content": prompt}], json_mode=True).content).get("pictures") or []
+    planned = parse_json(llm_call(messages=[{"role": "user", "content": prompt}], json_mode=True, thinking=False).content).get("pictures") or []
     spots = []
     for spot in planned[:MAX_PICTURES]:
         try:
@@ -76,7 +76,7 @@ def _choose(lecture: dict, spots: list) -> dict:
         lines += [f"  - {picture['file']} ({picture['width']}x{picture['height']}): {picture['description']}" for picture in spot["candidates"]]
         listed.append("\n".join(lines))
     prompt = prompt_text("pictures_choose", title=lecture["title"], spots="\n\n".join(listed))
-    chosen = parse_json(llm_call(messages=[{"role": "user", "content": prompt}], json_mode=True).content).get("chosen") or []
+    chosen = parse_json(llm_call(messages=[{"role": "user", "content": prompt}], json_mode=True, thinking=False).content).get("chosen") or []
     pictures = {}
     for choice in chosen:
         try:

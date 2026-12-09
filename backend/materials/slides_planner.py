@@ -29,5 +29,5 @@ def plan_slides(slide_text: str, filename: str, slide_count: int, library_tree: 
     prompt = prompt_text("slides_plan", filename=filename, slide_count=slide_count, slides=slide_text,
                          library=json.dumps(library_tree, ensure_ascii=False)[:PLAN_LIBRARY_CHARACTERS],
                          redo=redo, max_concepts=max_concepts)
-    message = llm_call(messages=[{"role": "user", "content": prompt}], json_mode=True, max_tokens=4000)
+    message = llm_call(messages=[{"role": "user", "content": prompt}], json_mode=True, max_tokens=4000, thinking=False)
     return parse_json(message.content)

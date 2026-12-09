@@ -19,21 +19,36 @@ pause ("pause_turn"); it is sent back to continue. The pages Claude cites (or fe
 reply's sources.
 
 Current Claude models always think (adaptive thinking, it counts towards max_tokens), so a request
-never gets less room than MIN_MAX_TOKENS. Refusal fallbacks are on for the models that support them:
-if the model declines, the API retries on a fallback model inside the same call.
+never gets less room than MIN_MAX_TOKENS. Helper calls (thinking=False: figure check, review, notes,
+picture pass, quick answers) ask for low effort so they stay fast and cheap. Requests with a system
+prompt or tools enable prompt caching (an explicit breakpoint on the system prompt plus automatic
+rolling caching on the conversation); one-shot calls without them skip caching to avoid write overhead.
+Refusal fallbacks are on for the models that support them: if the model declines, the API retries on
+a fallback model inside the same call.
 """
 from __future__ import annotations
 
 import json
+import threading
 from types import SimpleNamespace
 
 import anthropic
 
+from ai import usage_log
 from internet import web_lookup
 
-MIN_MAX_TOKENS = 16000             # thinking shares max_tokens with the answer
+MIN_MAX_TOKENS = 16000             # low-effort helpers still get room for thinking + reply
+THINKING_MIN_MAX_TOKENS = 32000    # full lessons/chat with adaptive thinking need room for thinking + SVG JSON
 MAX_MAX_TOKENS = 64000
 EFFORT_LEVELS = ("low", "medium", "high", "xhigh", "max")
+HELPER_EFFORT = "low"              # helper passes (thinking=False) avoid high/medium adaptive thinking cost
+CACHE_CONTROL = {"type": "ephemeral"}
+# Split lesson/chat system prompts before their volatile per-lesson or per-mode tail so the
+# stable ~44k-char prefix (identity + rules + learning notes) stays cache-hot across requests.
+SYSTEM_CACHE_SPLITS = (
+    "\n\n## How This Student's Lessons Are Filed",
+    "\n\n## Lessons they have studied recently",
+)
 FALLBACK_BETA = "server-side-fallback-2026-07-01"
 MODELS_WITH_FALLBACKS = ("claude-fable-5-2", "claude-fable-5-1", "claude-opus-5-5", "claude-opus-5", "claude-sonnet-5-5")
 FINISH_REASONS = {"end_turn": "stop", "stop_sequence": "stop", "tool_use": "tool_calls", "max_tokens": "length"}
@@ -44,9 +59,19 @@ MAX_UNCITED_SOURCES = 3   # when Claude searched but cited nothing, the top resu
 SUGGESTED_MODELS = ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5", "claude-fable-5-2"]
 TIMEOUT_SECONDS = 600
 
+_client = None
+_client_key = None
+_client_lock = threading.Lock()
+
 
 def make_client(api_key: str) -> anthropic.Anthropic:
-    return anthropic.Anthropic(api_key=api_key, timeout=TIMEOUT_SECONDS, max_retries=2)
+    """One Anthropic client (reusing its HTTP/TLS connection pool), remade only when the key changes."""
+    global _client, _client_key
+    with _client_lock:
+        if _client is None or api_key != _client_key:
+            _client = anthropic.Anthropic(api_key=api_key, timeout=TIMEOUT_SECONDS, max_retries=2)
+            _client_key = api_key
+        return _client
 
 
 # ---------------------------------------------------------------- the app's messages -> the Messages API
@@ -161,21 +186,54 @@ def _reply(blocks: list, stop_reason: str, stop_details=None) -> tuple:
     return message, FINISH_REASONS.get(stop_reason, "stop")
 
 
-def call(settings: dict, messages: list, tools: list | None, max_tokens: int | None) -> tuple:
-    """(message, finish_reason) for one request, like llm.llm_call_with_finish_reason."""
+def _system_blocks(system: str) -> list:
+    """Splits a lesson/chat system prompt before its volatile tail so the cached prefix survives
+    mode changes (lecture -> raised hand) and per-lesson updates (library, recent openings)."""
+    for marker in SYSTEM_CACHE_SPLITS:
+        if marker in system:
+            stable, tail = system.split(marker, 1)
+            return [
+                {"type": "text", "text": stable, "cache_control": CACHE_CONTROL},
+                {"type": "text", "text": marker.lstrip("\n") + tail},
+            ]
+    return [{"type": "text", "text": system, "cache_control": CACHE_CONTROL}]
+
+
+def build_request(settings: dict, messages: list, tools: list | None, max_tokens: int | None,
+                  thinking: bool | None = None) -> dict:
+    """The Messages API request payload: prompt caching for repeated prefixes, low effort for helpers."""
     system, converted = convert_messages(messages)
+    token_floor = MIN_MAX_TOKENS if thinking is False else THINKING_MIN_MAX_TOKENS
     request = {"model": settings["model"], "messages": converted,
-               "max_tokens": min(MAX_MAX_TOKENS, max(MIN_MAX_TOKENS, max_tokens or settings["max_tokens"]))}
+               "max_tokens": min(MAX_MAX_TOKENS, max(token_floor, max_tokens or settings["max_tokens"]))}
     if system:
-        request["system"] = system
+        # System breakpoint caches tools + stable system prefix across consecutive lessons/raised hands;
+        # top-level cache_control rolls a breakpoint forward across tool rounds and chat turns.
+        request["system"] = _system_blocks(system)
+        request["cache_control"] = CACHE_CONTROL
+    elif tools or len(converted) > 1:
+        # Multi-round tool loops (review, grading, notes) reuse their prefix; unique one-shots skip caching
+        # so they never pay the cache-write surcharge without a follow-up read.
+        request["cache_control"] = CACHE_CONTROL
     if tools:
         request["tools"] = convert_tools(tools, settings["model"])
-    if settings.get("reasoning_effort") in EFFORT_LEVELS:
+    if thinking is False:
+        request["output_config"] = {"effort": HELPER_EFFORT}
+    elif settings.get("reasoning_effort") in EFFORT_LEVELS:
         request["output_config"] = {"effort": settings["reasoning_effort"]}
+    return request
+
+
+def call(settings: dict, messages: list, tools: list | None, max_tokens: int | None,
+         thinking: bool | None = None) -> tuple:
+    """(message, finish_reason) for one request, like llm.llm_call_with_finish_reason."""
+    request = build_request(settings, messages, tools, max_tokens, thinking=thinking)
+    converted = request["messages"]
     client = make_client(settings["api_key"])
     blocks = []
     for _ in range(MAX_PAUSED_TURNS + 1):
         response = _stream(client, request, settings["model"])
+        usage_log.record_anthropic(settings["model"], getattr(response, "usage", None))
         blocks += [block.model_dump(mode="json", exclude_none=True) for block in response.content]
         if response.stop_reason != "pause_turn":
             break

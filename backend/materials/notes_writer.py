@@ -60,7 +60,7 @@ def write_concept_notes(subject_name: str, chapter_name: str, concept_name: str,
     voice_line = voice_rules().splitlines()[1][2:]
     prompt = prompt_text("notes", concept=concept_name, chapter=chapter_name, subject=subject_name,
                          sources="\n\n".join(sources), language_rule=language_rule, voice_line=voice_line)
-    markdown = strip_markdown_fence(ask_with_calculator(prompt, max_tokens=2500))
+    markdown = strip_markdown_fence(ask_with_calculator(prompt, max_tokens=2500, thinking=False))
     if len(markdown) < MIN_NOTES_CHARACTERS:
         raise ValueError("Net-san's notes came back empty.")
     return markdown
