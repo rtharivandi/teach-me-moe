@@ -25,6 +25,7 @@ def use_memory_dir(memory_dir: Path) -> None:
     """Points every path of the student's data at `memory_dir` (a teacher-memory folder)."""
     global MEMORY_DIR, SESSIONS_DIR, MATERIALS_DIR, UPLOADS_DIR, ENGINES_DIR, ANKI_DIR, ANKI_MEDIA_DIR
     global IDENTITY_FILE, MEMORY_FILE, STUDENT_FILE, NETSAN_FILE, KEYWORDS_FILE
+    global PROFILE_FILE, PROFILE_BACKUP_FILE, PROFILE_STATE_FILE, USAGE_FILE
     MEMORY_DIR = Path(memory_dir)
     SESSIONS_DIR = MEMORY_DIR / "sessions"            # one JSON file per lesson / review / test
     MATERIALS_DIR = MEMORY_DIR / "materials"          # library.json, TL;DR notes, slide decks
@@ -33,7 +34,11 @@ def use_memory_dir(memory_dir: Path) -> None:
     ANKI_DIR = MEMORY_DIR / "anki"                    # imported flashcard decks
     ANKI_MEDIA_DIR = MEMORY_DIR / "anki_media"        # their images and sounds
     IDENTITY_FILE = MEMORY_DIR / "IDENTITY.md"        # Net-san's personality (the owner writes it)
-    MEMORY_FILE = MEMORY_DIR / "MEMORY.md"            # her notes on how the student learns
+    MEMORY_FILE = MEMORY_DIR / "MEMORY.md"            # her notes on how the student learns (a log, only grows)
+    PROFILE_FILE = MEMORY_DIR / "LEARNING_PROFILE.md"  # the short profile condensed from that log
+    PROFILE_BACKUP_FILE = MEMORY_DIR / "LEARNING_PROFILE.prev.md"  # the profile before the last rewrite
+    PROFILE_STATE_FILE = MEMORY_DIR / "learning_profile.json"      # how much of the log the profile covers
+    USAGE_FILE = MEMORY_DIR / "usage.jsonl"           # tokens of every model request (no content)
     STUDENT_FILE = MEMORY_DIR / "student.json"        # facts the student told her (name, age, ...)
     NETSAN_FILE = MEMORY_DIR / "netsan.json"          # things she said and must remember (made-up names)
     KEYWORDS_FILE = MEMORY_DIR / "keywords.json"      # cache of the [[keyword]] explanations

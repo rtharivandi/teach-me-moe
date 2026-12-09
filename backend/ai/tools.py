@@ -12,6 +12,7 @@ from pathlib import Path
 
 from materials import library
 from ai.calculator import TOOL_DESCRIPTION as CALCULATOR_DESCRIPTION, calculate
+from ai import student_memory
 from core import paths
 from internet import web_images
 from internet import web_lookup
@@ -48,7 +49,8 @@ def read_material(path: str) -> str:
 def update_student(note: str) -> str:
     paths.MEMORY_FILE.parent.mkdir(parents=True, exist_ok=True)
     with paths.MEMORY_FILE.open("a", encoding="utf-8") as memory:
-        memory.write(f"- {note.strip()}\n")
+        # dated, so the condensing pass (student_memory) can tell old notes from recent ones
+        memory.write(f"- [{datetime.date.today().isoformat()}] {note.strip()}\n")
     return "Saved."
 
 
@@ -121,6 +123,7 @@ TOOL_HANDLERS = {
     "web_search": web_lookup.web_search,
     "read_web_page": web_lookup.read_web_page,
     "find_image": web_images.find_image,
+    "open_note": student_memory.open_note,
 }
 
 
@@ -148,7 +151,9 @@ TOOLS = [
           "(e.g. exam_microeconomics = 'took it on 2026-12-07, felt good'), or forget it. Write dates as dates (2026-12-07), never 'tomorrow', 'tonight' or 'next week'.",
           {"fact": {"type": "string"}, "value": {"type": "string"}}, ["fact", "value"]),
     _tool("update_student",
-          "Saves a concise durable note about the student's level, goals or misconceptions in a subject. Never record story characters/cast names or per-lesson recaps. Personal facts go to remember_about_student instead.",
+          "Saves a concise durable note about the student's level, goals or misconceptions in a subject. "
+          "Only what the student actually said, asked or showed in THIS conversation; never guess their level from the topic alone. "
+          "Never record story characters/cast names or per-lesson recaps. Personal facts go to remember_about_student instead.",
           {"note": {"type": "string"}}, ["note"]),
     _tool("remember_name_i_gave",
           "Call this whenever you tell the student a made-up 'full name' for yourself, so next time you give a different one and can tease them about the old one.",
@@ -175,9 +180,19 @@ WEB_TOOLS = [
 ]
 
 
+# Reading the notes behind one entry of the learning profile (student_memory.py, MEMORY_MODE=tree only).
+OPEN_NOTE_TOOL = _tool("open_note",
+                       "Opens ONE entry of your learning profile by its ID (like P3) and returns the notes it sums up. "
+                       "Strictly limited: follow the rules under your notes about this student's learning.",
+                       {"entry_id": {"type": "string"}}, ["entry_id"])
+
+
 def all_tools() -> list:
     """Net-san's tools for lessons, raised hands and chat."""
-    return TOOLS + WEB_TOOLS if web_lookup.enabled() else list(TOOLS)
+    tools = TOOLS + WEB_TOOLS if web_lookup.enabled() else list(TOOLS)
+    if student_memory.tree_mode():
+        tools.append(OPEN_NOTE_TOOL)
+    return tools
 
 
 # For calls that must not read files or write memory (grading, notes, lessons from slides).

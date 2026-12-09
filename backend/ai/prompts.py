@@ -16,6 +16,7 @@ from core.prompt_text import prompt_text
 from core import paths
 from internet import web_lookup
 from ai.tools import names_given, student_profile
+from ai import student_memory
 
 
 def sprite_manifest() -> dict:
@@ -50,6 +51,16 @@ def get_memory() -> str:
         return "No prior profile yet. Gauge their level from their question."
     text = paths.MEMORY_FILE.read_text(encoding="utf-8").strip()
     return text or "No prior profile yet. Gauge their level from their question."
+
+
+def learning_notes(request_text: str = "", can_open: bool = True) -> str:
+    """The {{learning_notes}} slot: the learning profile in MEMORY_MODE=tree (with the notes behind the
+    entries that match `request_text`), otherwise, or before the first profile exists, the whole log."""
+    if student_memory.tree_mode():
+        notes = student_memory.notes_for_prompt(request_text, can_open)
+        if notes:
+            return notes
+    return get_memory()
 
 
 def voice_rules() -> str:
@@ -158,9 +169,11 @@ def web_lookup_rules() -> str:
     return "\n" + prompt_text("web_lookup", today=datetime.date.today().isoformat())
 
 
-def build_system_prompt(mode: str = "lecture", can_look_up: bool = True) -> str:
+def build_system_prompt(mode: str = "lecture", can_look_up: bool = True, request_text: str = "",
+                        can_open_notes: bool = True) -> str:
     """The system prompt of a lesson (prompt_texts/lesson.md) or of a raised-hand answer.
-    can_look_up: the web tools are offered (lessons from slides get only the calculator)."""
+    can_look_up: the web tools are offered (lessons from slides get only the calculator).
+    request_text: what was asked, to pick the learning notes that matter (MEMORY_MODE=tree)."""
     expressions = json.dumps(get_available_expressions())
     if mode in LESSON_MODES:
         mode_rules = prompt_text(f"mode_{mode}") if mode in STUDY_MODES else ""
@@ -179,7 +192,7 @@ def build_system_prompt(mode: str = "lecture", can_look_up: bool = True) -> str:
         made_up_names=names_context(),
         web_lookup=web_lookup_rules() if can_look_up else "",
         about_student=profile_context(),
-        learning_notes=get_memory(),
+        learning_notes=learning_notes(request_text, can_open_notes),
         library=json.dumps(library.taxonomy(), ensure_ascii=False),
         output_format=output_format,
     ).strip()
@@ -229,7 +242,7 @@ def build_chat_prompt(history: list | None = None) -> str:
         made_up_names=names_context(),
         about_student=profile_context(),
         name_rest=name_rest_note(history or []),
-        learning_notes=get_memory(),
+        learning_notes=learning_notes(),
         recent_lessons=json.dumps(recent, ensure_ascii=False) if recent else "None yet.",
         expressions=json.dumps(get_available_expressions()),
         expression_guide=expression_guide(),
