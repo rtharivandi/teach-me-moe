@@ -12,7 +12,7 @@ const STAR_COUNT = 5;
 const MIN_ANSWER_CHARACTERS = 3;
 
 const stars = (score) => '★'.repeat(score) + '☆'.repeat(STAR_COUNT - score);
-const verdictSymbol = (verdict) => (verdict === 'met' ? '✓' : verdict === 'partly' ? '◐' : '○');
+const verdictSymbol = (verdict) => (verdict === 'met' ? '✓' : verdict === 'partly' ? '◐' : '✗');
 const formatMarks = (value) => (Number.isInteger(value) ? String(value) : value.toFixed(1));
 
 function showFinalMessage(text) {
@@ -50,7 +50,11 @@ export function closeFinal() {
   $('fcard').classList.remove('show');
   renderQuestion();
   updateNav();
-  if (state.steps[state.stepIndex]) say(state.steps[state.stepIndex].dialogue, state.steps[state.stepIndex].expression);
+  const currentStep = state.steps[state.stepIndex];
+  if (currentStep) {
+    $('ptitle').textContent = (currentStep._pageTitle || '').replace(/^Q&A:\s*/, '');
+    say(currentStep.dialogue, currentStep.expression);
+  }
 }
 
 /* Earlier questions of this lesson, folded: their stars, the first answer and how it was marked. */
@@ -62,14 +66,25 @@ function renderFinalHistory(history) {
     const best = Math.max(0, ...final.attempts.map((attempt) => attempt.score || 0));
     const details = document.createElement('details');
     const summary = document.createElement('summary');
-    summary.append(element('span', 'stars', best ? stars(best) : '—'), element('span', 'qtext', `Q${number + 1}: ${final.prompt}`));
+    summary.append(
+      element('span', 'stars', best ? stars(best) : '—'),
+      element('span', 'qnum', `Q${number + 1}`),
+      element('span', 'qtext', final.prompt),
+    );
     details.append(summary, element('div', 'hq', final.prompt));
     const shown = scored[0] || final.attempts[0];
     if (shown) {
-      details.append(element('div', 'ha', shown.answer));
-      (shown.points || []).forEach((point) =>
-        details.append(element('div', 'point ' + point.verdict, `${verdictSymbol(point.verdict)} ${point.point}`)),
-      );
+      const answerBox = element('div', 'ha');
+      answerBox.append(element('span', 'halabel', 'Your answer'), element('div', 'habody', shown.answer));
+      details.append(answerBox);
+      if (shown.points && shown.points.length) {
+        const scheme = element('ul', 'points');
+        shown.points.forEach((point) => {
+          const marksText = point.marks ? `  (${formatMarks(point.awarded)}/${point.marks})` : '';
+          scheme.appendChild(element('li', 'point ' + point.verdict, `${verdictSymbol(point.verdict)} ${point.point}${marksText}`));
+        });
+        details.append(scheme);
+      }
       if (shown.feedback) details.append(element('div', 'fb', '💬 ' + shown.feedback));
     }
     container.appendChild(details);
@@ -83,6 +98,7 @@ export async function openFinal(fresh) {
   state.finalOpen = true;
   closeTestResults();
   document.body.classList.add('final');
+  $('ptitle').textContent = 'Final question';
   updateStageMode();
   if (firstOpen) scoochOnce();
   state.finalBusy = true;
@@ -152,8 +168,10 @@ export function renderResult(result, react = true) {
     section('◇ What to add', 'miss', result.missing);
   }
   section('✗ Mistakes to fix', 'no', result.incorrect);
-  if (result.feedback) results.appendChild(element('div', 'fb', '💬 ' + result.feedback));
+  /* when reacting live, Net-san says the feedback in her dialogue box right below; show it inline only on reload */
+  if (result.feedback && !react) results.appendChild(element('div', 'fb', '💬 ' + result.feedback));
   if (result.best) results.appendChild(element('div', 'meta', `Best score on this lesson: ${result.best}/5`));
+  results.appendChild(makeFinalCardsRow(result));
   setFinalButtons(result.score);
   if (react) {
     state.currentExpression = result.expression;
@@ -163,6 +181,45 @@ export function renderResult(result, react = true) {
   }
   /* show the score row, not the bottom of the card */
   $('fcard').scrollTo({ top: results.offsetTop - 8, behavior: react ? 'smooth' : 'auto' });
+}
+
+/* Turns missed or partial marking points (or the question's key ideas) into flashcards in Cards. */
+function makeFinalCardsRow(result) {
+  const hasGaps =
+    (result.points || []).some((point) => point.verdict === 'partly' || point.verdict === 'not') ||
+    (result.incorrect && result.incorrect.length > 0) ||
+    (result.missing && result.missing.length > 0);
+  const row = element('div', 'fcard-row');
+  const button = element('button', 'ghost fcard-btn', hasGaps ? '🃏 Turn missed points into cards' : '🃏 Make flashcards from this');
+  button.type = 'button';
+  const status = element('span', 'fcard-msg');
+  button.onclick = async () => {
+    if (!state.sessionId) return;
+    button.disabled = true;
+    button.textContent = 'Making cards… ✿';
+    status.textContent = '';
+    status.classList.remove('err');
+    try {
+      const created = await post('/api/anki/from-final', { session_id: state.sessionId });
+      button.disabled = false;
+      button.textContent = '🃏 Open Cards ▶';
+      button.onclick = () => {
+        closeFinal();
+        nav('#/cards');
+      };
+      status.textContent =
+        created.added > 0
+          ? `Added ${created.added} card${created.added === 1 ? '' : 's'} to ${created.name}`
+          : `Already saved in ${created.name}`;
+    } catch (error) {
+      button.disabled = false;
+      button.textContent = hasGaps ? '🃏 Turn missed points into cards' : '🃏 Make flashcards from this';
+      status.classList.add('err');
+      status.textContent = error.message;
+    }
+  };
+  row.append(button, status);
+  return row;
 }
 
 /* The card's single button row. `score` is null while answering, the stars once graded:

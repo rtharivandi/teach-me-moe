@@ -196,7 +196,7 @@
   margin-bottom: var(--net-drop);
 }
 
-@media(min-width:1200px) {
+@media(min-width:1460px) {
   .chatgrid {
     padding-left: calc(clamp(200px,22vw,300px) + var(--s4));
     max-width: calc(1120px + clamp(200px,22vw,300px) + var(--s4));

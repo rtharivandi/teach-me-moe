@@ -124,7 +124,7 @@ button.ghost {
   box-shadow: 0 4px 0 var(--pink2);
 }
 
-button:focus-visible,input:focus-visible,summary:focus-visible {
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible {
   outline: 3px solid var(--lav);
   outline-offset: 2px;
 }

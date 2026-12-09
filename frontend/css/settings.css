@@ -2,24 +2,37 @@
    Part of frontend/css/. Loaded in the order listed in index.html. */
 /* Entry animation when Settings becomes the active view (see home.css). */
 @media (prefers-reduced-motion: no-preference) {
-  #v-settings.active>.set {
+  #v-settings.active .set {
     animation: rise .3s cubic-bezier(.2,1.2,.4,1) both;
   }
-  #v-settings.active>.set:nth-child(2) {
+  #v-settings.active .setcol:nth-child(2) .set {
     animation-delay: 70ms;
   }
 }
 
-/* two aligned cards on wide screens instead of one narrow column with a dead right side */
+/* two balanced vertical columns on desktop so short and tall cards pack cleanly without empty gaps */
 #v-settings.view.active {
   display: grid;
-  grid-template-columns: repeat(auto-fit,minmax(400px,1fr));
+  grid-template-columns: repeat(2,minmax(0,1fr));
   gap: var(--s4);
   align-content: start;
   align-items: start;
   width: 100%;
   max-width: 1120px;
   margin-inline: auto;
+}
+
+.setcol {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+  min-width: 0;
+}
+
+@media(max-width:960px) {
+  #v-settings.view.active {
+    grid-template-columns: 1fr;
+  }
 }
 
 #v-settings details {
@@ -136,26 +149,6 @@ input[type=checkbox] {
   color: #c0123f;
 }
 
-#ckeys {
-  display: flex;
-  gap: var(--s1);
-  flex-wrap: wrap;
-}
-
-.keychip {
-  font-size: var(--fs-xs);
-  font-weight: 700;
-  padding: 1px var(--s2);
-  border-radius: var(--r-pill);
-  background: #f3eef1;
-  color: var(--ink-2);
-}
-
-.keychip.saved {
-  background: #d8f8ec;
-  color: #115c43;
-}
-
 /* what Net-san remembers about you */
 .sethint {
   margin: 0 0 var(--s2);
@@ -266,4 +259,74 @@ input[type=checkbox] {
 
 .modelpick button {
   padding: 0 .8rem;
+}
+
+/* study usage readout */
+.ustats {
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  gap: var(--s2);
+  margin: var(--s2) 0 var(--s3);
+}
+
+.ustat {
+  background: #fff8fc;
+  border: 1.5px solid var(--pink);
+  border-radius: 12px;
+  padding: var(--s2) var(--s3);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ustat-label {
+  font-size: .7rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: .07em;
+  color: var(--rose-d);
+}
+
+.ustat strong {
+  font-size: var(--fs-sm);
+  color: var(--ink);
+}
+
+.ustat small {
+  font-size: var(--fs-xs);
+  color: var(--ink-2);
+}
+
+.umodels {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+}
+
+.umodels li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--s2) var(--s3);
+  background: #fff;
+  border: 1px solid var(--pink);
+  border-radius: 10px;
+  font-size: var(--fs-xs);
+}
+
+.umodels b {
+  color: var(--ink);
+  font-size: var(--fs-sm);
+}
+
+.umodels span {
+  color: var(--ink-2);
+}
+
+#usagenote {
+  color: var(--ink-2);
+  font-size: var(--fs-xs);
 }

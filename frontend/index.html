@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>teach-me-dot-moe</title>
+<title>teachme.moe</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&family=Klee+One:wght@400;600&family=Mochiy+Pop+One&display=swap" rel="stylesheet">
@@ -54,7 +54,7 @@
   </div>
 </header>
 <main>
-  <aside class="card"><button id="railtoggle" class="railtoggle" type="button" title="My Library" aria-label="Open My Library" aria-expanded="false">📚</button><h2>📚 My Library</h2><small class="libhint">Drag to rearrange · double-click a name to rename · 📝 notes</small><div id="hist"></div></aside>
+  <aside class="card"><button id="railtoggle" class="railtoggle" type="button" title="My Library" aria-label="Open My Library" aria-expanded="false">📚</button><div class="libhead"><h2>📚 My Library</h2><button id="libcollapse" class="ghost" type="button" title="Collapse or expand all folders" aria-label="Collapse or expand all folders" hidden>⊟</button></div><div class="libfilterwrap" id="libfilterwrap" hidden><input id="libfilter" type="text" placeholder="Search lessons, notes, slides…" aria-label="Search library" autocomplete="off"><button id="libfilterclear" type="button" title="Clear search" aria-label="Clear search" hidden>✕</button></div><div id="hist"></div><small class="libhint">Drag to move · double-click to rename · 📝 notes</small></aside>
   <section class="col view" id="v-lesson">
     <form id="start" class="card"><input id="topic" type="text" maxlength="500" placeholder="What shall we learn today? ✿  e.g. How does TCP detect packet loss?" aria-label="Topic" required>
       <button id="go" type="submit">Teach me! ✨</button></form>
@@ -87,7 +87,7 @@
       <button id="next" disabled type="button">Next ▶</button>
       <button id="rejoin" class="ghost" type="button" hidden title="Leave this answer and continue the lesson">↩ Back to the lesson</button>
       <div id="subway" aria-label="Lesson map: click a dot to jump"></div><span id="prog"></span>
-      <form id="askf"><input id="q" type="text" maxlength="2000" placeholder="✋ Raise your hand: ask Net-san anything…" aria-label="Question">
+      <form id="askf"><input id="q" type="text" maxlength="2000" placeholder="✋ Ask Net-san anything…" aria-label="Question">
       <button id="ask" class="ghost" type="submit" disabled>Ask</button></form>
     </div>
   </section>
@@ -96,6 +96,7 @@
     <div class="hero card">
       <div>
         <h2 id="hgreet">Welcome back! ✿</h2>
+        <div id="hexam" class="hexam" hidden></div>
         <p>What would you like to learn today?</p>
         <form id="hform"><input id="htopic" type="text" maxlength="500" placeholder="e.g. How does TCP detect packet loss?" aria-label="Topic" required><button type="submit">Teach me!</button></form>
         <div class="chips" id="hchips"></div>
@@ -109,6 +110,7 @@
       <div class="tile card" data-nav="#/chat" role="button" tabindex="0"><span class="ic">💬</span>Chat with Net-san<small>Net-san's all ears...~</small></div>
       <div class="tile card" data-nav="#/settings" role="button" tabindex="0"><span class="ic">⚙</span>Settings<small>Pomodoro timer and API configuration</small></div>
     </div>
+    <div class="revisit card" id="hrevisit" hidden><div class="revisithead"><h3>Needs a revisit</h3><small id="hrevisithint"></small></div><div class="rlist" id="hrevisitlist"></div></div>
     <div class="recent card"><h3>Recent lessons</h3><div class="rlist" id="hrecent"></div></div>
   </section>
 
@@ -118,7 +120,8 @@
         <div class="nstudy card">
           <div class="nstudyhead"><span id="nsubject" class="nsubject"></span><span class="nstudylabel">Study with Net-san</span></div>
           <div id="nchips" class="nchips" role="group" aria-label="Chapters to study"></div>
-          <div class="nstudyact"><button id="nall" class="ghost" type="button">Whole subject</button><span class="grow"></span><button id="nexplain" class="ghost" type="button">📖 Explain these</button><button id="ntest" type="button">✎ Test me!</button></div>
+          <div class="nstudyact"><button id="nall" class="ghost" type="button">Whole subject</button><span class="grow"></span><button id="ncards" class="ghost" type="button">🃏 Make cards</button><button id="nexplain" class="ghost" type="button">📖 Explain these</button><button id="ntest" type="button">✎ Test me!</button></div>
+          <div id="ncardsmsg" class="ncardsmsg" role="status" hidden></div>
         </div>
         <article class="notebook" aria-labelledby="nchapter">
           <div class="tape" aria-hidden="true"></div>
@@ -153,7 +156,7 @@
             <div id="splan"></div>
             <details id="sskipped"><summary></summary><div id="sskiplist"></div></details>
           </div>
-          <form id="sredo" class="sredo"><input id="sfeedback" type="text" maxlength="1000" placeholder="Tell Net-san what to change… e.g. “fewer lessons”, “skip the history part”" aria-label="Feedback for Net-san"><button type="submit" class="ghost">↻ Redo plan</button></form>
+          <form id="sredo" class="sredo"><input id="sfeedback" type="text" maxlength="1000" placeholder="Tell Net-san what to change… e.g. 'fewer lessons', 'skip the history part'" aria-label="Feedback for Net-san"><button type="submit" class="ghost">↻ Redo plan</button></form>
           <div class="sactions"><button id="scancel" class="ghost" type="button">Cancel</button><button id="sapprove" type="button"></button></div>
         </div>
       </div>
@@ -212,40 +215,51 @@
   </section>
 
   <section class="view page" id="v-settings">
-    <div class="set card"><h3>⏱ Pomodoro timer</h3>
-      <div class="srow"><label for="pwork">Focus (minutes)</label><input id="pwork" type="number" min="1" max="180" value="25"></div>
-      <div class="srow"><label for="pbrk">Break (minutes)</label><input id="pbrk" type="number" min="1" max="60" value="5"></div>
-      <div class="srow"><label for="psound">Chime when done</label><input id="psound" type="checkbox" checked><small>A little bell rings when a session or a break ends.</small></div>
-      <div class="srow"><label for="pclicks">Button clicks</label><input id="pclicks" type="checkbox" checked><small>A soft click on the buttons at the top.</small></div>
-      <div class="srow"><label for="pquiet">Let me focus</label><input id="pquiet" type="checkbox"><small>"Net-san~ Trying to focus here…": no skits or idle chatter. She still reacts when you do something.</small></div>
-      <div class="srow"><label>Session counter</label><button id="pcount" class="ghost" type="button">↺ Reset to Session #1</button><small id="pcounthint"></small></div>
-      <small>Timer changes are saved automatically.</small></div>
-    <div class="set card"><h3>✿ What Net-san remembers about you</h3>
-      <p class="sethint">Things you told her in chat. She uses them in chats and lessons. Remove anything you'd rather she forgot (or just ask her to forget it).</p>
-      <form class="srow" id="snameform"><label for="sname">Your name</label><span class="snamebox"><input id="sname" type="text" maxlength="60" placeholder="What Net-san calls you" autocomplete="off"><button type="submit" class="ghost">Save</button></span><small id="snamemsg" role="status"></small></form>
-      <ul id="facts" class="facts"></ul>
+    <div class="setcol">
+      <div class="set card"><h3>🔑 Who teaches (the AI model)</h3>
+        <div class="ptabs" id="ptabs" role="tablist" aria-label="Provider"></div>
+        <p class="sethint"><span id="phelp"></span> <small>(✓ = the one Net-san uses now)</small></p>
+        <div class="srow"><label for="ckey">API key</label><input id="ckey" type="password" placeholder="Paste your API key" autocomplete="new-password"><small id="ckeyhint"></small></div>
+        <div class="srow" id="cbaserow" hidden><label for="cbase">Base URL</label><input id="cbase" type="text" placeholder="https://…/v1" autocomplete="off"><small>The address of an OpenAI-compatible API, usually ending in /v1.</small></div>
+        <div class="srow"><label for="cmodel">Model</label><span class="modelpick"><select id="cmodel"></select><button id="crefresh" class="ghost" type="button" title="Ask the provider for its models again">↻</button></span><small id="cmodelnote"></small></div>
+        <div class="srow" id="cotherrow" hidden><label for="cother">Model name</label><input id="cother" type="text" placeholder="exactly as the provider spells it" autocomplete="off"></div>
+        <p class="sethint">Net-san visually checks her blackboard drawings on models that support images; text-only models skip this check.</p>
+        <div class="srow"><label for="cmax">Max output tokens</label><input id="cmax" type="number" min="256" max="64000" step="256"><small>Long illustrated lectures need a lot of room (Claude gets at least 32000 on lessons, 16000 on helpers; DeepSeek with thinking gets at least 32000).</small></div>
+        <details><summary style="cursor:pointer;font-weight:700;margin:.5rem 0">Advanced</summary>
+          <div class="srow"><label for="ceff">Reasoning effort</label><input id="ceff" type="text" placeholder="(blank = the model's default) low / medium / high" autocomplete="off"><small>For Claude: low, medium, high, xhigh or max (helper passes use low).</small></div>
+          <div class="srow"><label for="cthink">Thinking mode</label><input id="cthink" type="checkbox"><small>DeepSeek: unticked sends <code>thinking: disabled</code>; helper passes stay off. Other OpenAI-compatible APIs: sends <code>thinking: enabled</code> when ticked. Claude always thinks.</small></div></details>
+        <div class="sact"><button id="csave" type="button">Save &amp; use ✿</button><button id="ctest" class="ghost" type="button">Test connection</button><span id="smsg" role="status"></span></div>
+        <small style="display:block;margin-top:.6rem;opacity:.7">Saved in <code>.env.secret</code> on this computer; each provider keeps its own key and model. A key is never shown again after saving.</small></div>
+      <div class="set card"><h3>🐟 FIH mode</h3>
+        <div class="srow"><label for="fih">Fish suit</label><input id="fih" type="checkbox"><small id="fihmsg" role="status">Net-san teaches in a fish suit. Blub. Blub. Blub.</small></div></div>
+      <div class="set card"><h3>📊 Study usage</h3>
+        <p class="sethint" id="usagesummary">Loading token usage…</p>
+        <details id="usagedetails"><summary>Model breakdown &amp; prompt cache</summary>
+          <div id="usagebody"></div>
+        </details>
+        <div class="sact"><button id="usagerefresh" class="ghost" type="button">↻ Refresh</button><small id="usagenote">Rough estimate from <code>usage.jsonl</code>.</small></div>
+      </div>
     </div>
-    <div class="set card"><h3>🔑 Who teaches (the AI model)</h3>
-      <div class="ptabs" id="ptabs" role="tablist" aria-label="Provider"></div>
-      <p class="sethint"><span id="phelp"></span> <small>(✓ = the one Net-san uses now)</small></p>
-      <div class="srow"><label for="ckey">API key</label><input id="ckey" type="password" placeholder="Paste your API key" autocomplete="new-password"><small id="ckeyhint"></small></div>
-      <div class="srow" id="cbaserow" hidden><label for="cbase">Base URL</label><input id="cbase" type="text" placeholder="https://…/v1" autocomplete="off"><small>The address of an OpenAI-compatible API, usually ending in /v1.</small></div>
-      <div class="srow"><label for="cmodel">Model</label><span class="modelpick"><select id="cmodel"></select><button id="crefresh" class="ghost" type="button" title="Ask the provider for its models again">↻</button></span><small id="cmodelnote"></small></div>
-      <div class="srow" id="cotherrow" hidden><label for="cother">Model name</label><input id="cother" type="text" placeholder="exactly as the provider spells it" autocomplete="off"></div>
-      <p class="sethint">SVG generation requires the LLM to support vision. LLM that does not support vision may lead to wonky SVGs.</p>
-      <div class="srow"><label for="cmax">Max output tokens</label><input id="cmax" type="number" min="256" max="64000" step="256"><small>Long illustrated lectures need a lot of room (8192 is the DeepSeek maximum; Claude always gets at least 16000).</small></div>
-      <details><summary style="cursor:pointer;font-weight:700;margin:.5rem 0">Advanced</summary>
-        <div class="srow"><label for="ceff">Reasoning effort</label><input id="ceff" type="text" placeholder="(blank = the model's default) low / medium / high" autocomplete="off"><small>For Claude: low, medium, high, xhigh or max.</small></div>
-        <div class="srow"><label for="cthink">Thinking mode</label><input id="cthink" type="checkbox"><small>Sends <code>thinking: enabled</code> (DeepSeek and some OpenAI-compatible APIs; Claude always thinks).</small></div></details>
-      <div class="sact"><button id="csave" type="button">Save &amp; use ✿</button><button id="ctest" class="ghost" type="button">Test connection</button><span id="smsg" role="status"></span></div>
-      <small style="display:block;margin-top:.6rem;opacity:.7">Saved in <code>.env.secret</code> on this computer; each provider keeps its own key and model. A key is never shown again after saving.</small></div>
-    <div class="set card"><h3>🔎 Looking things up</h3>
-      <p class="sethint">When Net-san isn't completely sure of a fact (a date, a figure, something recent), she checks it online before she teaches it, and shows the pages she checked under the lesson or chat reply. She can also pin up real pictures (portraits, paintings, photos, maps) from Wikipedia and Wikimedia Commons, all free to use, with their author and licence. Only her search words leave this computer, never your notes.</p>
-      <div class="srow"><label for="wsearch">Let her look things up</label><input id="wsearch" type="checkbox"><small id="wservice"></small></div>
-      <div class="srow" id="wkeyrow"><label for="wkey">Tavily key (optional)</label><input id="wkey" type="password" placeholder="tvly-… for searching the whole web" autocomplete="new-password"><small id="wkeyhint"></small></div>
-      <div class="sact"><button id="wsave" type="button">Save</button><button id="wforget" class="ghost" type="button" hidden>Forget the key</button><span id="wmsg" role="status"></span></div></div>
-    <div class="set card"><h3>🐟 FIH mode</h3>
-      <div class="srow"><label for="fih">Fish suit</label><input id="fih" type="checkbox"><small id="fihmsg" role="status">Net-san teaches in a fish suit. Blub.</small></div></div>
+    <div class="setcol">
+      <div class="set card"><h3>⏱ Pomodoro timer</h3>
+        <div class="srow"><label for="pwork">Focus (minutes)</label><input id="pwork" type="number" min="1" max="180" value="25"></div>
+        <div class="srow"><label for="pbrk">Break (minutes)</label><input id="pbrk" type="number" min="1" max="60" value="5"></div>
+        <div class="srow"><label for="psound">Chime when done</label><input id="psound" type="checkbox" checked><small>A little bell rings when a session or a break ends.</small></div>
+        <div class="srow"><label for="pclicks">Button clicks</label><input id="pclicks" type="checkbox" checked><small>A soft click on the buttons at the top.</small></div>
+        <div class="srow"><label for="pquiet">Let me focus</label><input id="pquiet" type="checkbox"><small>"Net-san~ Trying to focus here…": no skits or idle chatter. She still reacts when you do something.</small></div>
+        <div class="srow"><label>Session counter</label><button id="pcount" class="ghost" type="button">↺ Reset to Session #1</button><small id="pcounthint"></small></div>
+        <small>Timer changes are saved automatically.</small></div>
+      <div class="set card"><h3>✿ What Net-san remembers about you</h3>
+        <p class="sethint">Things you told her in chat. She uses them in chats and lessons. Remove anything you'd rather she forgot (or just ask her to forget it).</p>
+        <form class="srow" id="snameform"><label for="sname">Your name</label><span class="snamebox"><input id="sname" type="text" maxlength="60" placeholder="What Net-san calls you" autocomplete="off"><button type="submit" class="ghost">Save</button></span><small id="snamemsg" role="status"></small></form>
+        <ul id="facts" class="facts"></ul>
+      </div>
+      <div class="set card"><h3>🔎 Looking things up</h3>
+        <p class="sethint">When Net-san isn't completely sure of a fact (a date, a figure, something recent), she checks it online before she teaches it, and shows the pages she checked under the lesson or chat reply. She can also pin up real pictures (portraits, paintings, photos, maps) from Wikipedia and Wikimedia Commons, all free to use, with their author and licence. Only her search words leave this computer, never your notes.</p>
+        <div class="srow"><label for="wsearch">Let her look things up</label><input id="wsearch" type="checkbox"><small id="wservice"></small></div>
+        <div class="srow" id="wkeyrow"><label for="wkey">Tavily key (optional)</label><input id="wkey" type="password" placeholder="tvly-… for searching the whole web" autocomplete="new-password"><small id="wkeyhint"></small></div>
+        <div class="sact"><button id="wsave" type="button">Save</button><button id="wforget" class="ghost" type="button" hidden>Forget the key</button><span id="wmsg" role="status"></span></div></div>
+    </div>
   </section>
 </main>
 <script type="module" src="/js/main.js?v=4"></script>

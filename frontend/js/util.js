@@ -31,6 +31,75 @@ export const post = (url, body) =>
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   });
+
+/* POST with Server-Sent Events progress: calls onProgress({stage, label, sprite}) as the server works,
+   resolves with the final record, and falls back to plain JSON if the server returns application/json. */
+export async function postStream(url, body, onProgress) {
+  const streamUrl = url + (url.includes('?') ? '&' : '?') + 'stream=1';
+  let response;
+  try {
+    response = await fetch(streamUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream' },
+      body: JSON.stringify(body),
+    });
+  } catch (networkError) {
+    throw new Error('Cannot reach the server.');
+  }
+  const contentType = response.headers.get('content-type') || '';
+  if (!response.ok || !contentType.includes('text/event-stream') || !response.body) {
+    let data = null;
+    try {
+      data = await response.json();
+    } catch (invalidJson) {
+      /* empty or non-JSON error body */
+    }
+    if (!response.ok) {
+      const detail = data && data.detail;
+      const message = typeof detail === 'string' ? detail : JSON.stringify(detail);
+      throw new Error(message || response.statusText);
+    }
+    return data;
+  }
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  let finalRecord = null;
+  let streamError = null;
+
+  const handleChunk = (rawLine) => {
+    const line = rawLine.trim();
+    if (!line.startsWith('data:')) return;
+    let payload;
+    try {
+      payload = JSON.parse(line.slice(5).trim());
+    } catch (parseError) {
+      return;
+    }
+    if (payload.type === 'progress' && onProgress) {
+      onProgress(payload);
+    } else if (payload.type === 'done') {
+      finalRecord = payload.record;
+    } else if (payload.type === 'error') {
+      streamError = new Error(payload.message || 'Generation failed.');
+    }
+  };
+
+  while (true) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    const lines = buffer.split('\n');
+    buffer = lines.pop() || '';
+    lines.forEach(handleChunk);
+    if (streamError) throw streamError;
+  }
+  if (buffer.trim()) handleChunk(buffer);
+  if (streamError) throw streamError;
+  if (!finalRecord) throw new Error('The server closed the connection before finishing.');
+  return finalRecord;
+}
 /* Native <dialog> confirmation (Modern Web Guidance "dialog"). Resolves true only
    when the primary button was used; Esc/backdrop/dismiss resolve false. The browser
    supplies the focus trap, top layer, Esc handling and focus return. */

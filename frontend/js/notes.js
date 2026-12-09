@@ -34,6 +34,7 @@ export async function openNotes(chapterId, conceptId = null) {
   if (!sameChapter) {
     pickedChapterIds = new Set([chapterId]);
     page = null;
+    $('ncardsmsg').hidden = true;
     $('nconcepts').innerHTML = '<p class="nwait"><span class="spin">✿</span> Opening your notebook…</p>';
   }
   state.notesChapterId = chapterId;
@@ -162,7 +163,7 @@ function conceptSection(concept) {
   const head = element('div', 'nconcepthead');
   const tools = element('div', 'ntools');
   tools.append(
-    button('✎', 'ghost', () => renameItem('concept', concept.id, concept.name)),
+    button('✎ Rename', 'ghost', () => renameItem('concept', concept.id, concept.name)),
     button('⇄ Move', 'ghost', () => moveConcept(concept)),
   );
   tools.firstChild.title = 'Rename this concept';
@@ -246,7 +247,7 @@ function selectedChapterIds() {
 function updateStudyButtons() {
   const selectedCount = selectedChapterIds().length;
   const everything = selectedCount === studyableChapterIds().length && selectedCount > 0;
-  $('nexplain').disabled = $('ntest').disabled = selectedCount === 0;
+  $('nexplain').disabled = $('ntest').disabled = $('ncards').disabled = selectedCount === 0;
   $('nall').textContent = everything ? 'Clear' : 'Whole subject';
 }
 
@@ -266,6 +267,43 @@ function study(mode) {
       : 'Net-san is preparing your review lesson… (this can take a minute or two)';
   generateSession('/api/study', { mode, chapter_ids: chapterIds }, message);
 }
+
+async function makeCardsFromSelected() {
+  const chapterIds = selectedChapterIds();
+  if (!chapterIds.length) return;
+  const cardsButton = $('ncards');
+  const messageBox = $('ncardsmsg');
+  cardsButton.disabled = true;
+  cardsButton.textContent = 'Making cards… ✿';
+  messageBox.hidden = true;
+  messageBox.classList.remove('err');
+  try {
+    const created = await post('/api/anki/from-chapters', { chapter_ids: chapterIds });
+    messageBox.innerHTML = '';
+    const summary =
+      created.added > 0
+        ? `Added ${created.added} flashcard${created.added === 1 ? '' : 's'} to ${created.name} (${created.total} total). `
+        : `Those cards are already in ${created.name}. `;
+    const link = element('a', '', 'Open Cards ▶');
+    link.href = '#/cards';
+    messageBox.append(summary, link);
+    messageBox.hidden = false;
+    bubble(
+      created.added > 0 ? `Made ${created.added} fresh flashcards for you~! 🃏` : 'Those cards are already in your deck~ ✿',
+      4500,
+      'relaxed',
+    );
+  } catch (error) {
+    messageBox.textContent = error.message;
+    messageBox.classList.add('err');
+    messageBox.hidden = false;
+  } finally {
+    cardsButton.textContent = '🃏 Make cards';
+    updateStudyButtons();
+  }
+}
+
+$('ncards').onclick = makeCardsFromSelected;
 $('nexplain').onclick = () => study('review');
 $('ntest').onclick = () => study('test');
 

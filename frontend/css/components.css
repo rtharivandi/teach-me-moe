@@ -133,50 +133,6 @@
   display: inline-block;
 }
 
-/* only while paused partway through */
-#pset {
-  position: relative;
-}
-
-#pset summary {
-  list-style: none;
-  cursor: pointer;
-  width: 2rem;
-  height: 2rem;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  background: #fff;
-  color: var(--rose-d);
-}
-
-#pset summary::-webkit-details-marker {
-  display: none;
-}
-
-#pset .pop {
-  position: absolute;
-  right: 0;
-  top: 2.4rem;
-  padding: .7rem;
-  display: grid;
-  gap: .5rem;
-  z-index: 20;
-  min-width: 11rem;
-  font-size: .85rem;
-}
-
-#pset label {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: .5rem;
-}
-
-#pset input {
-  width: 4.5rem;
-}
-
 /* confirm dialog — native <dialog>, styled to match (see Modern Web Guidance "dialog") */
 #askdlg {
   border: 3px solid #fff;
@@ -266,12 +222,6 @@ dialog::backdrop {
 }
 
 /* Enter submits OK (first in markup) but it shows last */
-#formdlg button.danger {
-  background: #fff;
-  color: #c0123f;
-  box-shadow: 0 4px 0 #ffb3c2;
-}
-
 .formfields {
   display: grid;
   gap: .5rem;

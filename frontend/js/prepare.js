@@ -40,9 +40,24 @@ export function startPreparing(title, topic) {
   clockTimer = setInterval(showElapsed, 1000);
 }
 
+/* Replaces the fallback timer once real server progress arrives, and swaps Net-san's pose to match. */
+export function updatePreparing(label, spriteName) {
+  if (statusTimer) {
+    clearInterval(statusTimer);
+    statusTimer = null;
+  }
+  if (label) $('prepstep').textContent = label;
+  if (spriteName) {
+    const sprite = expressionUrl(spriteName);
+    if (sprite) $('prepare').querySelector('.prepsprite').src = sprite;
+  }
+}
+
 export function stopPreparing() {
   clearInterval(statusTimer);
+  statusTimer = null;
   clearInterval(clockTimer);
+  clockTimer = null;
   $('prepare').hidden = true;
   document.body.classList.remove('preparing');
 }

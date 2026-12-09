@@ -15,7 +15,7 @@
   min-height: 0;
   overflow: auto;
   overscroll-behavior: contain;
-  padding: 0 2px var(--s4);
+  padding: 0 2px var(--s7);
 }
 
 .notesgrid .sbox {
@@ -143,11 +143,38 @@
   background: linear-gradient(135deg,var(--rose),#ff7fae);
 }
 
+.ncardsmsg {
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  color: var(--mint-d);
+  background: #e9fbf3;
+  border: 1px solid #bcefd9;
+  border-radius: 12px;
+  padding: var(--s2) var(--s3);
+}
+
+.ncardsmsg.err {
+  color: #8f1636;
+  background: #ffe6ec;
+  border-color: #f7c3d1;
+}
+
+.ncardsmsg a {
+  color: var(--rose-d);
+  text-decoration: none;
+  margin-left: var(--s1);
+}
+
+.ncardsmsg a:hover {
+  text-decoration: underline;
+}
+
 /* notebook paper: ruled lines, red margin, washi tape. Line height = rule spacing so text sits on the lines. */
 .notebook {
   --rule: 30px;
   position: relative;
   flex: none;
+  margin-top: var(--s3);
   padding: calc(var(--rule) * 1.2) var(--s7) var(--s6) 64px;
   border-radius: 6px 6px 14px 6px;
   color: #3d2a36;

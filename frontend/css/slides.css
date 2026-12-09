@@ -44,7 +44,7 @@
   max-width: 100%;
 }
 
-@media(min-width:1200px) {
+@media(min-width:1460px) {
   .slidesgrid {
     padding-left: calc(var(--net-column) + var(--s4));
     max-width: calc(1180px + var(--net-column) + var(--s4));

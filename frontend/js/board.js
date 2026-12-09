@@ -5,7 +5,8 @@ import { mountEngine } from './engines.js';
 import { engineOptions } from './questions.js';
 import { latexToHtml, markdownToHtml } from './render.js';
 import { EXAMPLES, state } from './state.js';
-import { $, clean, pictureCard } from './util.js';
+import { bubble, formDialog } from './ui.js';
+import { $, clean, element, pictureCard, post } from './util.js';
 
 /* Turn one lesson step into a blackboard block (latex / svg / markdown / engine / a real picture). */
 export function renderItem(step) {
@@ -27,12 +28,23 @@ export function renderItem(step) {
   } else if (step.format === 'image' && step.image) {
     item.classList.add('photo-item');
     item.appendChild(pictureCard(step.image, 'photo'));
+  } else if (step.format === 'svg') {
+    item.classList.add('svg-item');
+    const stage = element('div', 'svg-stage');
+    stage.innerHTML = clean(step.body);
+    if (!stage.innerHTML && step.body) stage.textContent = step.body;
+    item.appendChild(stage);
+    if (state.sessionId && step._id) {
+      const redraw = element('button', 'svg-redraw', '✎ Redraw');
+      redraw.type = 'button';
+      redraw.title = 'Ask Net-san to redraw this chalkboard figure';
+      redraw.onclick = () => redrawFigure(step, stage, redraw);
+      item.appendChild(redraw);
+    }
   } else {
     try {
       if (step.format === 'latex' && window.katex) {
         item.innerHTML = latexToHtml(step.body);
-      } else if (step.format === 'svg') {
-        item.innerHTML = clean(step.body);
       } else {
         item.innerHTML = markdownToHtml(step.body);
       }
@@ -49,6 +61,36 @@ export function renderItem(step) {
     item.appendChild(caption);
   }
   return item;
+}
+
+/* Lets the student ask Net-san to redraw one wonky SVG step without regenerating the whole lesson. */
+async function redrawFigure(step, stage, button) {
+  const input = element('input');
+  input.type = 'text';
+  input.maxLength = 400;
+  input.placeholder = 'e.g. labels overlap, arrows miss the boxes (optional)';
+  const field = element('div', 'field');
+  field.append(element('label', '', 'What looks off? (leave blank for a general cleanup)'), input);
+  const choice = await formDialog('Redraw this figure', [field], { ok: 'Redraw ✎' });
+  if (choice !== 'ok') return;
+
+  const originalLabel = button.textContent;
+  button.disabled = true;
+  button.textContent = 'Redrawing…';
+  try {
+    const updated = await post(`/api/sessions/${state.sessionId}/redraw`, {
+      step_id: step._id,
+      feedback: input.value.trim(),
+    });
+    step.body = updated.body;
+    stage.innerHTML = clean(updated.body);
+    bubble('Fresh chalk! Better now~? ✿', 4000, 'chalk');
+  } catch (error) {
+    bubble("Hmm, I couldn't redraw that one: " + error.message, 5000, 'concerned');
+  } finally {
+    button.disabled = false;
+    button.textContent = originalLabel;
+  }
 }
 
 /* The same engine, big, in a dialog (for small windows). Exploring only: no challenge there. */
@@ -115,10 +157,19 @@ export function paintBoard(lastIndex, animateLast) {
   wantedIndexes.slice(boardStepIds.length).forEach((index) => {
     const item = renderItem(state.steps[index]);
     if (!(animateLast && index === lastIndex)) item.style.animation = 'none';
+    const image = item.querySelector('img');
+    if (image && !image.complete) {
+      image.addEventListener('load', () => {
+        board.scrollTop = board.scrollHeight;
+      });
+    }
     board.appendChild(item);
   });
   boardStepIds = wantedIds;
   board.scrollTop = board.scrollHeight;
+  requestAnimationFrame(() => {
+    board.scrollTop = board.scrollHeight;
+  });
 }
 
 /* Step ids repeat across lessons ("1.0"...), so a new lesson must never append to the old board. */

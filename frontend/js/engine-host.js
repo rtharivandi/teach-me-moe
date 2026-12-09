@@ -396,7 +396,9 @@
   }
 
   /* ---------------- start ---------------- */
-  new ResizeObserver(() => post({ type: 'resize', height: Math.ceil(document.documentElement.scrollHeight) })).observe(document.body);
+  /* Measure body height instead of documentElement.scrollHeight so compact engines can shrink below initial height. */
+  const reportHeight = () => post({ type: 'resize', height: Math.ceil(document.body.getBoundingClientRect().height) });
+  new ResizeObserver(reportHeight).observe(document.body);
 
   window.addEventListener('load', () => {
     guarded(() => {
@@ -405,6 +407,7 @@
       if (!engine || typeof engine.update !== 'function') throw new Error('createEngine must return an object with update(params).');
       engine.update(params);
       buildControls();
+      reportHeight();
       post({ type: 'ready' });
       checkChallenge(); /* Net-san's own setting might already meet it; that is fine */
     });

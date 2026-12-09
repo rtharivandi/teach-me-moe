@@ -7,13 +7,13 @@ import { clearBoardMemory, paintBoard, welcome } from './board.js';
 import { bestFirstAttemptScore, closeFinal, finalAnswered, openFinal } from './final-question.js';
 import { plainDialogue, renderDialogue } from './keywords.js';
 import { findLessonFiling, loadLibrary, renderLibrary, setLessonDeletedHandler } from './library.js';
-import { startPreparing, stopPreparing } from './prepare.js';
+import { startPreparing, stopPreparing, updatePreparing } from './prepare.js';
 import { locked, renderQuestion, shakeQuestionCard } from './questions.js';
 import { state, store } from './state.js';
 import { pageLabel, renderSubway } from './subway.js';
 import { closeTestResults, openTestResults } from './test-results.js';
 import { bubbleLine, say, setBusy, setSprite, showMessage } from './ui.js';
-import { $, api, nav, post, sourceLinks } from './util.js';
+import { $, api, nav, post, postStream, sourceLinks } from './util.js';
 
 const TYPING_MS_PER_CHARACTER = 28;
 const FIRST_HAND_LINE_CHANCE = 0.4; /* her "first raised hand" line: not every lesson, so it never becomes a routine */
@@ -362,7 +362,9 @@ export async function generateSession(url, body, busyMessage, topicLabel = '') {
   showMessage('');
   startPreparing(busyMessage.replace(/….*$/, '').replace(/\(.*\)/, '').trim(), topicLabel);
   try {
-    const record = await post(url, body);
+    const record = await postStream(url, body, (progress) => {
+      updatePreparing(progress.label, progress.sprite);
+    });
     stopPreparing();
     setBusy(false);
     state.sessionId = record.id; /* so the rail highlights it as soon as it is drawn */

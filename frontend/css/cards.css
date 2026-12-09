@@ -29,7 +29,7 @@
   margin-bottom: var(--net-drop);
 }
 
-@media(min-width:1200px) {
+@media(min-width:1460px) {
   .kgrid2 {
     padding-left: calc(clamp(200px,20vw,280px) + var(--s4));
     max-width: calc(1200px + clamp(200px,20vw,280px) + var(--s4));
@@ -470,12 +470,12 @@
 
 #knote {
   width: var(--kw);
-  margin: .4rem auto;
+  margin: .4rem auto var(--s4);
   padding: .8rem 1.1rem;
   line-height: 1.6;
   white-space: pre-wrap;
   border-color: var(--mint);
-  box-shadow: 0 5px 0 var(--mint-d);
+  box-shadow: 0 5px 0 var(--mint-sh);
   animation: pop .3s;
 }
 

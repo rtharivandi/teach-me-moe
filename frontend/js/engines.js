@@ -120,7 +120,7 @@ async function mountFrame(container, engine, params, options, { repairedAlready 
   frame.setAttribute('sandbox', 'allow-scripts');
   frame.setAttribute('title', `Interactive: ${engine.title || engine.name}`);
   frame.className = 'engine-frame';
-  frame.style.height = '320px';
+  frame.style.height = '180px';
   frame.srcdoc = await frameDocument(engine, params, options.challenge);
   container.appendChild(frame);
 

@@ -32,7 +32,7 @@ export function drawTimer() {
   $('pomo').title = (pomodoroState.mode === 'work' ? 'Session #' : 'Break #') + pomodoroState.n;
   $('pgo').textContent = pomodoroState.running ? 'Pause' : 'Start';
   $('ring').querySelector('.fg').style.strokeDashoffset = String(RING_CIRCUMFERENCE * (1 - Math.min(1, left / total)));
-  document.title = pomodoroState.running ? `${formatTime(left)} · Teach Me Moe` : 'Teach Me Moe';
+  document.title = pomodoroState.running ? `${formatTime(left)} · teachme.moe` : 'teachme.moe';
   return left;
 }
 /* The pill grows to show a note for a few seconds (click it to close it sooner). */
@@ -169,6 +169,7 @@ $('snameform').addEventListener('submit', async (event) => {
 export async function loadSettings() {
   $('snamemsg').textContent = '';
   renderStudentFacts().catch((error) => showStatus(error.message, 'err'));
+  renderUsage().catch(() => {});
   $('pwork').value = pomodoroState.work;
   $('pbrk').value = pomodoroState.brk;
   $('psound').checked = store.get('sound', true) !== false;
@@ -362,5 +363,84 @@ $('fih').onchange = () => {
   setFih($('fih').checked);
   $('fihmsg').textContent = $('fih').checked ? 'She went to put it on~ Go and see her.' : 'She went to take it off.';
 };
+
+/* ---------- study usage readout (teacher-memory/usage.jsonl) ---------- */
+function formatTokens(count) {
+  if (!count) return '0';
+  if (count >= 1000000) return (count / 1000000).toFixed(2).replace(/\.00$/, '') + 'M';
+  if (count >= 1000) return (count / 1000).toFixed(1).replace(/\.0$/, '') + 'k';
+  return String(count);
+}
+
+function formatCost(usd) {
+  if (usd === null || usd === undefined) return '—';
+  if (usd < 0.01 && usd > 0) return '<$0.01';
+  return '~$' + usd.toFixed(2);
+}
+
+function formatCachePercent(rate) {
+  return Math.round((rate || 0) * 100) + '%';
+}
+
+function usageStatTile(label, bucket) {
+  const tile = element('div', 'ustat');
+  tile.append(
+    element('span', 'ustat-label', label),
+    element('strong', '', `${formatTokens(bucket.input)} in · ${formatTokens(bucket.output)} out`),
+    element('small', '', `${bucket.requests} calls · ${formatCachePercent(bucket.cache_rate)} cached · ${formatCost(bucket.estimated_usd)}`),
+  );
+  return tile;
+}
+
+async function renderUsage() {
+  const summary = $('usagesummary');
+  const body = $('usagebody');
+  const details = $('usagedetails');
+  try {
+    const data = await api('/api/usage?days=7');
+    if (!data.all_time || !data.all_time.requests) {
+      summary.textContent = 'No model requests logged yet — start a lesson or chat to see usage here.';
+      body.innerHTML = '';
+      details.hidden = true;
+      return;
+    }
+    details.hidden = false;
+    const today = data.today;
+    const week = data.window;
+    summary.textContent =
+      `Today: ${formatTokens(today.input)} in / ${formatTokens(today.output)} out (${formatCachePercent(today.cache_rate)} cached, ${formatCost(today.estimated_usd)}) · ` +
+      `Last ${data.days}d: ${formatTokens(week.input)} in / ${formatTokens(week.output)} out (${formatCost(week.estimated_usd)})`;
+
+    body.innerHTML = '';
+    const statsGrid = element('div', 'ustats');
+    statsGrid.append(
+      usageStatTile('Last 24h', today),
+      usageStatTile(`Last ${data.days} days`, week),
+      usageStatTile('All time', data.all_time),
+    );
+    body.appendChild(statsGrid);
+
+    if (data.by_model && data.by_model.length) {
+      const list = element('ul', 'umodels');
+      data.by_model.forEach((entry) => {
+        const row = element('li');
+        row.append(
+          element('b', '', `${entry.provider} · ${entry.model}`),
+          element(
+            'span',
+            '',
+            `${entry.requests} calls · ${formatTokens(entry.input)} in (${formatCachePercent(entry.cache_rate)} cached) · ${formatTokens(entry.output)} out · ${formatCost(entry.estimated_usd)}`,
+          ),
+        );
+        list.appendChild(row);
+      });
+      body.appendChild(list);
+    }
+  } catch (error) {
+    summary.textContent = 'Could not read usage log: ' + error.message;
+  }
+}
+
+$('usagerefresh').onclick = () => renderUsage();
 
 hooks.pomodoro = () => pomodoroState;

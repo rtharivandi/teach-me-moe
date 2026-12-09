@@ -13,6 +13,14 @@ const STUDY_ICONS = { test: '✎', review: '📖' };
 
 /* Which folders the student opened or closed, remembered across reloads. */
 const openFolders = store.get('libraryOpen', {});
+let filterQuery = '';
+let suppressFolderSave = false;
+let deepMatches = { query: '', lessons: {}, concepts: {} };
+let searchTimer = null;
+let searchRequestId = 0;
+let searchPending = false;
+const SEARCH_DEBOUNCE_MS = 180;
+const MIN_DEEP_SEARCH_LENGTH = 2;
 
 /* Called after a lesson is deleted while it is open, so the lesson view can reset itself. */
 let onLessonDeleted = () => {};
@@ -112,10 +120,13 @@ function subjectSuggestions() {
 
 function folder(className, id, openByDefault) {
   const details = element('details', className);
+  details.dataset.folderId = id;
   details.open = id in openFolders ? openFolders[id] : openByDefault;
   details.addEventListener('toggle', () => {
+    if (suppressFolderSave || filterQuery) return;
     openFolders[id] = details.open;
     store.set('libraryOpen', openFolders);
+    updateCollapseButton();
   });
   return details;
 }
@@ -377,12 +388,75 @@ function notesLink(chapter, concept) {
   return link;
 }
 
+function normalizeSearchText(text) {
+  return String(text || '')
+    .toLowerCase()
+    .replace(/['’]s\b/g, '')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim();
+}
+
+function searchTokens(query) {
+  return normalizeSearchText(query).split(' ').filter(Boolean);
+}
+
+/* Safely renders a search snippet with matched tokens wrapped in <mark> (no innerHTML). */
+function highlightedSnippet(match, query) {
+  const box = element('div', 'matchsnip');
+  box.appendChild(element('span', 'matchwhere', match.where));
+  const textSpan = element('span', 'matchtext');
+  const snippet = String(match.snippet || '');
+  const tokens = searchTokens(query);
+  if (!tokens.length || !snippet) {
+    textSpan.textContent = snippet;
+    box.appendChild(textSpan);
+    return box;
+  }
+  const escaped = tokens
+    .slice()
+    .sort((first, second) => second.length - first.length)
+    .map((token) => token.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + "(?:['’]s)?");
+  const matcher = new RegExp(`(${escaped.join('|')})`, 'gi');
+  let cursor = 0;
+  let found;
+  while ((found = matcher.exec(snippet)) !== null) {
+    if (found.index > cursor) textSpan.appendChild(document.createTextNode(snippet.slice(cursor, found.index)));
+    textSpan.appendChild(element('mark', '', found[0]));
+    cursor = found.index + found[0].length;
+    if (!found[0].length) break;
+  }
+  if (cursor < snippet.length) textSpan.appendChild(document.createTextNode(snippet.slice(cursor)));
+  box.appendChild(textSpan);
+  return box;
+}
+
+function conceptMatchRow(concept, chapter, match) {
+  const row = element('button', 'concept-match');
+  row.type = 'button';
+  row.appendChild(highlightedSnippet(match, filterQuery));
+  if (match.where === 'Notes') {
+    row.title = `Open TL;DR notes for ${concept.name}`;
+    row.onclick = () => nav(`#/notes/${chapter.id}/${concept.id}`);
+  } else {
+    row.title = `Matched in slides for ${concept.name}`;
+    row.onclick = () => {
+      if (concept.lessons.length) nav('#/lesson/' + concept.lessons[0].id);
+      else nav(`#/notes/${chapter.id}/${concept.id}`);
+    };
+  }
+  return row;
+}
+
 function lessonRow(lesson, concept, icon) {
   const row = element('div', 'hist' + (lesson.id === state.sessionId ? ' active' : ''));
   const openButton = element('button', 't', (icon ? icon + ' ' : '') + (lesson.title || 'Untitled lesson'));
   openButton.type = 'button';
   openButton.title = lesson.title || '';
   if (lesson.best) openButton.appendChild(element('span', 'bst', ' ★' + lesson.best));
+  const deepMatch = filterQuery.trim() ? deepMatches.lessons[lesson.id] : null;
+  if (deepMatch && deepMatch.where !== 'Title') {
+    openButton.appendChild(highlightedSnippet(deepMatch, filterQuery));
+  }
   openButton.onclick = () => nav('#/lesson/' + lesson.id);
 
   const menuButton = element('button', 'x', '⋯');
@@ -456,9 +530,11 @@ function conceptFolder(concept, chapter) {
   });
   details.appendChild(summary);
 
+  const conceptMatch = filterQuery.trim() ? deepMatches.concepts[concept.id] : null;
+  if (conceptMatch) details.appendChild(conceptMatchRow(concept, chapter, conceptMatch));
   concept.lessons.forEach((lesson) => details.appendChild(lessonRow(lesson, concept)));
   if (!concept.lessons.length && concept.source) details.appendChild(buildButton(concept));
-  else if (!concept.lessons.length) details.appendChild(element('div', 'empty-chap', 'Empty: drag lessons here'));
+  else if (!concept.lessons.length && !conceptMatch) details.appendChild(element('div', 'empty-chap', 'Empty: drag lessons here'));
   return details;
 }
 
@@ -500,9 +576,11 @@ function chapterFolder(chapter, subject) {
     const lessonDrop = (item) =>
       item.kind === 'lesson' ? { placement: 'into', request: { kind: 'lesson', id: item.id, to: onlyConcept.id } } : null;
     makeDropTarget(details, lessonDrop);
+    const conceptMatch = filterQuery.trim() ? deepMatches.concepts[onlyConcept.id] : null;
+    if (conceptMatch) details.appendChild(conceptMatchRow(onlyConcept, chapter, conceptMatch));
     onlyConcept.lessons.forEach((lesson) => details.appendChild(lessonRow(lesson, onlyConcept)));
     if (!onlyConcept.lessons.length && onlyConcept.source) details.appendChild(buildButton(onlyConcept));
-    else if (!onlyConcept.lessons.length) details.appendChild(element('div', 'empty-chap', 'Empty: drag lessons here'));
+    else if (!onlyConcept.lessons.length && !conceptMatch) details.appendChild(element('div', 'empty-chap', 'Empty: drag lessons here'));
     return details;
   }
   chapter.concepts.forEach((concept) => details.appendChild(conceptFolder(concept, chapter)));
@@ -546,11 +624,67 @@ function subjectFolder(subject, index, subjectCount) {
   return details;
 }
 
+function matchesQuery(text, query) {
+  const tokens = searchTokens(query);
+  if (!tokens.length) return true;
+  const normalized = normalizeSearchText(text);
+  return tokens.every((token) => normalized.includes(token));
+}
+
+function filteredSubjects(subjects, query) {
+  if (!query) return subjects;
+  const matched = [];
+  subjects.forEach((subject) => {
+    if (matchesQuery(subject.name, query)) {
+      matched.push(subject);
+      return;
+    }
+    const chapters = [];
+    subject.chapters.forEach((chapter) => {
+      if (matchesQuery(chapter.name, query)) {
+        chapters.push(chapter);
+        return;
+      }
+      const concepts = [];
+      chapter.concepts.forEach((concept) => {
+        if (matchesQuery(concept.name, query)) {
+          concepts.push(concept);
+          return;
+        }
+        const lessons = concept.lessons.filter(
+          (lesson) => matchesQuery(lesson.title, query) || Boolean(deepMatches.lessons[lesson.id]),
+        );
+        const conceptHit = Boolean(deepMatches.concepts[concept.id]);
+        if (lessons.length || conceptHit) concepts.push({ ...concept, lessons });
+      });
+      if (concepts.length) chapters.push({ ...chapter, concepts });
+    });
+    const studies = subject.studies.filter(
+      (study) => matchesQuery(study.title, query) || Boolean(deepMatches.lessons[study.id]),
+    );
+    if (chapters.length || studies.length) matched.push({ ...subject, chapters, studies });
+  });
+  return matched;
+}
+
+function updateCollapseButton() {
+  const collapseButton = $('libcollapse');
+  if (!collapseButton) return;
+  const folders = [...document.querySelectorAll('#hist details')];
+  collapseButton.hidden = !folders.length;
+  const anyOpen = folders.some((details) => details.open);
+  collapseButton.textContent = anyOpen ? '⊟' : '⊞';
+  collapseButton.title = anyOpen ? 'Collapse all folders' : 'Expand all folders';
+}
+
 export function renderLibrary() {
   const rail = $('hist');
   rail.innerHTML = '';
-  const subjects = state.library.subjects;
-  if (!subjects.length) {
+  const allSubjects = state.library.subjects;
+  const filterWrap = $('libfilterwrap');
+  if (filterWrap) filterWrap.hidden = !allSubjects.length;
+  if (!allSubjects.length) {
+    if ($('libcollapse')) $('libcollapse').hidden = true;
     rail.appendChild(
       element(
         'div',
@@ -560,9 +694,102 @@ export function renderLibrary() {
     );
     return;
   }
+  const query = filterQuery.trim();
+  const subjects = filteredSubjects(allSubjects, query);
+  if (!subjects.length) {
+    const emptyText = searchPending
+      ? `Searching inside lessons, notes & slides…`
+      : `Nothing matching "${query}".`;
+    rail.appendChild(element('div', 'empty-lib', emptyText));
+    updateCollapseButton();
+    return;
+  }
   subjects.forEach((subject, index) => rail.appendChild(subjectFolder(subject, index, subjects.length)));
+  if (query) {
+    suppressFolderSave = true;
+    rail.querySelectorAll('details').forEach((details) => {
+      details.open = true;
+    });
+    suppressFolderSave = false;
+  }
+  updateCollapseButton();
   const activeRow = rail.querySelector('.hist.active, .nlink.active');
   if (activeRow) activeRow.scrollIntoView({ block: 'nearest' });
+}
+
+function setSearchQuery(rawQuery) {
+  filterQuery = rawQuery;
+  if (filterClear) filterClear.hidden = !filterQuery;
+  clearTimeout(searchTimer);
+  const trimmed = filterQuery.trim();
+  if (trimmed.length < MIN_DEEP_SEARCH_LENGTH) {
+    searchRequestId += 1;
+    searchPending = false;
+    deepMatches = { query: '', lessons: {}, concepts: {} };
+    renderLibrary();
+    return;
+  }
+  searchPending = true;
+  if (deepMatches.query !== trimmed) {
+    deepMatches = { query: '', lessons: {}, concepts: {} };
+  }
+  renderLibrary();
+  const currentRequest = ++searchRequestId;
+  searchTimer = setTimeout(async () => {
+    try {
+      const found = await api('/api/search?q=' + encodeURIComponent(trimmed));
+      if (currentRequest !== searchRequestId) return;
+      deepMatches = {
+        query: trimmed,
+        lessons: (found && found.lessons) || {},
+        concepts: (found && found.concepts) || {},
+      };
+    } catch (error) {
+      if (currentRequest !== searchRequestId) return;
+      deepMatches = { query: '', lessons: {}, concepts: {} };
+    } finally {
+      if (currentRequest === searchRequestId) {
+        searchPending = false;
+        renderLibrary();
+      }
+    }
+  }, SEARCH_DEBOUNCE_MS);
+}
+
+const filterInput = $('libfilter');
+const filterClear = $('libfilterclear');
+if (filterInput) {
+  filterInput.addEventListener('input', () => {
+    setSearchQuery(filterInput.value);
+  });
+  filterInput.addEventListener('keydown', (event) => {
+    event.stopPropagation();
+    if (event.key === 'Escape' && filterQuery) {
+      filterInput.value = '';
+      setSearchQuery('');
+    }
+  });
+}
+if (filterClear) {
+  filterClear.onclick = () => {
+    filterInput.value = '';
+    setSearchQuery('');
+    filterInput.focus();
+  };
+}
+if ($('libcollapse')) {
+  $('libcollapse').onclick = () => {
+    const folders = [...document.querySelectorAll('#hist details')];
+    const shouldOpen = !folders.some((details) => details.open);
+    suppressFolderSave = true;
+    folders.forEach((details) => {
+      details.open = shouldOpen;
+      if (details.dataset.folderId) openFolders[details.dataset.folderId] = shouldOpen;
+    });
+    suppressFolderSave = false;
+    store.set('libraryOpen', openFolders);
+    updateCollapseButton();
+  };
 }
 
 /* ---------- the rail below 1100px: the library opens as a drawer ---------- */
