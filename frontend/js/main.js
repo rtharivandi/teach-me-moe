@@ -2,6 +2,7 @@
    (/api/lines), the library, then the page in the URL. Every other module sets itself up when it is
    imported (its buttons and listeners), so this file only decides the order of the first steps. */
 import { welcome } from './board.js';
+import { hydrateIcons } from './icons.js';
 import { refreshHistory, updateNav } from './lesson.js';
 import { loadLines } from './lines.js';
 import { route } from './router.js';
@@ -38,6 +39,7 @@ function greetAfterDaysAway() {
 }
 
 async function start() {
+  hydrateIcons();
   addSparkles();
   try {
     state.sprites = await api('/api/sprites');

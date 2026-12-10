@@ -1,11 +1,16 @@
 /* gallery.js — "🧪 Engines" (#/engines): every engine Net-san built, live, with its default
    settings. The student can play with each, ask Net-san to improve one, or delete it. */
 import { loadEngines, mountEngine } from './engines.js';
+import { icon } from './icons.js';
 import { state } from './state.js';
 import { ask, bubble, formDialog } from './ui.js';
 import { $, api, element, post } from './util.js';
 
-const KIND_LABELS = { plot: '📈 plot', stepper: '⏭ step by step', simulation: '⏱ simulation' };
+const KIND_BADGES = {
+  plot: { iconName: 'chart', label: 'plot' },
+  stepper: { glyph: '⏭', label: 'step by step' },
+  simulation: { iconName: 'timer', label: 'simulation' },
+};
 
 
 function button(label, className, onClick) {
@@ -44,11 +49,24 @@ function engineCard(engine) {
   const card = element('article', 'ecard card');
   const head = element('div', 'ehead');
   const titles = element('div');
-  titles.append(element('h3', '', engine.title || engine.name), element('small', '', `${engine.name} · ${KIND_LABELS[engine.kind] || engine.kind} · used in ${engine.used_in} lesson${engine.used_in === 1 ? '' : 's'}`));
+  const meta = element('small', '', `${engine.name} · `);
+  const kindBadge = KIND_BADGES[engine.kind];
+  if (kindBadge && kindBadge.iconName) {
+    meta.append(icon(kindBadge.iconName), ' ' + kindBadge.label);
+  } else if (kindBadge && kindBadge.glyph) {
+    meta.append(`${kindBadge.glyph} ${kindBadge.label}`);
+  } else {
+    meta.append(engine.kind || '');
+  }
+  meta.append(` · used in ${engine.used_in} lesson${engine.used_in === 1 ? '' : 's'}`);
+  titles.append(element('h3', '', engine.title || engine.name), meta);
   const tools = element('div', 'etools');
+  const deleteButton = button('', 'ghost', () => remove(engine, card));
+  deleteButton.appendChild(icon('trash'));
+  deleteButton.setAttribute('aria-label', 'Delete this engine');
   tools.append(
     button('✎ Improve', 'ghost', () => improve(engine, card)),
-    button('🗑', 'ghost', () => remove(engine, card)),
+    deleteButton,
   );
   tools.lastChild.title = 'Delete this engine';
   head.append(titles, tools);

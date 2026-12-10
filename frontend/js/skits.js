@@ -2,6 +2,7 @@
    something!") or now and then while the student is idle (ui.js maybeIdleChat). Tea, paper planes,
    juggling and soap bubbles play her drawings frame by frame (sprites/net-san_expressions/sprites.json,
    "skits"); the block tower still uses drawn blocks. Also the "🤫 Trying to focus here…" button. */
+import { setLabelWithIcon } from './icons.js';
 import { hooks, state } from './state.js';
 import { bubble, isQuiet, playAnimation, preloadDrawings, setQuiet, setSprite, showSkitFrame, spriteUrl } from './ui.js';
 import { $, element } from './util.js';
@@ -219,7 +220,11 @@ $('kperform').onclick = () => {
 hooks.skit = { busy: () => skitBusy, start: () => startSkit(), stop: () => skitClear() };
 
 function drawQuietButton() {
-  $('kquiet').textContent = isQuiet() ? '🎭 Okay, you can play again~' : '🤫 Net-san~ Trying to focus here…';
+  if (isQuiet()) {
+    setLabelWithIcon($('kquiet'), 'theater', 'Okay, you can play again~');
+  } else {
+    setLabelWithIcon($('kquiet'), 'focus', 'Net-san~ Trying to focus here…');
+  }
   $('kquiet').setAttribute('aria-pressed', String(isQuiet()));
 }
 $('kquiet').onclick = () => setQuiet(!isQuiet());

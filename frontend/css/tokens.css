@@ -30,6 +30,12 @@
   unicode-range: U+007E;
 }
 
+/* Base desktop scale: 87.5% of the browser default (14px when the user leaves it at 16px, while
+   still respecting custom browser font-size preferences for accessibility). */
+html {
+  font-size: 87.5%;
+}
+
 :root {
   --pink: #ffd3e2;
   --pink2: #ffadc9;
@@ -39,38 +45,38 @@
   --cream: #fff8fb;
   /* secondary text: 5.4:1 on #fff, 4.6:1 on --cream (WCAG AA for body text) */
   --ink-2: #7a4a63;
-  /* spacing scale — 4px base. Every gap/padding below uses these. */
+  /* spacing scale — 4px base, tuned for crisp 100%-zoom desktop density. */
   /* Net-san's picture ends at her waist. Wherever she stands beside a page, that cut sits this far
      below an edge that hides it (the window's bottom, or the bottom of the Home card), deep enough
      that her hop animation never lifts it into view. --net-drop pulls her down through the page's
      bottom padding to the window edge. */
-  --net-sink: 32px;
+  --net-sink: 26px;
   --net-drop: calc(-1 * (var(--s5) + var(--net-sink)));
   --s1: 4px;
-  --s2: 8px;
-  --s3: 12px;
-  --s4: 16px;
-  --s5: 20px;
-  --s6: 24px;
-  --s7: 32px;
-  --s8: 40px;
+  --s2: 6px;
+  --s3: 10px;
+  --s4: 12px;
+  --s5: 16px;
+  --s6: 20px;
+  --s7: 24px;
+  --s8: 32px;
   /* radii */
-  --r-sm: 12px;
-  --r-md: 16px;
-  --r-lg: 20px;
-  --r-xl: 22px;
+  --r-sm: 10px;
+  --r-md: 13px;
+  --r-lg: 16px;
+  --r-xl: 18px;
   --r-pill: 999px;
   /* elevation: flat "sticker" drop for buttons, card shadow for surfaces */
-  --sh-btn: 0 4px 0 var(--rose-d);
-  --sh-btn-ghost: 0 4px 0 var(--pink2);
-  --sh-card: 0 5px 0 var(--pink2),0 10px 24px rgba(190,70,120,.10);
-  --focus-ring: 0 0 0 4px rgba(238,93,148,.18);
-  /* type scale */
-  --fs-xs: 11px;
-  --fs-sm: 13px;
-  --fs-md: 15px;
-  --fs-lg: 17px;
-  --fs-xl: 22px;
+  --sh-btn: 0 3px 0 var(--rose-d);
+  --sh-btn-ghost: 0 3px 0 var(--pink2);
+  --sh-card: 0 4px 0 var(--pink2),0 8px 20px rgba(190,70,120,.09);
+  --focus-ring: 0 0 0 3px rgba(238,93,148,.18);
+  /* type scale — calibrated for wide Japanese gothic metrics (ATTF ShinGo / BIZ UDPGothic) */
+  --fs-xs: 10.5px;
+  --fs-sm: 12px;
+  --fs-md: 13.5px;
+  --fs-lg: 14.5px;
+  --fs-xl: 18px;
   --mint: #8fe5c9;
   --mint-d: #1d7a5c;
   --mint-sh: #57c29e;

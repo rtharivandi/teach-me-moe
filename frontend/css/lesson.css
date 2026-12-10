@@ -18,15 +18,15 @@
 
 #topic {
   flex: 1;
-  height: 3.1rem;
-  font-size: 1.1rem;
-  padding: 0 1.3rem;
+  height: 2.7rem;
+  font-size: 1rem;
+  padding: 0 1.1rem;
 }
 
 #go {
-  height: 3.1rem;
-  font-size: 1.05rem;
-  padding: 0 1.6rem;
+  height: 2.7rem;
+  font-size: .96rem;
+  padding: 0 1.35rem;
   background: linear-gradient(135deg,var(--rose),#ff7fae);
 }
 
@@ -121,10 +121,6 @@ a#crumb[href] {
   cursor: pointer;
 }
 
-a#crumb[href]::after {
-  content: " 📝";
-}
-
 a#crumb[href]:hover {
   background: #b9a1ff;
 }
@@ -176,13 +172,13 @@ body.portrait:not(.has-card) .stage {
   flex: 1;
   min-height: 0;
   overflow: auto;
-  border: 10px solid var(--wood);
-  border-radius: 16px 16px 6px 6px;
+  border: 8px solid var(--wood);
+  border-radius: 14px 14px 6px 6px;
   color: #f7f7ef;
-  padding: 1.1rem 1.4rem 2.2rem;
+  padding: .95rem 1.2rem 1.8rem;
   font-family: var(--chalk);
-  font-size: 1.18rem;
-  line-height: 1.6;
+  font-size: 1.08rem;
+  line-height: 1.55;
   background-color: var(--board);
   background-image: linear-gradient(rgba(255,255,255,.1) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.1) 1px,transparent 1px),radial-gradient(ellipse at 30% 20%,rgba(255,255,255,.08),transparent 60%);
   background-size: 30px 30px,30px 30px,100% 100%;
@@ -362,13 +358,18 @@ body.portrait:not(.has-card) .stage {
   stroke-linejoin: round;
 }
 
+/* Filled shapes (speech bubbles, boxes, bars) keep wobbly hand-drawn chalk edges without harsh
+   speckled holes punching through behind text labels. */
+#board svg :is(path,rect,circle,ellipse,polygon)[fill]:not([fill="none"]):not([fill="transparent"]) {
+  filter: url(#chalk-fill);
+}
+
 #board svg text {
   font-family: var(--chalk)!important;
   font-weight: 600;
   filter: url(#wobble);
   paint-order: stroke;
-  stroke: rgba(0,0,0,.2);
-  stroke-width: 2px;
+  stroke: none;
 }
 
 #board svg image {
@@ -549,17 +550,30 @@ body.portrait #spritebox .bubble {
   z-index: 4;
 }
 
+/* Two border triangles sit strictly outside the padding box so the tail never clips text */
+.bubble::before,
 .bubble::after {
   content: "";
   position: absolute;
-  bottom: -11px;
   right: 26%;
-  width: 16px;
-  height: 16px;
-  background: #fff;
-  border-right: 3px solid var(--rose);
-  border-bottom: 3px solid var(--rose);
-  transform: rotate(45deg) skew(8deg,8deg);
+  width: 0;
+  height: 0;
+  transform: translateX(50%);
+  pointer-events: none;
+}
+
+.bubble::before {
+  top: calc(100% + 1px);
+  border-left: 10px solid transparent;
+  border-right: 10px solid transparent;
+  border-top: 10px solid var(--rose);
+}
+
+.bubble::after {
+  top: calc(100% - 1px);
+  border-left: 8px solid transparent;
+  border-right: 8px solid transparent;
+  border-top: 8px solid #fff;
 }
 
 .bubble.show {
@@ -652,23 +666,23 @@ body.portrait #spritebox .bubble {
 #dlgwrap {
   position: relative;
   flex: none;
-  margin-top: .9rem;
+  margin-top: .7rem;
   z-index: 3;
 }
 
 #name {
   position: absolute;
-  top: -1.15rem;
-  left: 1.4rem;
+  top: -.95rem;
+  left: 1.2rem;
   z-index: 2;
   background: var(--rose);
   color: #fff;
   font-family: var(--yuruka);
-  font-size: 1.15rem;
-  padding: .15rem 1.3rem;
+  font-size: 1rem;
+  padding: .1rem 1.05rem;
   border-radius: 999px;
-  border: 3px solid #fff;
-  box-shadow: 0 3px 0 var(--rose-d);
+  border: 2px solid #fff;
+  box-shadow: 0 2px 0 var(--rose-d);
 }
 
 #name::after {
@@ -678,16 +692,16 @@ body.portrait #spritebox .bubble {
 
 #dlg {
   background: #fffafc;
-  padding: 1.5rem 1.6rem 1.1rem;
-  min-height: 6.5rem;
+  padding: 1.15rem 1.35rem .85rem;
+  min-height: 5rem;
   max-height: 20vh;
   overflow: auto;
-  font-size: 1.2rem;
-  line-height: 1.6;
+  font-size: 1.05rem;
+  line-height: 1.55;
   font-weight: 500;
   cursor: pointer;
   white-space: pre-wrap;
-  border-radius: 26px;
+  border-radius: 20px;
 }
 
 /* question card */
@@ -988,14 +1002,14 @@ body.final #board,body.final .tray,body.final #qabadge,body.testresult #board,bo
 }
 
 #next {
-  min-width: 9.5rem;
-  font-size: 1.05rem;
+  min-width: 8.5rem;
+  font-size: .96rem;
   background: linear-gradient(135deg,var(--rose),#ff7fae);
 }
 
 #next.locked {
   background: #b9a3d8;
-  box-shadow: 0 4px 0 #8f78b6;
+  box-shadow: 0 3px 0 #8f78b6;
 }
 
 #askf {
@@ -1008,7 +1022,7 @@ body.final #board,body.final .tray,body.final #qabadge,body.testresult #board,bo
 #q {
   flex: 1;
   min-width: 0;
-  height: 42px;
+  height: 36px;
 }
 
 .spin {

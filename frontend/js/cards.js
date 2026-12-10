@@ -4,6 +4,7 @@
 import {
   DECK_SEPARATOR, buildDeckTree, countCards, dueAfter, intervalLabel, progressOf, schedule,
 } from './card-schedule.js';
+import { setLabelWithIcon } from './icons.js';
 import { startLesson } from './lesson.js';
 import { state, store } from './state.js';
 import { ask, bubble, flapSprite, isQuiet, pickRandomLine, playAnimation, setSprite, startThinking } from './ui.js';
@@ -495,7 +496,7 @@ $('kquick').onclick = async () => {
     setSprite(state.currentExpression || 'relaxed', false, true);
   } finally {
     button.disabled = false;
-    button.textContent = '💡 Quick explain';
+    setLabelWithIcon(button, 'bulb', 'Quick explain');
     document.body.classList.remove('busy');
   }
 };

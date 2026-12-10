@@ -4,9 +4,11 @@
   background: linear-gradient(135deg,#fff,#efe7ff);
 }
 
-.slidestile.dropping,.sdrop.dropping {
+.hcomposer.dropping,
+.hslides-btn.dropping,
+.sdrop.dropping {
   outline: 3px dashed var(--rose);
-  outline-offset: -6px;
+  outline-offset: -4px;
   background: var(--butter);
 }
 

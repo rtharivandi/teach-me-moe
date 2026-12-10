@@ -1,6 +1,7 @@
 /* library.js — the "My Library" rail: Subject > Chapter > Concept > lessons, like a file tree.
    Everything can be rearranged by dragging (subjects, chapters, concepts, lessons), and every
    lesson has a ⋯ menu with a "File under" dropdown for keyboard and touch users. */
+import { SUBJECT_ICON_CATALOG, icon, subjectIcon } from './icons.js';
 import { generateSession } from './lesson.js';
 import { state, store } from './state.js';
 import { ask, bubble, formDialog, showMessage } from './ui.js';
@@ -8,8 +9,7 @@ import { createDragAndDrop } from './drag-and-drop.js';
 import { $, api, element, nav, post } from './util.js';
 
 export const SUBJECT_COLORS = ['#ee5d94', '#7a5cd6', '#2f9d7a', '#e08a1e', '#3b8fd9', '#c0508f'];
-export const SUBJECT_ICONS = ['✿', '✦', '♪', '☀', '❀', '★'];
-const STUDY_ICONS = { test: '✎', review: '📖' };
+const STUDY_BADGES = { test: { glyph: '✎' }, review: { iconName: 'book' } };
 
 /* Which folders the student opened or closed, remembered across reloads. */
 const openFolders = store.get('libraryOpen', {});
@@ -173,18 +173,19 @@ export function makeRenamable(nameElement, kind, getId, afterRename) {
 
 function startRename(nameElement, kind, id, afterRename) {
   const currentName = nameElement.textContent;
+  const replaceTarget = kind === 'lesson' ? nameElement.closest('button.t') || nameElement : nameElement;
   /* a draggable parent would swallow text selection inside the field */
-  const draggableParent = nameElement.closest('[draggable="true"]');
+  const draggableParent = replaceTarget.closest('[draggable="true"]');
   if (draggableParent) draggableParent.draggable = false;
 
   const input = element('input', 'rename-input');
   input.type = 'text';
-  input.maxLength = 80;
+  input.maxLength = kind === 'lesson' ? 140 : 80;
   input.value = currentName;
   input.setAttribute('aria-label', `Rename ${kind}`);
-  const row = nameElement.closest('summary');
+  const row = replaceTarget.closest('summary, .hist');
   if (row) row.classList.add('renaming'); /* hide counts and icons so the field gets the whole row */
-  nameElement.replaceWith(input);
+  replaceTarget.replaceWith(input);
   input.focus();
   input.select();
 
@@ -194,15 +195,24 @@ function startRename(nameElement, kind, id, afterRename) {
     finished = true;
     const newName = input.value.trim();
     if (row) row.classList.remove('renaming');
-    input.replaceWith(nameElement);
+    input.replaceWith(replaceTarget);
     if (draggableParent) draggableParent.draggable = true;
     if (!save || !newName || newName === currentName) return;
     nameElement.textContent = newName; /* show it right away; undone below if the server refuses */
+    if (kind === 'lesson' && replaceTarget.title) replaceTarget.title = newName;
     try {
       applyLibrary(await post('/api/library/rename', { kind, id, name: newName }));
+      if (kind === 'lesson') {
+        if (state.session && state.session.id === id && state.session.lecture) {
+          state.session.lecture.title = newName;
+        }
+        state.sessions = await api('/api/sessions').catch(() => state.sessions);
+        window.dispatchEvent(new Event('sessions-changed'));
+      }
       if (afterRename) afterRename();
     } catch (error) {
       nameElement.textContent = currentName;
+      if (kind === 'lesson' && replaceTarget.title) replaceTarget.title = currentName;
       complain(error.message);
     }
   };
@@ -371,6 +381,7 @@ async function deleteLesson(lesson) {
   if (!(await ask(`Delete "${lesson.title || 'this lesson'}"?`, 'Delete'))) return;
   try {
     await api('/api/sessions/' + lesson.id, { method: 'DELETE' });
+    state.sessions = state.sessions.filter((session) => session.id !== lesson.id);
     if (lesson.id === state.sessionId) onLessonDeleted();
     await loadLibrary();
     window.dispatchEvent(new Event('library-changed'));
@@ -381,7 +392,8 @@ async function deleteLesson(lesson) {
 
 /* ---------- rendering ---------- */
 function notesLink(chapter, concept) {
-  const link = element('a', 'nlink', '📝');
+  const link = element('a', 'nlink');
+  link.appendChild(icon('notes'));
   link.href = '#/notes/' + chapter.id + (concept ? '/' + concept.id : '');
   link.title = concept ? `TL;DR notes for ${concept.name}` : `TL;DR notes for the chapter ${chapter.name}`;
   link.setAttribute('aria-label', link.title);
@@ -456,17 +468,40 @@ function conceptMatchRow(concept, chapter, match) {
   return row;
 }
 
-function lessonRow(lesson, concept, icon) {
+function lessonRow(lesson, concept, studyBadge) {
   const row = element('div', 'hist' + (lesson.id === state.sessionId ? ' active' : ''));
-  const openButton = element('button', 't', (icon ? icon + ' ' : '') + (lesson.title || 'Untitled lesson'));
+  const openButton = element('button', 't');
   openButton.type = 'button';
-  openButton.title = lesson.title || '';
-  if (lesson.best) openButton.appendChild(element('span', 'bst', ' ★' + lesson.best));
+  openButton.title = `${lesson.title || 'Untitled lesson'} · double-click to rename`;
+  const head = element('span', 't-head');
+  if (studyBadge && studyBadge.iconName) {
+    head.appendChild(icon(studyBadge.iconName));
+  } else if (studyBadge && studyBadge.glyph) {
+    head.appendChild(element('span', 't-glyph', studyBadge.glyph));
+  }
+  const titleSpan = element('span', 't-title', lesson.title || 'Untitled lesson');
+  head.appendChild(titleSpan);
+  if (lesson.best) head.appendChild(element('span', 'bst', '★' + lesson.best));
+  openButton.appendChild(head);
   const deepMatch = filterQuery.trim() ? deepMatches.lessons[lesson.id] : null;
   if (deepMatch && deepMatch.where !== 'Title') {
     openButton.appendChild(highlightedSnippet(deepMatch, filterQuery));
   }
-  openButton.onclick = () => nav('#/lesson/' + lesson.id);
+  let openTimer = null;
+  openButton.addEventListener('click', () => {
+    if (openTimer) return;
+    openTimer = setTimeout(() => {
+      openTimer = null;
+      nav('#/lesson/' + lesson.id);
+    }, 200);
+  });
+  openButton.addEventListener('dblclick', (event) => {
+    clearTimeout(openTimer);
+    openTimer = null;
+    event.preventDefault();
+    event.stopPropagation();
+    startRename(titleSpan, 'lesson', lesson.id);
+  });
 
   const menuButton = element('button', 'x', '⋯');
   menuButton.type = 'button';
@@ -596,6 +631,70 @@ function chapterFolder(chapter, subject) {
   return details;
 }
 
+let activeIconPicker = null;
+let activeIconPickerSubjectId = null;
+
+function closeSubjectIconPicker() {
+  if (activeIconPicker) {
+    activeIconPicker.remove();
+    activeIconPicker = null;
+    activeIconPickerSubjectId = null;
+  }
+}
+
+function openSubjectIconPicker(subject, anchor, badgeColor) {
+  const togglingSame = activeIconPickerSubjectId === subject.id;
+  closeSubjectIconPicker();
+  if (togglingSame) return;
+
+  const popover = element('div', 'icon-picker card');
+  popover.setAttribute('role', 'dialog');
+  popover.setAttribute('aria-label', `Choose icon for ${subject.name}`);
+  const title = element('div', 'icon-picker-title', `Icon for ${subject.name}`);
+  const grid = element('div', 'icon-picker-grid');
+
+  SUBJECT_ICON_CATALOG.forEach((choice) => {
+    const option = element('button', 'icon-picker-opt' + (choice.id === subject.icon ? ' selected' : ''));
+    option.type = 'button';
+    option.dataset.subjectIcon = choice.id;
+    option.title = choice.label;
+    const badge = element('span', 'icon-picker-badge');
+    badge.style.background = badgeColor;
+    badge.appendChild(subjectIcon(choice.id));
+    option.append(badge, element('span', 'icon-picker-label', choice.label));
+    option.onclick = async (event) => {
+      event.stopPropagation();
+      closeSubjectIconPicker();
+      if (choice.id === subject.icon) return;
+      try {
+        applyLibrary(await post('/api/library/subject-icon', { id: subject.id, icon: choice.id }));
+      } catch (error) {
+        complain(error.message);
+      }
+    };
+    grid.appendChild(option);
+  });
+
+  popover.append(title, grid);
+  document.body.appendChild(popover);
+  activeIconPicker = popover;
+  activeIconPickerSubjectId = subject.id;
+
+  const anchorRect = anchor.getBoundingClientRect();
+  const popRect = popover.getBoundingClientRect();
+  const margin = 10;
+  let left = anchorRect.left;
+  if (left + popRect.width > window.innerWidth - margin) {
+    left = Math.max(margin, window.innerWidth - popRect.width - margin);
+  }
+  let top = anchorRect.bottom + 6;
+  if (top + popRect.height > window.innerHeight - margin) {
+    top = Math.max(margin, anchorRect.top - popRect.height - 6);
+  }
+  popover.style.left = `${Math.round(left)}px`;
+  popover.style.top = `${Math.round(top)}px`;
+}
+
 function subjectFolder(subject, index, subjectCount) {
   const openFiling = findLessonFiling(state.sessionId);
   const containsOpenItem =
@@ -605,8 +704,19 @@ function subjectFolder(subject, index, subjectCount) {
   if (containsOpenItem) details.open = true;
 
   const summary = element('summary');
-  const dot = element('span', 'dot', SUBJECT_ICONS[index % SUBJECT_ICONS.length]);
-  dot.style.background = SUBJECT_COLORS[index % SUBJECT_COLORS.length];
+  const badgeColor = SUBJECT_COLORS[index % SUBJECT_COLORS.length];
+  const dot = element('button', 'dot');
+  dot.type = 'button';
+  dot.dataset.subjectIcon = subject.icon || 'book';
+  dot.style.background = badgeColor;
+  dot.title = 'Click to change subject icon';
+  dot.setAttribute('aria-label', `Change icon for ${subject.name}`);
+  dot.appendChild(subjectIcon(subject.icon));
+  dot.addEventListener('click', (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    openSubjectIconPicker(subject, dot, badgeColor);
+  });
   const lessonCount = subject.chapters.reduce((total, chapter) => total + chapterLessonCount(chapter), 0);
   const name = element('span', 'nm', subject.name);
   makeRenamable(name, 'subject', () => subject.id);
@@ -627,7 +737,7 @@ function subjectFolder(subject, index, subjectCount) {
   if (subject.studies.length) {
     const studies = element('div', 'studies');
     studies.appendChild(element('h3', '', 'Tests & reviews'));
-    subject.studies.forEach((study) => studies.appendChild(lessonRow(study, null, STUDY_ICONS[study.kind])));
+    subject.studies.forEach((study) => studies.appendChild(lessonRow(study, null, STUDY_BADGES[study.kind])));
     details.appendChild(studies);
   }
   return details;
@@ -777,10 +887,27 @@ function updateCollapseButton() {
 function updateSortHint() {
   const hint = $('libhint');
   if (!hint) return;
-  hint.textContent =
-    sortMode === 'custom'
-      ? 'Drag to move · double-click to rename · 📝 notes'
-      : `Sorted: ${SORT_LABELS[sortMode] || sortMode} · Custom order to drag-reorder`;
+  if (sortMode === 'custom') {
+    hint.replaceChildren('Drag to move · double-click to rename · ', icon('notes'), ' notes');
+  } else {
+    hint.textContent = `Sorted: ${SORT_LABELS[sortMode] || sortMode} · Custom order to drag-reorder`;
+  }
+}
+
+let sortPanelOpen = false;
+
+function syncSortControls(hasSubjects) {
+  const sortWrap = $('libsortwrap');
+  const sortToggle = $('libsorttoggle');
+  if (sortToggle) {
+    sortToggle.hidden = !hasSubjects;
+    sortToggle.classList.toggle('active', sortMode !== 'custom' || sortPanelOpen);
+    sortToggle.setAttribute('aria-expanded', String(sortPanelOpen));
+    sortToggle.title = sortMode === 'custom' ? 'Sort library' : `Sorted: ${SORT_LABELS[sortMode] || sortMode}`;
+  }
+  if (sortWrap) {
+    sortWrap.hidden = !hasSubjects || !sortPanelOpen;
+  }
 }
 
 export function renderLibrary() {
@@ -788,9 +915,8 @@ export function renderLibrary() {
   rail.innerHTML = '';
   const allSubjects = state.library.subjects;
   const filterWrap = $('libfilterwrap');
-  const sortWrap = $('libsortwrap');
   if (filterWrap) filterWrap.hidden = !allSubjects.length;
-  if (sortWrap) sortWrap.hidden = !allSubjects.length;
+  syncSortControls(allSubjects.length > 0);
   updateSortHint();
   if (!allSubjects.length) {
     if ($('libcollapse')) $('libcollapse').hidden = true;
@@ -887,6 +1013,14 @@ if (filterClear) {
     filterInput.value = '';
     setSearchQuery('');
     filterInput.focus();
+  };
+}
+const sortToggleButton = $('libsorttoggle');
+if (sortToggleButton) {
+  sortToggleButton.onclick = () => {
+    sortPanelOpen = !sortPanelOpen;
+    syncSortControls(state.library.subjects.length > 0);
+    if (sortPanelOpen && $('libsort')) $('libsort').focus();
   };
 }
 const sortSelect = $('libsort');
@@ -999,7 +1133,11 @@ if (resizeHandle && rail) {
 function setDrawer(open) {
   rail.classList.toggle('open', open);
   $('railtoggle').setAttribute('aria-expanded', String(open));
-  $('railtoggle').textContent = open ? '✕' : '📚';
+  if (open) {
+    $('railtoggle').textContent = '✕';
+  } else {
+    $('railtoggle').replaceChildren(icon('library'));
+  }
 }
 $('railtoggle').onclick = (event) => {
   event.stopPropagation();
@@ -1009,10 +1147,17 @@ $('railtoggle').onclick = (event) => {
   }
   setDrawer(!rail.classList.contains('open'));
 };
-window.addEventListener('hashchange', () => setDrawer(false));
+window.addEventListener('hashchange', () => {
+  closeSubjectIconPicker();
+  setDrawer(false);
+});
 document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && activeIconPicker) closeSubjectIconPicker();
   if (event.key === 'Escape' && rail.classList.contains('open')) setDrawer(false);
 });
 document.addEventListener('click', (event) => {
+  if (activeIconPicker && !activeIconPicker.contains(event.target) && !event.target.closest('.subj > summary .dot')) {
+    closeSubjectIconPicker();
+  }
   if (rail.classList.contains('open') && !rail.contains(event.target) && !event.target.closest('dialog')) setDrawer(false);
 });

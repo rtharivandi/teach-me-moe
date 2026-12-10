@@ -2,13 +2,15 @@
    Part of frontend/css/. Loaded in the order listed in index.html. */
 @media(max-width:1180px) {
   .hero {
-    grid-template-columns: minmax(0,1fr) 170px;
+    grid-template-columns: minmax(0,1fr) 210px;
   }
   .hero .nsprite {
-    max-height: 210px;
+    height: 265px;
   }
-  /* 2x2 tiles instead of a 3+1 orphan row */
-  .tiles {
+  .hero .sbox>.bubble {
+    bottom: 252px;
+  }
+  .rlist {
     grid-template-columns: repeat(2,minmax(0,1fr));
   }
 }
@@ -18,7 +20,7 @@
     gap: var(--s3);
   }
   .logo h1 {
-    font-size: 1.5rem;
+    font-size: 1.4rem;
   }
 }
 
@@ -30,6 +32,9 @@
 }
 
 @media(max-width:1040px) {
+  .hwrap {
+    padding-top: 8px;
+  }
   .hero {
     grid-template-columns: 1fr;
   }
@@ -42,11 +47,13 @@
   .hero .chips {
     grid-template-columns: 1fr;
   }
-  .tiles {
-    grid-template-columns: 1fr;
+  .hcomposer {
+    flex-wrap: wrap;
+    border-radius: 18px;
+    padding: 8px 10px;
   }
-  .tiles .tile.cont {
-    grid-column: auto;
+  .rlist {
+    grid-template-columns: 1fr;
   }
 }
 

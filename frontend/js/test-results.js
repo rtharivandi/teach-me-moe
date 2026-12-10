@@ -1,5 +1,6 @@
 /* test-results.js — the end of a "Test me": how many questions were right on the first try, which
    ones are worth another look, and links to the chapters' notes (instead of a final question). */
+import { setLabelWithIcon } from './icons.js';
 import { updateNav } from './lesson.js';
 import { updateStageMode } from './questions.js';
 import { state } from './state.js';
@@ -29,7 +30,8 @@ export function openTestResults() {
   ((state.session.scope && state.session.scope.chapter_ids) || []).forEach((chapterId) => {
     const found = state.library.subjects.flatMap((subject) => subject.chapters).find((chapter) => chapter.id === chapterId);
     if (!found) return;
-    const link = element('a', 'button ghost', `📝 ${found.name} notes`);
+    const link = element('a', 'button ghost');
+    setLabelWithIcon(link, 'notes', `${found.name} notes`);
     link.href = '#/notes/' + chapterId;
     links.append(link);
   });

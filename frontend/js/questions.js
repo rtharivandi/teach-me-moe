@@ -1,6 +1,7 @@
 /* questions.js — the gates of a lesson: multiple-choice questions and engine challenges ("set the
    sliders so that..."). The student cannot go on until the step's gate is solved. Also decides the
    stage mode (whether the side column shows a card and Net-san shrinks into a portrait). */
+import { setLabelWithIcon } from './icons.js';
 import { updateNav } from './lesson.js';
 import { hooks, state, store } from './state.js';
 import { playAnimation, say, sayLine } from './ui.js';
@@ -68,7 +69,7 @@ export function engineOptions(step) {
 function showChallengeHint(step) {
   if (state.solved.has(step._id) || state.steps[state.stepIndex] !== step) return;
   $('qfeed').className = 'no';
-  $('qfeed').textContent = '💡 Hint: ' + step.challenge.hint;
+  setLabelWithIcon($('qfeed'), 'bulb', 'Hint: ' + step.challenge.hint);
   say('Psst~ ' + step.challenge.hint, 'determined');
 }
 

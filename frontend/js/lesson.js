@@ -5,6 +5,7 @@
    subway.js (the progress map). */
 import { clearBoardMemory, paintBoard, welcome } from './board.js';
 import { bestFirstAttemptScore, closeFinal, finalAnswered, openFinal } from './final-question.js';
+import { icon, setLabelWithIcon } from './icons.js';
 import { plainDialogue, renderDialogue } from './keywords.js';
 import { findLessonFiling, loadLibrary, renderLibrary, setLessonDeletedHandler } from './library.js';
 import { startPreparing, stopPreparing, updatePreparing } from './prepare.js';
@@ -28,9 +29,13 @@ export function updateNav() {
   $('back').disabled = state.stepIndex < 0 || previousIndex(state.stepIndex) < 0 || state.finalOpen;
   $('next').disabled = state.stepIndex < 0 || state.finalOpen;
   $('next').classList.toggle('locked', isLocked);
-  if (isLocked) $('next').textContent = state.steps[state.stepIndex].challenge ? '🔒 Solve it first' : '🔒 Answer first';
-  else if (atEnd) $('next').textContent = 'Final question ✎' + (state.bestScore ? ` (best ${state.bestScore}/5)` : '');
-  else $('next').textContent = 'Next ▶';
+  if (isLocked) {
+    setLabelWithIcon($('next'), 'lock', state.steps[state.stepIndex].challenge ? 'Solve it first' : 'Answer first');
+  } else if (atEnd) {
+    $('next').textContent = 'Final question ✎' + (state.bestScore ? ` (best ${state.bestScore}/5)` : '');
+  } else {
+    $('next').textContent = 'Next ▶';
+  }
   $('ask').disabled = state.loading || state.stepIndex < 0;
   $('first').disabled = state.stepIndex <= 0 || state.finalOpen;
   const current = state.steps[state.stepIndex];
@@ -249,7 +254,7 @@ function renderSources() {
   box.querySelectorAll('ul').forEach((list) => list.remove());
   box.hidden = !unique.length;
   box.open = false;
-  box.querySelector('summary').textContent = `🔎 Looked up (${unique.length})`;
+  setLabelWithIcon(box.querySelector('summary'), 'search', `Looked up (${unique.length})`);
   box.appendChild(sourceLinks(unique));
 }
 
@@ -293,7 +298,7 @@ export function updateCrumb() {
   }
   const filing = findLessonFiling(state.sessionId);
   if (filing && filing.concept) {
-    crumb.textContent = `${filing.subject.name} › ${filing.chapter.name} › ${filing.concept.name}`;
+    crumb.replaceChildren(`${filing.subject.name} › ${filing.chapter.name} › ${filing.concept.name} `, icon('notes'));
     crumb.href = `#/notes/${filing.chapter.id}/${filing.concept.id}`;
     crumb.title = 'Open the TL;DR notes for this concept';
   } else {
@@ -320,11 +325,14 @@ function nudgeIfLateNight() {
 }
 
 export function resetLesson() {
+  const wasOnLesson = state.view === 'lesson';
   state.sessionId = null;
   state.session = null;
   state.steps = [];
   state.stepIndex = -1;
-  document.body.classList.remove('lesson-open', 'has-card', 'portrait');
+  state.finalOpen = false;
+  state.testResultsOpen = false;
+  document.body.classList.remove('lesson-open', 'has-card', 'portrait', 'final', 'testresult');
   say('Hello~ what shall we learn today?', 'casual');
   welcome();
   updateCrumb();
@@ -332,7 +340,10 @@ export function resetLesson() {
   $('qabadge').hidden = true;
   $('sources').hidden = true;
   $('qcard').classList.remove('show');
+  $('fcard').classList.remove('show');
+  $('tcard').classList.remove('show');
   updateNav();
+  if (wasOnLesson) nav('#/home');
 }
 setLessonDeletedHandler(resetLesson);
 

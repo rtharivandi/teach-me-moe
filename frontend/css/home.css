@@ -1,89 +1,152 @@
-/* home.css — Home view: hero, suggestion chips, tiles, recent lessons.
+/* home.css — Home view ("Cozy Study Desk"): centered hero with pop-out Net-san, unified topic +
+   slides composer, compact resume banner, and one tabbed Revisit / Recent lessons shelf.
+   Also defines shared .sbox sprite-and-bubble layout used by Notes, Slides, Chat and Cards.
    Part of frontend/css/. Loaded in the order listed in index.html. */
+#v-home.view.active {
+  justify-content: safe center;
+}
+
+.hwrap {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  max-width: 980px;
+  width: 100%;
+  margin: 0 auto;
+  padding-top: 56px;
+}
+
 .hero {
-  display: grid;
-  grid-template-columns: minmax(0,1fr) 210px;
-  gap: var(--s6);
-  padding: var(--s6);
-  overflow: clip;
-  align-items: center;
   position: relative;
+  display: grid;
+  grid-template-columns: minmax(0,1fr) 265px;
+  gap: 18px;
+  padding: 26px 28px;
+  background: rgba(255,255,255,.93);
+  border-radius: 24px;
+  box-shadow: 0 5px 0 var(--pink2),0 14px 32px rgba(190,70,120,.08);
+  align-items: center;
+  overflow: visible;
+}
+
+.herobody {
+  min-width: 0;
 }
 
 .hero h2 {
-  margin: 0 0 var(--s2);
+  margin: 0 0 6px;
   font-family: var(--yuruka);
   font-weight: 400;
-  font-size: clamp(1.6rem,2.7vw,2.1rem);
-  line-height: 1.25;
+  font-size: clamp(1.6rem,2.3vw,2rem);
+  line-height: 1.2;
   color: var(--rose);
   text-shadow: 2px 2px 0 #fff;
 }
 
 .hero p {
-  margin: 0 0 var(--s4);
+  margin: 0 0 16px;
+  font-size: var(--fs-md);
+  color: var(--ink-2);
+  max-width: 54ch;
+}
+
+.hcomposer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 6px 5px 16px;
+  background: #fff;
+  border: 2px solid var(--pink2);
+  border-radius: var(--r-pill);
+  box-shadow: 0 3px 0 rgba(255,173,201,.35);
+  transition: border-color .15s,box-shadow .15s,background .15s;
+}
+
+.hcomposer:focus-within {
+  border-color: var(--rose);
+  box-shadow: var(--focus-ring);
+}
+
+.hcomposer input {
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  border: 0;
+  padding: 0;
+  background: transparent;
   font-size: var(--fs-md);
   color: var(--ink);
-  max-width: 52ch;
+  box-shadow: none;
 }
 
-.hero form {
-  display: flex;
-  gap: var(--s2);
-  margin-bottom: var(--s3);
+.hcomposer input:focus {
+  border: 0;
+  box-shadow: none;
+  outline: none;
 }
 
-.hero form input {
-  flex: 1;
-  height: 46px;
-  font-size: var(--fs-lg);
-  padding: 0 var(--s4);
+.hslides-btn {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 12px;
+  border-radius: var(--r-pill);
+  background: #f5f0ff;
+  color: #54379b;
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  box-shadow: none;
+  white-space: nowrap;
 }
 
-.hero form button {
-  height: 46px;
-  padding: 0 var(--s5);
+.hslides-btn:hover:not(:disabled) {
+  background: #ebe2ff;
+  filter: none;
+  transform: none;
+}
+
+.hgo {
+  flex: none;
+  padding: 7px 18px;
+  border-radius: var(--r-pill);
   font-size: var(--fs-md);
+  font-weight: 800;
   background: linear-gradient(135deg,var(--rose),#ff7fae);
+  box-shadow: 0 3px 0 var(--rose-d);
+  white-space: nowrap;
 }
 
-/* Entry animation when Home becomes the active view: hero, then tiles one by one,
-   then recent lessons. Declared on the children so the stagger reads as a sweep. */
+/* Entry animation when Home becomes the active view */
 @media (prefers-reduced-motion: no-preference) {
   #v-home.active .hero {
     animation: rise .32s cubic-bezier(.2,1.2,.4,1) both;
   }
-  #v-home.active .tiles>* {
-    animation: rise .32s cubic-bezier(.2,1.2,.4,1) both;
-  }
-  #v-home.active .tiles>*:nth-child(2) {
-    animation-delay: 45ms;
-  }
-  #v-home.active .tiles>*:nth-child(3) {
-    animation-delay: 90ms;
-  }
-  #v-home.active .tiles>*:nth-child(4) {
-    animation-delay: 135ms;
-  }
-  #v-home.active .recent {
-    animation: rise .32s cubic-bezier(.2,1.2,.4,1) 150ms both;
+  #v-home.active .hshelf {
+    animation: rise .32s cubic-bezier(.2,1.2,.4,1) 70ms both;
   }
 }
 
-/* equal columns: the four suggestions line up as a tidy 2x2 instead of ragged pills */
+/* Empty-state starter topics (hidden automatically once the student has lessons) */
 .hero .chips {
   display: grid;
   grid-template-columns: repeat(2,minmax(0,1fr));
   gap: var(--s2);
+  margin-top: 12px;
   padding: 0;
+}
+
+.hero .chips[hidden] {
+  display: none;
 }
 
 .hero .chips button {
   background: #fff;
   color: var(--rose-d);
-  box-shadow: var(--sh-btn-ghost);
+  border: 1.5px solid var(--pink);
+  box-shadow: none;
   font-size: var(--fs-sm);
-  padding: var(--s2) var(--s3);
+  padding: 6px 12px;
   text-align: left;
   white-space: nowrap;
   max-width: 100%;
@@ -91,6 +154,84 @@
   text-overflow: ellipsis;
 }
 
+.hero .chips button:hover {
+  background: var(--cream);
+  border-color: var(--pink2);
+  filter: none;
+  transform: translateY(-1px);
+}
+
+/* Compact "Continue where you left off" strip inside Hero */
+.hresume {
+  margin-top: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 12px 9px 14px;
+  background: linear-gradient(135deg,#fffdf4,#fff4cc);
+  border: 1.5px solid #f2dc8d;
+  border-radius: 14px;
+  cursor: pointer;
+  transition: transform .12s,border-color .15s;
+}
+
+.hresume[hidden] {
+  display: none;
+}
+
+.hresume:hover {
+  transform: translateY(-1px);
+  border-color: #e4c55b;
+}
+
+.hresume-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.hresume-ic {
+  font-size: 1.35rem;
+  flex: none;
+}
+
+.hresume-text {
+  min-width: 0;
+}
+
+.hresume-text small {
+  display: block;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: #9c7000;
+}
+
+.hresume-text b {
+  display: block;
+  font-size: 13px;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hresume-go {
+  flex: none;
+  padding: 5px 14px;
+  border-radius: var(--r-pill);
+  background: var(--rose);
+  color: #fff;
+  font-size: var(--fs-sm);
+  font-weight: 800;
+  box-shadow: 0 2px 0 var(--rose-d);
+  white-space: nowrap;
+}
+
+/* Shared sprite + speech-bubble wrapper used on Home, Notes, Slides, Chat and Cards */
 .sbox {
   position: relative;
   display: flex;
@@ -109,145 +250,59 @@
   transform-origin: 50% 100%;
 }
 
+.sbox>.bubble::before,
 .sbox>.bubble::after {
   right: auto;
   left: 50%;
-  margin-left: -8px;
+  transform: translateX(-50%);
 }
 
+/* Home Hero pop-out framing: Net-san stands taller than the card with her head emerging above the
+   top edge, while only the bottom edge is clipped flush with the card border so her waist never floats. */
 .hero .sbox {
-  width: 210px;
-  margin-top: 0;
-  align-self: end;
-  margin-bottom: calc(-1 * (var(--s6) + var(--net-sink)));
-}
-
-/* hero bubble sits in normal flow above the sprite, so it can never cover the copy;
-   it keeps its space while hidden, so nothing shifts when it appears */
-.hero .bubble::after {
-  bottom: -9px;
-  top: auto;
-  right: auto;
-  left: 50%;
-  margin-left: -8px;
-  transform: rotate(45deg);
+  position: relative;
+  align-self: stretch;
+  width: auto;
+  margin: -26px -10px -26px 0;
+  clip-path: inset(-220px -60px 0 -60px round 0 0 22px 0);
+  pointer-events: none;
 }
 
 .hero .nsprite {
+  position: absolute;
+  bottom: -22px;
+  left: 0;
+  right: 0;
+  margin-inline: auto;
+  height: 315px;
+  max-height: none;
   width: auto;
-  max-height: 250px;
+  pointer-events: auto;
 }
 
-.tiles {
-  display: grid;
-  grid-template-columns: repeat(3,minmax(0,1fr));
-  gap: var(--s3);
-}
-
-/* 2 + 3 tiles: "Continue learning" takes two columns of the first row, so nothing is left alone */
-.tiles .tile.cont {
-  grid-column: span 2;
-}
-
-.tile {
-  padding: var(--s5);
-  text-align: left;
-  border-radius: var(--r-xl);
-  background: rgba(255,255,255,.88);
-  color: var(--ink);
-  font-weight: 800;
-  font-size: var(--fs-lg);
-  display: flex;
-  flex-direction: column;
-  gap: var(--s1);
-  cursor: pointer;
-  box-shadow: var(--sh-card);
-  transition: transform .12s,box-shadow .12s,filter .15s;
-}
-
-.tile:hover {
-  transform: translateY(-2px);
-  filter: brightness(1.02);
-}
-
-.tile:active {
-  transform: translateY(2px);
-}
-
-.tile small {
-  font-weight: 500;
-  opacity: .8;
-  font-size: .85rem;
-  line-height: 1.35;
-}
-
-.tile .ic {
-  font-size: 1.5rem;
-}
-
-.tile.cont {
-  background: linear-gradient(135deg,#fff,#fff3c4);
-  flex-direction: row;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--s4);
-}
-
-.tile.cont .contmain {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s1);
-  min-width: 0;
-}
-
-.tile.cont .contgo {
-  flex: none;
-  padding: var(--s2) var(--s4);
-  border-radius: var(--r-pill);
-  background: var(--rose);
-  color: #fff;
-  font-size: var(--fs-sm);
-  font-weight: 800;
-  box-shadow: 0 3px 0 var(--rose-d);
-  white-space: nowrap;
-}
-
-.recent,
-.revisit {
-  padding: var(--s5);
-}
-
-.revisit {
-  background: linear-gradient(135deg,#fff,#fff9e6);
-}
-
-.revisit .rlist {
-  grid-template-columns: repeat(auto-fill,minmax(290px,1fr));
-}
-
-.revisithead {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--s3);
-  flex-wrap: wrap;
-  margin-bottom: var(--s3);
-}
-
-.revisithead h3 {
+.hero .sbox>.bubble {
+  position: absolute;
+  bottom: 300px;
+  left: 50%;
+  right: auto;
   margin: 0;
+  width: max-content;
+  max-width: 230px;
+  transform: translate(-50%,8px) scale(.9);
+  transform-origin: 50% 100%;
+  z-index: 6;
 }
 
-.revisithead small {
-  color: var(--ink-2);
-  font-size: var(--fs-xs);
+.hero .sbox>.bubble.show {
+  transform: translateX(-50%);
 }
 
+/* Exam countdown pill (shown only when an upcoming exam is saved in memory) */
 .hexam {
   display: inline-flex;
   align-items: center;
   gap: var(--s1);
-  margin: 0 0 var(--s2);
+  margin: 0 0 8px;
   padding: 4px 12px;
   border-radius: var(--r-pill);
   background: var(--butter);
@@ -258,16 +313,131 @@
 }
 
 .hexam[hidden],
-.revisit[hidden] {
+.hshelf[hidden],
+.revisit[hidden],
+.recent[hidden] {
   display: none;
 }
 
+/* Single calm tabbed shelf for Needs a revisit & Recent lessons */
+.hshelf {
+  padding: 16px 20px;
+  background: rgba(255,255,255,.8);
+  border: 2px solid rgba(255,255,255,.95);
+  border-radius: 22px;
+  box-shadow: 0 4px 18px rgba(190,70,120,.06);
+}
+
+.hshelfhead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3);
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.hshelfhead small {
+  color: var(--ink-2);
+  font-size: 11px;
+}
+
+.htabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.htab {
+  padding: 5px 13px;
+  border-radius: var(--r-pill);
+  font-size: var(--fs-sm);
+  font-weight: 800;
+  background: transparent;
+  color: var(--ink-2);
+  box-shadow: none;
+}
+
+.htab[hidden] {
+  display: none;
+}
+
+.htab:hover:not(.on) {
+  background: rgba(255,235,244,.75);
+  filter: none;
+  transform: none;
+}
+
+.htab.on {
+  background: var(--butter);
+  color: #6b4b00;
+}
+
+.htab span {
+  margin-left: 4px;
+  font-size: 10.5px;
+  opacity: .78;
+}
+
+.revisit,
+.recent {
+  padding: 0;
+  background: transparent;
+}
+
+.rlist {
+  display: grid;
+  grid-template-columns: repeat(4,minmax(0,1fr));
+  gap: 10px;
+}
+
+.rlist button {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background: #fff;
+  color: var(--ink);
+  border: 1.5px solid var(--pink);
+  box-shadow: none;
+  border-radius: 14px;
+  text-align: left;
+  font-weight: 700;
+  font-size: 12.5px;
+  padding: 12px 13px;
+  line-height: 1.35;
+  transition: transform .12s,border-color .15s,background .15s;
+}
+
+.rlist button:hover {
+  border-color: var(--pink2);
+  background: #fffbfd;
+  filter: none;
+  transform: translateY(-2px);
+}
+
+.rlist button small {
+  display: block;
+  color: var(--rose-d);
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.revisit-title {
+  display: block;
+}
+
 .revisit-badge {
+  align-self: flex-start;
+  margin-top: auto;
   display: inline-block;
-  margin-top: 6px;
   padding: 2px 8px;
   border-radius: var(--r-pill);
-  font-size: .7rem;
+  font-size: 10px;
   font-weight: 800;
 }
 
@@ -286,43 +456,16 @@
   color: #4a2f8a;
 }
 
-.revisit-title {
-  display: block;
+.revisit-badge.recent-score {
+  background: #fff6d1;
+  color: #9c7000;
 }
 
-.recent h3,.revisit h3,.set h3 {
-  margin: 0 0 var(--s3);
+/* Shared heading typography used by Settings cards */
+.set h3 {
+  margin: 0 0 var(--s2);
   font-family: var(--yuruka);
   font-weight: 400;
   color: var(--rose);
-  font-size: 1.2rem;
-}
-
-.revisithead h3 {
-  margin-bottom: 0;
-}
-
-.rlist {
-  display: grid;
-  grid-template-columns: repeat(auto-fill,minmax(250px,1fr));
-  gap: var(--s3);
-}
-
-.rlist button {
-  background: #fff;
-  color: var(--ink);
-  box-shadow: 0 3px 0 var(--pink2);
-  border-radius: var(--r-sm);
-  text-align: left;
-  font-weight: 600;
-  font-size: var(--fs-sm);
-  padding: var(--s3);
-}
-
-.rlist button small {
-  display: block;
-  color: var(--rose-d);
-  font-size: .7rem;
-  letter-spacing: .08em;
-  text-transform: uppercase;
+  font-size: 1.08rem;
 }

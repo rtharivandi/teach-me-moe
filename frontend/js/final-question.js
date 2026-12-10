@@ -1,6 +1,7 @@
 /* final-question.js — the final question card at the end of a lesson: the student types an answer,
    Net-san grades it against her marking scheme (marks → 1-5 stars). Earlier questions and their
    grades stay listed above. Only the first answer to each question counts for the best score. */
+import { icon, setLabelWithIcon } from './icons.js';
 import { refreshHistory, updateNav } from './lesson.js';
 import { renderQuestion, updateStageMode } from './questions.js';
 import { state } from './state.js';
@@ -85,7 +86,11 @@ function renderFinalHistory(history) {
         });
         details.append(scheme);
       }
-      if (shown.feedback) details.append(element('div', 'fb', '💬 ' + shown.feedback));
+      if (shown.feedback) {
+        const feedback = element('div', 'fb');
+        feedback.append(icon('chat'), ' ' + shown.feedback);
+        details.append(feedback);
+      }
     }
     container.appendChild(details);
   });
@@ -169,7 +174,11 @@ export function renderResult(result, react = true) {
   }
   section('✗ Mistakes to fix', 'no', result.incorrect);
   /* when reacting live, Net-san says the feedback in her dialogue box right below; show it inline only on reload */
-  if (result.feedback && !react) results.appendChild(element('div', 'fb', '💬 ' + result.feedback));
+  if (result.feedback && !react) {
+    const feedback = element('div', 'fb');
+    feedback.append(icon('chat'), ' ' + result.feedback);
+    results.appendChild(feedback);
+  }
   if (result.best) results.appendChild(element('div', 'meta', `Best score on this lesson: ${result.best}/5`));
   results.appendChild(makeFinalCardsRow(result));
   setFinalButtons(result.score);
@@ -190,7 +199,9 @@ function makeFinalCardsRow(result) {
     (result.incorrect && result.incorrect.length > 0) ||
     (result.missing && result.missing.length > 0);
   const row = element('div', 'fcard-row');
-  const button = element('button', 'ghost fcard-btn', hasGaps ? '🃏 Turn missed points into cards' : '🃏 Make flashcards from this');
+  const defaultLabel = hasGaps ? 'Turn missed points into cards' : 'Make flashcards from this';
+  const button = element('button', 'ghost fcard-btn');
+  setLabelWithIcon(button, 'cards', defaultLabel);
   button.type = 'button';
   const status = element('span', 'fcard-msg');
   button.onclick = async () => {
@@ -202,7 +213,7 @@ function makeFinalCardsRow(result) {
     try {
       const created = await post('/api/anki/from-final', { session_id: state.sessionId });
       button.disabled = false;
-      button.textContent = '🃏 Open Cards ▶';
+      setLabelWithIcon(button, 'cards', 'Open Cards ▶');
       button.onclick = () => {
         closeFinal();
         nav('#/cards');
@@ -213,7 +224,7 @@ function makeFinalCardsRow(result) {
           : `Already saved in ${created.name}`;
     } catch (error) {
       button.disabled = false;
-      button.textContent = hasGaps ? '🃏 Turn missed points into cards' : '🃏 Make flashcards from this';
+      setLabelWithIcon(button, 'cards', defaultLabel);
       status.classList.add('err');
       status.textContent = error.message;
     }

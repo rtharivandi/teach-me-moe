@@ -471,6 +471,7 @@ function acceptFileDrops(node) {
 }
 acceptFileDrops($('sdrop'));
 acceptFileDrops($('tslides'));
+acceptFileDrops($('hform'));
 $('tslides').onclick = () => nav('#/slides');
 $('tslides').onkeydown = (event) => {
   if (event.key === 'Enter' || event.key === ' ') {

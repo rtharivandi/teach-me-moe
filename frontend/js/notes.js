@@ -1,6 +1,7 @@
 /* notes.js — the notes page of one chapter (#/notes/<chapter id>[/<concept id>]).
    Shows Net-san's TL;DR notes for every concept of the chapter on notebook paper, lets the
    student rename / move / delete chapters and concepts, and pick chapters for "Explain" / "Test me". */
+import { icon, setLabelWithIcon } from './icons.js';
 import { generateSession } from './lesson.js';
 import { applyLibrary, buildConceptLesson, chapterPicker, complain, loadLibrary, makeRenamable } from './library.js';
 import { state } from './state.js';
@@ -167,7 +168,13 @@ function conceptSection(concept) {
     button('⇄ Move', 'ghost', () => moveConcept(concept)),
   );
   tools.firstChild.title = 'Rename this concept';
-  if (!concept.lessons.length) tools.appendChild(button('🗑', 'ghost', () => deleteConcept(concept)));
+  if (!concept.lessons.length) {
+    const deleteButton = button('', 'ghost', () => deleteConcept(concept));
+    deleteButton.appendChild(icon('trash'));
+    deleteButton.title = 'Delete this concept';
+    deleteButton.setAttribute('aria-label', 'Delete this concept');
+    tools.appendChild(deleteButton);
+  }
   const title = element('h3', '', concept.name);
   makeRenamable(title, 'concept', () => concept.id, refreshPage);
   head.append(title, tools);
@@ -298,7 +305,7 @@ async function makeCardsFromSelected() {
     messageBox.classList.add('err');
     messageBox.hidden = false;
   } finally {
-    cardsButton.textContent = '🃏 Make cards';
+    setLabelWithIcon(cardsButton, 'cards', 'Make cards');
     updateStudyButtons();
   }
 }

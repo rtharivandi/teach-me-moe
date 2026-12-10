@@ -74,13 +74,13 @@
 
 .srow input[type=text],.srow input[type=password],.srow input[type=number],.srow select {
   width: 100%;
-  height: 40px;
+  height: 34px;
   min-width: 0;
 }
 
 .srow select {
   font: inherit;
-  border: 3px solid var(--pink2);
+  border: 2px solid var(--pink2);
   border-radius: var(--r-pill);
   padding: 0 var(--s3);
   background: #fff;

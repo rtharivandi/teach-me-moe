@@ -13,7 +13,7 @@ body {
   font-family: var(--body);
   color: var(--ink);
   font-size: var(--fs-md);
-  line-height: 1.5;
+  line-height: 1.45;
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -95,10 +95,10 @@ button {
   cursor: pointer;
   border: 0;
   border-radius: 999px;
-  padding: .55rem 1.2rem;
+  padding: .42rem 1rem;
   background: var(--rose);
   color: #fff;
-  box-shadow: 0 4px 0 var(--rose-d);
+  box-shadow: var(--sh-btn);
   transition: transform .08s,filter .15s;
 }
 
@@ -121,7 +121,7 @@ button:disabled {
 button.ghost {
   background: #fff;
   color: var(--rose-d);
-  box-shadow: 0 4px 0 var(--pink2);
+  box-shadow: var(--sh-btn-ghost);
 }
 
 button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible {
@@ -136,7 +136,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
    1.35% of pixels, measured against the blurred version. */
 .card {
   background: rgba(255,255,255,.88);
-  border: 3px solid #fff;
+  border: 2px solid #fff;
   border-radius: var(--r-xl);
   box-shadow: var(--sh-card);
 }
@@ -144,9 +144,9 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 /* inputs */
 input[type=text],input[type=number],input:not([type]) {
   font: inherit;
-  border: 3px solid var(--pink2);
+  border: 2px solid var(--pink2);
   border-radius: 999px;
-  padding: .5rem 1rem;
+  padding: .38rem .85rem;
   background: #fff;
   color: var(--ink);
   min-width: 0;

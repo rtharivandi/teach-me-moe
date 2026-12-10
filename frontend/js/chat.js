@@ -1,5 +1,6 @@
 /* chat.js — the Chat page (#/chat): the conversation with Net-san (kept in this browser only), her
    first line, starter chips, and sending a message to /api/chat. */
+import { icon } from './icons.js';
 import { line } from './lines.js';
 import { state, store } from './state.js';
 import { playAnimation, ask, avatarUrl, flapSprite, setSprite, startThinking } from './ui.js';
@@ -25,8 +26,8 @@ export function addMessage(message) {
   if (message.image) bubble.appendChild(pictureCard(message.image, 'photo cphoto')); /* a real picture she showed */
   if (message.sources && message.sources.length) {
     /* the pages she checked for this reply */
-    const looked = element('div', 'csources', '🔎 She checked:');
-    looked.appendChild(sourceLinks(message.sources));
+    const looked = element('div', 'csources');
+    looked.append(icon('search'), ' She checked:', sourceLinks(message.sources));
     bubble.appendChild(looked);
   }
   row.appendChild(bubble);

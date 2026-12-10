@@ -1,5 +1,7 @@
 /* util.js — small helpers with no state: $ (getElementById), api/post (fetch with JSON and readable
    errors), clean (strips anything executable from model-written HTML), nav (go to a #/page), element. */
+import { icon } from './icons.js';
+
 export const $ = (id) => document.getElementById(id);
 
 export async function api(url, options) {
@@ -171,7 +173,8 @@ export function pictureCard(picture, className = 'photo') {
     image.width = picture.width;
     image.height = picture.height;
   }
-  const credit = element('figcaption', '', `📷 ${picture.author || 'unknown author'} · ${picture.license || 'free licence'} · `);
+  const credit = element('figcaption');
+  credit.append(icon('camera'), ` ${picture.author || 'unknown author'} · ${picture.license || 'free licence'} · `);
   const source = element('a', '', 'Wikimedia Commons');
   if (/^https:\/\/commons\.wikimedia\.org\//.test(picture.page || '')) source.href = picture.page;
   source.target = '_blank';
