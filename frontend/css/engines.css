@@ -157,3 +157,22 @@
 .edesc.open {
   display: block;
 }
+
+/* Entry animation when Engines becomes the active view (matches home.css / settings.css) */
+@media(prefers-reduced-motion:no-preference) {
+  #v-engines.active .egrid-head {
+    animation: rise .3s cubic-bezier(.2,1.2,.4,1) both;
+  }
+  #v-engines.active .ecard {
+    animation: rise .32s cubic-bezier(.2,1.2,.4,1) 70ms both;
+  }
+  #v-engines.active .ecard:nth-child(2) {
+    animation-delay: 120ms;
+  }
+  #v-engines.active .ecard:nth-child(3) {
+    animation-delay: 170ms;
+  }
+  #v-engines.active .ecard:nth-child(n+4) {
+    animation-delay: 210ms;
+  }
+}

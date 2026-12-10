@@ -208,3 +208,10 @@
     margin-bottom: 0;
   }
 }
+
+/* Entry animation when Chat becomes the active view (matches home.css / settings.css) */
+@media(prefers-reduced-motion:no-preference) {
+  #v-chat.active .chatbox {
+    animation: rise .3s cubic-bezier(.2,1.2,.4,1) both;
+  }
+}

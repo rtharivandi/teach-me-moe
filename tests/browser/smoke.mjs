@@ -86,7 +86,35 @@ async function run(page) {
   await sleep(400);
   check("home: a line's own face is shown", (await page.evaluate(`document.getElementById('hsprite').src`)).endsWith(await drawingOf('pouting')));
   check('home: the face is not in the words', (await text('#v-home .bubble')).startsWith('Hmph!'), await text('#v-home .bubble'));
-  check('home: she settles back to her casual pose', await waitFor(`document.getElementById('hsprite').src.endsWith(${JSON.stringify(await drawingOf('casual'))})`, 12000));
+  const expectedResting = await page.evaluate(`(async () => (await import('/js/ui.js')).restingExpression())()`);
+  check('home: she settles back to her resting pose', await waitFor(`document.getElementById('hsprite').src.endsWith(${JSON.stringify(await drawingOf(expectedResting))})`, 12000));
+  const sleepyCheck = await page.evaluate(`(async () => {
+    const ui = await import('/js/ui.js');
+    const settings = await import('/js/settings.js');
+    const nightOk =
+      !ui.isLateNight(new Date(2026, 0, 1, 21, 59)) &&
+      ui.isLateNight(new Date(2026, 0, 1, 22, 0)) &&
+      ui.isLateNight(new Date(2026, 0, 1, 3, 30)) &&
+      !ui.isLateNight(new Date(2026, 0, 1, 5, 0));
+    const saved = { ...settings.pomodoroState };
+    settings.pomodoroState.running = true;
+    settings.pomodoroState.mode = 'break';
+    const breakIsSleepy = ui.restingExpression() === 'sleepy';
+    ui.settleToResting(true);
+    const restedOnSleepy = document.getElementById('hsprite').src.endsWith('/sprites/net-san/sleepy.webp');
+    document.querySelectorAll('.bubble').forEach((el) => el.classList.remove('show'));
+    const fidgetStarted = ui.triggerSleepyFidget(true);
+    await new Promise((resolve) => setTimeout(resolve, 120));
+    const fidgetSrc = document.getElementById('hsprite').src;
+    const fidgetFrameOk = fidgetSrc.endsWith('/sprites/net-san/sleepy_rubbing_eyes.webp') || fidgetSrc.endsWith('/sprites/net-san/yawning.webp');
+    const fidgetSilent = !document.querySelector('#v-home .bubble.show');
+    Object.assign(settings.pomodoroState, saved);
+    ui.settleToResting(true);
+    return { nightOk, breakIsSleepy, restedOnSleepy, fidgetStarted, fidgetFrameOk, fidgetSilent };
+  })()`);
+  check('sleepy: 22:00-05:00 night window is detected accurately', sleepyCheck.nightOk);
+  check('sleepy: rests calmly on sleepy.webp during night/break', sleepyCheck.breakIsSleepy && sleepyCheck.restedOnSleepy);
+  check('sleepy: silent fidget plays rubbing-eyes or yawning with no bubble', sleepyCheck.fidgetStarted && sleepyCheck.fidgetFrameOk && sleepyCheck.fidgetSilent);
   check('library rail: subject shown', (await text('aside')).includes('Physics'));
   check('library rail: subject starts with auto-picked atom icon', (await page.evaluate(`document.querySelector('.subj > summary .dot')?.dataset.subjectIcon`)) === 'atom');
   await click('.subj > summary .dot');
@@ -97,9 +125,9 @@ async function run(page) {
   await click('.icon-picker .icon-picker-opt[data-subject-icon="atom"]');
   await waitFor(`document.querySelector('.subj > summary .dot')?.dataset.subjectIcon === 'atom'`, 4000);
   await click('#railhide');
-  check('library rail: desktop sidebar collapses to slim strip', await page.evaluate(`document.body.classList.contains('rail-collapsed') && document.querySelector('main > aside').getBoundingClientRect().width < 70`));
+  check('library rail: desktop sidebar collapses to slim strip', await waitFor(`document.body.classList.contains('rail-collapsed') && document.querySelector('main > aside').getBoundingClientRect().width < 70`, 2000));
   await click('#railtoggle');
-  check('library rail: desktop sidebar expands back', await page.evaluate(`!document.body.classList.contains('rail-collapsed') && document.querySelector('main > aside').getBoundingClientRect().width > 200`));
+  check('library rail: desktop sidebar expands back', await waitFor(`!document.body.classList.contains('rail-collapsed') && document.querySelector('main > aside').getBoundingClientRect().width > 200`, 2000));
   await click('#libsorttoggle');
   await page.evaluate(`(() => { const select = document.getElementById('libsort'); select.value = 'score-asc'; select.dispatchEvent(new Event('change')); })()`);
   check('library rail: sort selector updates hint', (await text('#libhint')).includes('Lowest score first'));
