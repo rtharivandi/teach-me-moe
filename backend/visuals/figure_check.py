@@ -4,7 +4,7 @@ The visual check: every SVG figure is looked at before the student sees it.
 A model writing SVG cannot see what it drew, so labels overlap and arrows miss what they point at.
 Here each figure is drawn the way the blackboard draws it (headless Chrome: the board's colour, the
 chalk font, the cast's pictures), shown to the model as an image together with its code, and
-replaced by the model's fix when it spots a problem. A fix is looked at once more (MAX_LOOKS).
+replaced by the model's fix when it spots a problem (a single pass by default, MAX_LOOKS = 1).
 Prompt: prompt_texts/figure_check.md.
 
 It needs a model that can see images (DeepSeek, Claude, GPT-4o, ...). A model that cannot is noticed
@@ -31,7 +31,7 @@ from core import paths
 from ai.agent import parse_json
 from core.prompt_text import prompt_text
 
-MAX_LOOKS = 2                 # look, fix, look at the fix (and fix it once more if needed)
+MAX_LOOKS = 1                 # single visual check and fix pass (a second look adds latency without clear gain)
 PARALLEL_FIGURES = 4
 RENDER_WIDTH = 960            # twice the 480x270 drawing area, so small text is still readable
 RENDER_HEIGHT = 540
@@ -172,7 +172,7 @@ def _look(step: dict, title: str, picture: bytes, look_number: int) -> dict:
     message = llm.llm_call(messages=[{"role": "user", "content": [
         {"type": "text", "text": prompt},
         {"type": "image_url", "image_url": {"url": image_url}},
-    ]}], json_mode=True, thinking=False)
+    ]}], json_mode=True)
     return parse_json(message.content)
 
 

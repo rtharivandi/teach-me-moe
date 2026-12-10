@@ -71,6 +71,7 @@ def record_anthropic(model: str, usage) -> None:
 MODEL_RATES_PER_MILLION = (
     ("claude-opus", (15.0, 1.5, 75.0)),
     ("claude-sonnet", (3.0, 0.3, 15.0)),
+    ("claude-haiku-5-5", (0.10, 0.01, 0.50)),
     ("claude-haiku", (1.0, 0.1, 5.0)),
     ("deepseek-reasoner", (0.55, 0.14, 2.19)),
     ("deepseek-chat", (0.27, 0.07, 1.10)),

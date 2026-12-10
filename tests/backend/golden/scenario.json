@@ -786,29 +786,6 @@
      {
       "content": [
        {
-        "text": "You check one figure on a teacher's blackboard before the student sees it. The attached image is exactly how it will look: light chalk on a dark green board. Lesson: \"Hot Reservoir, Cold Reservoir\". At this step the teacher says: \"Today Aiko runs a steam engine, and Bunta keeps it cool.\" Caption under it: \"Engine sketch\". This is a corrected version: check it just as strictly.\n\nLook at the IMAGE, not only the code, and check:\n1. Text overlapping other text, lines, arrows or shapes; labels crowding each other.\n2. Anything cut off at an edge or outside the frame.\n3. Arrows: each starts at the thing it comes from, ends right at (touching, not inside, not short of) the thing it points to, and points the right way.\n4. Each label sits next to the thing it names, so nothing is ambiguous.\n5. Readability: text big enough (font-size at least 12) and light enough to read on the dark board.\n6. The figure shows what the teacher says (same numbers, names, order and direction).\n\nIf everything is fine, answer {\"ok\": true}. Small imperfections that do not confuse a student are fine.\n\nOtherwise fix it and answer {\"ok\": false, \"problems\": [\"one short line per problem\"], \"svg\": \"<the complete corrected svg>\"}.\nHow to fix: keep the same idea, wording and layout style; move things apart and re-aim arrows rather than shrinking text; leave at least 10 units of margin at every edge. Keep the same viewBox, single-quoted attributes, light colours, no script, no style element, no external references, and keep every <image> element with its href unchanged (the class's cast; you may move or resize it).\n\nThe figure's SVG code:\n<svg viewBox='0 0 480 270' xmlns='http://www.w3.org/2000/svg'><rect x='20' y='20' width='40' height='40'/></svg>\n\nOutput ONLY raw JSON.",
-        "type": "text"
-       },
-       {
-        "image_url": {
-         "url": "data:image/png;base64,ZmFrZS1wbmc6PHN2ZyB2aWV3Qm94PScwIDAgNDgwIDI3MCcgeG1sbnM9J2h0dHA6Lw=="
-        },
-        "type": "image_url"
-       }
-      ],
-      "role": "user"
-     }
-    ],
-    "tools": []
-   },
-   {
-    "json_mode": true,
-    "kind": "figure-check",
-    "max_tokens": 8192,
-    "messages": [
-     {
-      "content": [
-       {
         "text": "You check one figure on a teacher's blackboard before the student sees it. The attached image is exactly how it will look: light chalk on a dark green board. Lesson: \"Hot Reservoir, Cold Reservoir\". At this step the teacher says: \"Today Aiko runs a steam engine, and Bunta keeps it cool.\" Caption under it: \"Engine sketch\". \n\nLook at the IMAGE, not only the code, and check:\n1. Text overlapping other text, lines, arrows or shapes; labels crowding each other.\n2. Anything cut off at an edge or outside the frame.\n3. Arrows: each starts at the thing it comes from, ends right at (touching, not inside, not short of) the thing it points to, and points the right way.\n4. Each label sits next to the thing it names, so nothing is ambiguous.\n5. Readability: text big enough (font-size at least 12) and light enough to read on the dark board.\n6. The figure shows what the teacher says (same numbers, names, order and direction).\n\nIf everything is fine, answer {\"ok\": true}. Small imperfections that do not confuse a student are fine.\n\nOtherwise fix it and answer {\"ok\": false, \"problems\": [\"one short line per problem\"], \"svg\": \"<the complete corrected svg>\"}.\nHow to fix: keep the same idea, wording and layout style; move things apart and re-aim arrows rather than shrinking text; leave at least 10 units of margin at every edge. Keep the same viewBox, single-quoted attributes, light colours, no script, no style element, no external references, and keep every <image> element with its href unchanged (the class's cast; you may move or resize it).\n\nThe figure's SVG code:\n<svg viewBox='0 0 480 270' xmlns='http://www.w3.org/2000/svg'><rect width='40' height='40'/></svg>\n\nOutput ONLY raw JSON.",
         "type": "text"
        },
@@ -2791,29 +2768,6 @@
     "tools": [
      "calculate"
     ]
-   },
-   {
-    "json_mode": true,
-    "kind": "figure-check",
-    "max_tokens": 8192,
-    "messages": [
-     {
-      "content": [
-       {
-        "text": "You check one figure on a teacher's blackboard before the student sees it. The attached image is exactly how it will look: light chalk on a dark green board. Lesson: \"Entropy From Your Slides\". At this step the teacher says: \"Today Aiko runs a steam engine, and Bunta keeps it cool.\" Caption under it: \"Engine sketch\". This is a corrected version: check it just as strictly.\n\nLook at the IMAGE, not only the code, and check:\n1. Text overlapping other text, lines, arrows or shapes; labels crowding each other.\n2. Anything cut off at an edge or outside the frame.\n3. Arrows: each starts at the thing it comes from, ends right at (touching, not inside, not short of) the thing it points to, and points the right way.\n4. Each label sits next to the thing it names, so nothing is ambiguous.\n5. Readability: text big enough (font-size at least 12) and light enough to read on the dark board.\n6. The figure shows what the teacher says (same numbers, names, order and direction).\n\nIf everything is fine, answer {\"ok\": true}. Small imperfections that do not confuse a student are fine.\n\nOtherwise fix it and answer {\"ok\": false, \"problems\": [\"one short line per problem\"], \"svg\": \"<the complete corrected svg>\"}.\nHow to fix: keep the same idea, wording and layout style; move things apart and re-aim arrows rather than shrinking text; leave at least 10 units of margin at every edge. Keep the same viewBox, single-quoted attributes, light colours, no script, no style element, no external references, and keep every <image> element with its href unchanged (the class's cast; you may move or resize it).\n\nThe figure's SVG code:\n<svg viewBox='0 0 480 270' xmlns='http://www.w3.org/2000/svg'><rect x='20' y='20' width='40' height='40'/></svg>\n\nOutput ONLY raw JSON.",
-        "type": "text"
-       },
-       {
-        "image_url": {
-         "url": "data:image/png;base64,ZmFrZS1wbmc6PHN2ZyB2aWV3Qm94PScwIDAgNDgwIDI3MCcgeG1sbnM9J2h0dHA6Lw=="
-        },
-        "type": "image_url"
-       }
-      ],
-      "role": "user"
-     }
-    ],
-    "tools": []
    },
    {
     "json_mode": true,

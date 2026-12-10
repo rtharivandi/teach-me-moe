@@ -352,7 +352,7 @@ class FigureCheck(unittest.TestCase):
     def fake_call(self, messages, json_mode=False, thinking=None):
         import json
         from types import SimpleNamespace
-        self.assertIs(thinking, False)
+        self.assertIsNone(thinking)
         self.requests.append(messages)
         reply = self.replies.pop(0)
         if isinstance(reply, Exception):
@@ -362,12 +362,12 @@ class FigureCheck(unittest.TestCase):
     def step(self):
         return {"format": "svg", "body": self.DRAWN, "dialogue": "Look at this.", "caption": ""}
 
-    def test_a_problem_is_fixed_and_the_fix_looked_at_again(self):
-        self.replies = [{"ok": False, "problems": ["text cut off"], "svg": self.FIXED}, {"ok": True}]
+    def test_a_problem_is_fixed_in_a_single_pass(self):
+        self.replies = [{"ok": False, "problems": ["text cut off"], "svg": self.FIXED}]
         step = self.step()
         self.assertEqual(self.figure_check.check_figures([step], "Heat"), 1)
         self.assertEqual(step["body"], self.FIXED)
-        self.assertEqual(len(self.requests), 2)
+        self.assertEqual(len(self.requests), 1)
         picture = self.requests[0][0]["content"][1]
         self.assertEqual(picture["type"], "image_url")
         self.assertTrue(picture["image_url"]["url"].startswith("data:image/png;base64,"))
@@ -738,6 +738,12 @@ class UsageLog(unittest.TestCase):
         self.assertEqual({key: entries[0][key] for key in ("input", "output", "cache_hit", "reasoning")},
                          {"input": 16000, "output": 7000, "cache_hit": 12000, "reasoning": 2500})
         self.assertTrue(entries[0]["caller"].endswith("test_deepseek_usage_with_cache_hits_and_reasoning"))
+
+    def test_haiku_5_5_uses_updated_list_rates_while_older_haiku_keeps_legacy_rates(self):
+        from ai import usage_log
+        self.assertEqual(usage_log._estimate_cost("claude-haiku-5-5", 1_000_000, 0, 1_000_000), 0.6)
+        self.assertEqual(usage_log._estimate_cost("claude-haiku-5-5", 1_000_000, 1_000_000, 0), 0.01)
+        self.assertEqual(usage_log._estimate_cost("claude-haiku-4-5", 1_000_000, 0, 1_000_000), 6.0)
 
 
 class DeepSeekOptions(unittest.TestCase):
