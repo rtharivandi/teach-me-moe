@@ -1,11 +1,38 @@
-/* FIH mode (js/fih.js): Net-san walks off to the right to change and walks back in.
-   After the other page files, so a walk beats an idle hop that starts meanwhile. */
+/* FIH mode (js/fih.js): Net-san puts on the fish suit in place (shaking as she pulls it down),
+   and walks off to change back out of it. After the other page files, so these beat an idle hop. */
 .nsprite.walkoff {
-  animation: walk-off 1.5s ease-in 1 forwards!important;
+  animation: walk-off 1.5s ease-in 1 forwards !important;
 }
 
 .nsprite.walkin {
-  animation: walk-off 1.5s ease-out 1 reverse both!important;
+  animation: walk-off 1.5s ease-out 1 reverse both !important;
+}
+
+.nsprite.fihshake {
+  animation: fih-shake 0.65s ease-in-out infinite !important;
+  transform-origin: center bottom;
+}
+
+@keyframes fih-shake {
+  0%,
+  100% {
+    transform: translate(0, 0) rotate(0deg);
+  }
+  25% {
+    transform: translate(-3px, 2px) rotate(-1.1deg);
+  }
+  50% {
+    transform: translate(0, 0) rotate(0deg);
+  }
+  75% {
+    transform: translate(3px, 2px) rotate(1.1deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nsprite.fihshake {
+    animation: none !important;
+  }
 }
 
 @keyframes walk-off {
@@ -50,5 +77,7 @@
 }
 
 .hero .nsprite.fihsuit {
-  max-width: 230px;
+  height: 265px;
+  max-width: 265px;
+  bottom: -4px;
 }

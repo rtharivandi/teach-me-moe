@@ -75,6 +75,9 @@ async function run(page) {
   check('home: greets the student by name', (await text('#hgreet')).includes('Mika'), await text('#hgreet'));
   check('home: recent lessons listed', (await page.evaluate(`document.querySelectorAll('#hrecent > *').length`)) > 0);
   check('home: revisit card highlights <=3 star lesson', await visible('#hrevisit'));
+  await click('#htab-recent');
+  check('home: recent lessons tab shows recent cards', await visible('#hrecentwrap'));
+  await click('#htab-revisit');
   check('home: Net-san is drawn', (await page.evaluate(`document.getElementById('hsprite').src`)).includes('/sprites/net-san/'));
   /* a line with its own face ("(pouting) Hmph!..." in the test lines), then back to her resting pose */
   const drawingOf = (expression) => page.evaluate(`(async () => (await import('/js/ui.js')).expressionUrl('${expression}'))()`);
@@ -85,13 +88,48 @@ async function run(page) {
   check('home: the face is not in the words', (await text('#v-home .bubble')).startsWith('Hmph!'), await text('#v-home .bubble'));
   check('home: she settles back to her casual pose', await waitFor(`document.getElementById('hsprite').src.endsWith(${JSON.stringify(await drawingOf('casual'))})`, 12000));
   check('library rail: subject shown', (await text('aside')).includes('Physics'));
+  check('library rail: subject starts with auto-picked atom icon', (await page.evaluate(`document.querySelector('.subj > summary .dot')?.dataset.subjectIcon`)) === 'atom');
+  await click('.subj > summary .dot');
+  check('library rail: clicking subject badge opens 12-icon picker', (await page.evaluate(`document.querySelectorAll('.icon-picker .icon-picker-opt').length`)) === 12);
+  await click('.icon-picker .icon-picker-opt[data-subject-icon="computer"]');
+  check('library rail: choosing a subject icon saves and updates the badge', await waitFor(`document.querySelector('.subj > summary .dot')?.dataset.subjectIcon === 'computer' && !document.querySelector('.icon-picker')`, 4000));
+  await click('.subj > summary .dot');
+  await click('.icon-picker .icon-picker-opt[data-subject-icon="atom"]');
+  await waitFor(`document.querySelector('.subj > summary .dot')?.dataset.subjectIcon === 'atom'`, 4000);
   await click('#railhide');
   check('library rail: desktop sidebar collapses to slim strip', await page.evaluate(`document.body.classList.contains('rail-collapsed') && document.querySelector('main > aside').getBoundingClientRect().width < 70`));
   await click('#railtoggle');
   check('library rail: desktop sidebar expands back', await page.evaluate(`!document.body.classList.contains('rail-collapsed') && document.querySelector('main > aside').getBoundingClientRect().width > 200`));
+  await click('#libsorttoggle');
   await page.evaluate(`(() => { const select = document.getElementById('libsort'); select.value = 'score-asc'; select.dispatchEvent(new Event('change')); })()`);
   check('library rail: sort selector updates hint', (await text('#libhint')).includes('Lowest score first'));
   await page.evaluate(`(() => { const select = document.getElementById('libsort'); select.value = 'custom'; select.dispatchEvent(new Event('change')); })()`);
+  await click('#libsorttoggle');
+  await page.evaluate(`document.querySelectorAll('#hist details').forEach((node) => { node.open = true; })`);
+  const singleLineHeight = await page.evaluate(`document.querySelector('#hist .hist .t-title')?.getBoundingClientRect().height || 0`);
+  check('library rail: lesson title stays on one line', singleLineHeight > 0 && singleLineHeight < 24, `height=${singleLineHeight}`);
+  await page.evaluate(`(() => {
+    const button = document.querySelector('#hist .hist .t');
+    button.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true }));
+  })()`);
+  check('library rail: double-clicking lesson title opens inline editor', await waitFor(`!!document.querySelector('#hist .hist .rename-input')`, 2000));
+  await page.evaluate(`(() => {
+    const input = document.querySelector('#hist .hist .rename-input');
+    input.value = 'Heat Engines: Hot & Cold Reservoirs';
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+  })()`);
+  check('library rail: renaming lesson persists new title', await waitFor(`document.querySelector('#hist .hist .t-title')?.textContent === 'Heat Engines: Hot & Cold Reservoirs'`, 4000));
+  await page.evaluate(`(() => {
+    const button = document.querySelector('#hist .hist .t');
+    button.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true }));
+  })()`);
+  await waitFor(`!!document.querySelector('#hist .hist .rename-input')`, 2000);
+  await page.evaluate(`(() => {
+    const input = document.querySelector('#hist .hist .rename-input');
+    input.value = 'Hot Reservoir, Cold Reservoir';
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+  })()`);
+  await waitFor(`document.querySelector('#hist .hist .t-title')?.textContent === 'Hot Reservoir, Cold Reservoir'`, 4000);
   await page.evaluate(`(() => { const input = document.getElementById('libfilter'); input.value = 'Aiko steam'; input.dispatchEvent(new Event('input')); })()`);
   check('library rail: deep search finds text inside a lesson body', await waitFor(`document.querySelectorAll('#hist .matchsnip mark').length > 0`, 4000));
   await click('#libfilterclear');
@@ -313,13 +351,43 @@ async function run(page) {
   await shot('settings');
   pageErrors('settings');
 
-  // ---- FIH mode: she walks off, comes back as the fish suit, and talks with its open mouth
+  // ---- FIH mode: 4-frame putting-on animatic -> fish suit -> talks with open mouth -> changes back
   await click('#fih');
   await page.goto(BASE + '#/home', 300);
-  check('fih: she walks off to change', await waitFor(`document.getElementById('hsprite').classList.contains('walkoff')`, 4000));
-  check('fih: she comes back as the fish', await waitFor(`document.getElementById('hsprite').src.includes('fih_')`, 4000));
-  await shot('fih-walkin');
-  check('fih: she has finished walking in', await waitFor(`!document.getElementById('hsprite').classList.contains('walkin')`, 4000));
+  check(
+    'fih: frame 1 shows slouch + "The fish suit? Again?"',
+    await waitFor(
+      `document.getElementById('hsprite').src.includes('fih_puton_1') && (document.querySelector('.view.active .bubble') || {}).textContent.includes('The fish suit? Again?')`,
+      4000,
+    ),
+  );
+  await shot('fih-puton-1');
+  check(
+    'fih: frame 2 shows sigh + "Sigh... Fine..."',
+    await waitFor(
+      `document.getElementById('hsprite').src.includes('fih_puton_2') && (document.querySelector('.view.active .bubble') || {}).textContent.includes('Sigh... Fine...')`,
+      4000,
+    ),
+  );
+  await shot('fih-puton-2');
+  check('fih: frame 3 pulls the fish head up', await waitFor(`document.getElementById('hsprite').src.includes('fih_puton_3')`, 4000));
+  await shot('fih-puton-3');
+  check(
+    'fih: frame 4 pulls the fish head down while shaking',
+    await waitFor(
+      `document.getElementById('hsprite').src.includes('fih_puton_4') && document.getElementById('hsprite').classList.contains('fihshake')`,
+      4000,
+    ),
+  );
+  await shot('fih-puton-4');
+  check(
+    'fih: lands in fih_closed with shake cleared',
+    await waitFor(
+      `document.getElementById('hsprite').src.includes('fih_closed') && !document.getElementById('hsprite').classList.contains('fihshake')`,
+      4000,
+    ),
+  );
+  await sleep(600);
   await click('#hsprite'); /* a poke makes her say something */
   check('fih: she talks with the open mouth', await waitFor(`document.getElementById('hsprite').src.includes('fih_open')`, 3000));
   check('fih: and closes it when done', await waitFor(`document.getElementById('hsprite').src.includes('fih_closed')`, 4000));
@@ -327,8 +395,35 @@ async function run(page) {
   await page.goto(BASE + '#/settings', 600);
   await click('#fih');
   await page.goto(BASE + '#/home', 300);
-  check('fih: off again, she changes back', await waitFor(`document.getElementById('hsprite').src.includes('/sprites/net-san/') && !document.getElementById('hsprite').src.includes('fih_')`, 6000));
+  check(
+    'fih: taking off starts by shaking fih_closed',
+    await waitFor(
+      `document.getElementById('hsprite').src.includes('fih_closed') && document.getElementById('hsprite').classList.contains('fihshake')`,
+      4000,
+    ),
+  );
+  check(
+    'fih: taking off shows frame 4 + "Finally off this thing..."',
+    await waitFor(
+      `document.getElementById('hsprite').src.includes('fih_puton_4') && (document.querySelector('.view.active .bubble') || {}).textContent.includes('Finally off this thing...')`,
+      4000,
+    ),
+  );
+  await shot('fih-takeoff-4');
+  check(
+    'fih: off again, she returns to normal Net-san',
+    await waitFor(
+      `document.getElementById('hsprite').src.includes('/sprites/net-san/') && !document.getElementById('hsprite').src.includes('fih_') && !document.getElementById('hsprite').classList.contains('fihshake')`,
+      6000,
+    ),
+  );
   pageErrors('fih');
+
+  const iconState = await page.evaluate(`({
+    remaining: document.querySelectorAll('[data-icon]').length,
+    rendered: document.querySelectorAll('.uicon svg').length,
+  })`);
+  check('icons: every static placeholder hydrated into a pastel SVG', iconState.remaining === 0 && iconState.rendered >= 15, `remaining=${iconState.remaining}, rendered=${iconState.rendered}`);
 
   /* clean(): tricks that got past it before the December 2026 pentest (all must be stripped),
      and ordinary drawings that must survive it. */

@@ -1,7 +1,7 @@
 /* ui.js — Net-san herself and the small shared pieces of the interface: her drawing (setSprite and
    the frame sequences), her speech bubble and dialogue line (say), her hand-written lines (sayLine,
    bubbleLine), idle chatter, pokes and focus mode; also the confirm/form dialogs and the busy message. */
-import { fihDrawing, wearingFih } from './fih.js';
+import { fihDrawing, isChangingFih, wearingFih } from './fih.js';
 import { renderDialogue } from './keywords.js';
 import { line, pickLine } from './lines.js';
 import { hooks, state, store } from './state.js';
@@ -158,7 +158,7 @@ export function settleLater() {
   if (state.view === 'lesson') return;
   settleTimer = setTimeout(() => {
     if (state.view === 'lesson' || shownExpression === RESTING_EXPRESSION) return;
-    const isBusy = state.loading || Date.now() < state.holdUntil || (hooks.skit && hooks.skit.busy());
+    const isBusy = state.loading || isChangingFih() || Date.now() < state.holdUntil || (hooks.skit && hooks.skit.busy());
     if (isBusy) {
       settleLater();
       return;
@@ -301,6 +301,7 @@ export function maybeIdleChat() {
     !document.hidden &&
     !state.loading &&
     !state.typing &&
+    !isChangingFih() &&
     !isQuiet() &&
     Date.now() - state.lastActivity > 10000 &&
     activeSprite() &&
@@ -322,6 +323,7 @@ export function maybeIdleChat() {
   document.addEventListener(eventName, () => (state.lastActivity = Date.now()), { passive: true }),
 );
 export function pokeNetSan() {
+  if (isChangingFih()) return;
   state.lastActivity = Date.now();
   clearTimeout(state.pokeTimer);
   state.pokes++;

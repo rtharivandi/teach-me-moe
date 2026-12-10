@@ -209,8 +209,20 @@ timed to the animation), and plain status/error messages ("I can read PDF or sav
 > When: on the Engines page, idle. Speech bubble. 2-4 lines.
 - [TEMP] (smug) Go on, push the sliders. They don't bite~
 
+## fih_puton_1
+> When: FIH mode is turned on — first frame of her putting the fish suit on (slouching, eye-roll). Speech bubble.
+- The fish suit? Again?
+
+## fih_puton_2
+> When: FIH mode is turned on — second frame (sighing in resignation). Speech bubble.
+- Sigh... Fine...
+
+## fih_takeoff
+> When: FIH mode is turned off — she pulls the fish head off (fish-4). Speech bubble.
+- Finally off this thing...
+
 ## fih_on
-> When: FIH mode is turned on in Settings, and she walks back in wearing the fish suit. Speech bubble. 2-4 lines.
+> When: FIH mode is turned on in Settings, and she finishes putting on the fish suit. Speech bubble. 2-4 lines.
 - [TEMP] (happy) Blub blub~ Today's lesson comes to you from under the sea! 🐟
 - [TEMP] (embarrassed) Ta-da~ Net-san, now in fish! …Don't laugh.
 

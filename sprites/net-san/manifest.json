@@ -156,7 +156,13 @@
  "avatar": "avatar",
  "fih": {
   "open": "fih_open",
-  "closed": "fih_closed"
+  "closed": "fih_closed",
+  "puton": [
+   "fih_puton_1",
+   "fih_puton_2",
+   "fih_puton_3",
+   "fih_puton_4"
+  ]
  },
  "sizes": {
   "paper_origami": {
@@ -321,6 +327,22 @@
   },
   "fih_closed": {
    "width": 893,
+   "height": 900
+  },
+  "fih_puton_1": {
+   "width": 615,
+   "height": 900
+  },
+  "fih_puton_2": {
+   "width": 615,
+   "height": 900
+  },
+  "fih_puton_3": {
+   "width": 615,
+   "height": 900
+  },
+  "fih_puton_4": {
+   "width": 599,
    "height": 900
   }
  }

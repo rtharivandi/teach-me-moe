@@ -72,7 +72,26 @@ def save_suit(sizes: dict) -> dict | None:
         picture.save(OUTPUT_DIR / f"{name}.webp", quality=WEBP_QUALITY, method=6)
         sizes[name] = {"width": picture.width, "height": picture.height}
         print(f"  {name}.webp  {(OUTPUT_DIR / f'{name}.webp').stat().st_size // 1024} KB  (FIH mode)")
-    return {"open": "fih_open", "closed": "fih_closed"}
+    suit_entry: dict = {"open": "fih_open", "closed": "fih_closed"}
+    puton_frames = []
+    step_number = 1
+    while True:
+        puton_name = f"fih_puton_{step_number}"
+        puton_path = suit_picture(puton_name)
+        if not puton_path:
+            break
+        frame = Image.open(puton_path).convert("RGBA")
+        width = round(frame.width * WEB_HEIGHT / frame.height)
+        frame.resize((width, WEB_HEIGHT), Image.LANCZOS).save(
+            OUTPUT_DIR / f"{puton_name}.webp", quality=WEBP_QUALITY, method=6
+        )
+        sizes[puton_name] = {"width": width, "height": WEB_HEIGHT}
+        puton_frames.append(puton_name)
+        print(f"  {puton_name}.webp  {(OUTPUT_DIR / f'{puton_name}.webp').stat().st_size // 1024} KB  (FIH animatic)")
+        step_number += 1
+    if puton_frames:
+        suit_entry["puton"] = puton_frames
+    return suit_entry
 
 
 def main() -> None:
