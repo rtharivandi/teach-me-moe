@@ -13,6 +13,18 @@ So wouldn't this just be my lecture slides RenPy'd, then? Well, you could make i
 
 This codebase has been designed to be modular. Pick it apart, add new things such as how you would like to be taught, add new sprites—anything. Go wild—this is open source anyway.
 
+## Features
+
+| | |
+| :---: | :--- |
+| <img src="docs/features/lesson-quiz.webp" width="420" alt="Chalkboard lesson with gated quiz"> | **Visual-novel lessons & gated questions.** Net-san teaches step by step on a chalkboard using animated SVGs, her stock cast (Aiko, Bunta & Chiaki), real Wikimedia photos, and clickable `[[keywords]]`. Gated checks lock progression until you pick the right option (with per-option hints), and raising your hand mid-lesson branches off into a detour on the subway progress map. |
+| <img src="docs/features/engines.webp" width="420" alt="Interactive chalkboard simulation engine"> | **Interactive chalkboard engines.** When a concept hinges on parameters or an algorithm, Net-san writes a live sandboxed simulation right onto the board—complete with sliders, live readouts, and optional interactive challenges—and reuses it across future lessons from the Engines gallery. |
+| <img src="docs/features/final-grade.webp" width="420" alt="Graded final question with rubric and flashcards"> | **Graded finals & one-click flashcards.** Wrap up any lesson with an open-ended final question marked against a colour-coded point rubric (1–5 stars, calculated in code so the math never drifts), then turn any missed points straight into flashcards with one click. |
+| <img src="docs/features/home.webp" width="420" alt="Home desk and textbook library sidebar"> | **Cozy study desk, textbook library & slides planner.** Every lesson is auto-filed under `Subject > Chapter > Concept` with customizable subject icons, deep search across lessons/notes/slides, drag-and-drop sorting, inline double-click renaming, auto-generated TL;DR review notes, and a PDF/HTML lecture-slides planner. |
+| <img src="docs/features/cards-skits.webp" width="420" alt="Anki flashcards and Net-san tea skit"> | **Anki flashcards & animated skits.** Import `.apkg`, `.zip`, or plain-text decks with SM-2 spaced repetition, ask Net-san for a quick explanation on any card, and watch her pass the time with frame-by-frame skits (tea break, paper planes, juggling, soap bubbles)—or toggle *Trying to focus here…* for quiet study. |
+| <img src="docs/features/chat.webp" width="420" alt="Casual chat with Net-san"> | **Casual chat, persistent memory & any LLM provider.** Hang out between lessons with web lookups and sources, a built-in Pomodoro timer, persistent Markdown memory (`IDENTITY.md` + `MEMORY.md`), and one-click switching between Anthropic, OpenAI, OpenRouter, DeepSeek, or any Custom OpenAI-compatible API. |
+| <img src="docs/features/fih.webp" width="420" alt="FIH mode fish suit"> | **FIH mode.** Toggle FIH mode in Settings and watch Net-san begrudgingly pull a photorealistic fish head over herself—complete with putting-on and taking-off animatics and mouth-flapping dialogue. *Blub. Blub. Blub.* |
+
 Some mandatory explanation for the codebase:
 
 
