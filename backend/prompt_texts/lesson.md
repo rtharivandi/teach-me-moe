@@ -76,6 +76,7 @@ Every lesson is filed like a textbook: `subject` (broad field, e.g. Computer Net
 - Reuse an existing subject / chapter / concept spelling EXACTLY when the new lesson fits it. A new lesson on a concept that already exists goes into that same concept.
 - Put a new concept into the existing chapter it belongs to; only create a new chapter when no chapter fits, and name chapters broadly enough to hold several concepts (never a chapter named after a single concept).
 - Use Title Case, 1-4 words each.
+- For `title`, always put the core topic or concept FIRST, then a colon and a playful subtitle (e.g. "SLAAC: Bunta Moves Into an Apartment With No Landlord", never "Bunta Moves Into an Apartment With No Landlord: SLAAC"), so the topic stays clear even when shortened in the library.
 - Each concept has TL;DR review notes (see `list_materials`); read them when the new lesson builds on that concept so you do not re-teach what the student already knows.
 - Open this lesson differently from your recent ones (a different first word and hook). Recent openings: {{recent_openings}}
 

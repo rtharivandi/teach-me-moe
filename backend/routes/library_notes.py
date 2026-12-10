@@ -47,7 +47,7 @@ def get_library():
                          "lessons": session_store.summaries(concept["lessons"])}
                         for concept in chapter["concepts"]]
             chapters.append({"id": chapter["id"], "name": chapter["name"], "concepts": concepts})
-        subjects.append({"id": subject["id"], "name": subject["name"],
+        subjects.append({"id": subject["id"], "name": subject["name"], "icon": library.subject_icon(subject),
                          "chapters": chapters, "studies": session_store.summaries(subject["studies"])})
     return {"subjects": subjects}
 
@@ -89,18 +89,34 @@ def move_in_library(request: MoveRequest):
 
 
 class RenameRequest(BaseModel):
-    kind: str = Field(pattern="^(concept|chapter|subject)$")
+    kind: str = Field(pattern="^(lesson|concept|chapter|subject)$")
     id: str = Field(min_length=1, max_length=40)
-    name: str = Field(min_length=1, max_length=80)
+    name: str = Field(min_length=1, max_length=140)
 
 
-RENAMERS = {"concept": library.rename_concept, "chapter": library.rename_chapter, "subject": library.rename_subject}
+RENAMERS = {
+    "lesson": library.rename_lesson,
+    "concept": library.rename_concept,
+    "chapter": library.rename_chapter,
+    "subject": library.rename_subject,
+}
 
 
 @router.post("/api/library/rename")
 def rename_in_library(request: RenameRequest):
     RENAMERS[request.kind](request.id, request.name)
     session_store.SUMMARY_CACHE.clear()
+    return get_library()
+
+
+class SubjectIconRequest(BaseModel):
+    id: str = Field(min_length=1, max_length=40)
+    icon: str = Field(min_length=1, max_length=30)
+
+
+@router.post("/api/library/subject-icon")
+def change_subject_icon(request: SubjectIconRequest):
+    library.set_subject_icon(request.id, request.icon)
     return get_library()
 
 

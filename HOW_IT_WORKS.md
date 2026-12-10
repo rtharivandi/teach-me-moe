@@ -261,7 +261,7 @@ She declares an engine in a lesson; `engine_builder.build_engine` writes its Jav
 |---|---|
 | `lessons.py` | `/api/lecture`, `/api/sessions` (list, open, delete, `/redraw`), `/api/study`, `/api/concepts/{id}/build` (all three support `?stream=1` SSE progress), `/api/interrupt`, `/api/keyword` |
 | `final_questions.py` | `/api/sessions/{id}/final`, `/api/sessions/{id}/final/grade` |
-| `library_notes.py` | `/api/library` (+ `/move`, `/rename`, `/concepts`, deleting), `/api/search`, `/api/chapters/{id}/notes`, `/api/concepts/{id}/notes` |
+| `library_notes.py` | `/api/library` (+ `/move`, `/rename`, `/subject-icon`, `/concepts`, deleting), `/api/search`, `/api/chapters/{id}/notes`, `/api/concepts/{id}/notes` |
 | `slide_decks.py` | `/api/slides` (upload, plan, approve, cancel) |
 | `engines_gallery.py` | `/api/engines` (list, improve, repair, delete) |
 | `chat_settings.py` | `/api/chat`, `/api/student`, `/api/lines`, `/api/sprites`, `/api/config` (+ `/models`, `/test`), `/api/usage` |
@@ -396,6 +396,7 @@ More detail (conventions, adding a page): `frontend/README.md`.
 | `router.js` | `#/…` URL → which view is visible; greets on Home |
 | `state.js` | `state` (shared state: the open lesson, the step, the view…), `store` (localStorage), `hooks` |
 | `util.js` | `$`, `api()` / `post()`, `clean()` (HTML sanitising), `nav()`, `element()` |
+| `icons.js` | the hand-crafted pastel 24×24 SVG UI icons (`icon()`, `setLabelWithIcon()`, `hydrateIcons()` for `data-icon` spans) |
 | `ui.js` | Net-san: her drawing, speech bubble, dialogue (`say`), her lines, idle chatter, pokes, focus mode; dialogs |
 | `lines.js` | `line('slot')`: picks one of your lines from NETSAN_LINES.md |
 | `home.js` | Home: greeting, suggestions, Continue learning, recent lessons |
@@ -475,6 +476,7 @@ record the new behaviour: `UPDATE_GOLDEN=1 .venv/bin/python -m unittest tests.ba
 | add a new API endpoint | the matching file in `backend/routes/` | copy any `@router.post(...)` function (a new file: add it to `routes/__init__.py`) |
 | change how the board / question card looks | `frontend/css/lesson.css` | `#board`, `.side`, `#qcard` |
 | change colours or fonts everywhere | `frontend/css/tokens.css` | the `--…` variables |
+| change or add a pastel UI icon | `frontend/js/icons.js` | `ICON_MARKUP` (and `.uicon` in `frontend/css/components.css`) |
 | change a page's layout | `frontend/index.html` (the `<section id="v-…">`) + that page's CSS | |
 | change her idle chatter frequency or focus mode | `frontend/js/ui.js` | `maybeIdleChat`, `isQuiet` |
 | change a Cards skit | `frontend/js/skits.js` | `skTea`, `skPlanes`, `skJuggle`, `skBubbles` (beats = [ms, drawing, line]) |

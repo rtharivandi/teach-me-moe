@@ -114,6 +114,7 @@ def run() -> list:
         new_concept = call("new concept", "POST", "/api/library/concepts", {"name": "Refrigerators", "chapter_id": chapter["id"]})
         call("rename concept", "POST", "/api/library/rename", {"kind": "concept", "id": concept_id, "name": "Heat Engines 101"})
         call("rename chapter", "POST", "/api/library/rename", {"kind": "chapter", "id": chapter["id"], "name": "Thermo"})
+        call("change subject icon", "POST", "/api/library/subject-icon", {"id": library_tree["subjects"][0]["id"], "icon": "graph"})
         tree = call("library after edits", "GET", "/api/library")
         fridge_id = next(item["id"] for item in tree["subjects"][0]["chapters"][0]["concepts"] if item["name"] == "Refrigerators")
         call("move lesson", "POST", "/api/library/move", {"kind": "lesson", "id": session_id, "to": fridge_id})

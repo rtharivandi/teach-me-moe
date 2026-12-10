@@ -56,6 +56,56 @@ LEGACY_NOTES_FILENAME = "TLDR.md"  # version 1 kept one notes file per chapter f
 SESSION_ID_PATTERN = re.compile(r"[0-9]{10,}")
 STUDY_KINDS = ("review", "test")
 
+SUBJECT_ICONS = (
+    "computer",
+    "code",
+    "graph",
+    "math",
+    "atom",
+    "flask",
+    "leaf",
+    "globe",
+    "palette",
+    "book",
+    "music",
+    "language",
+)
+DEFAULT_SUBJECT_ICON = "book"
+
+# Ordered word-start rules so specific subjects ("Machine Learning", "Algorithms", "Computer Networking")
+# land on distinct icons without accidental mid-word collisions ("Geography" vs "graph", "Earth" vs "art").
+_SUBJECT_ICON_RULES = (
+    ("code", ("algorithm", "programming", "coding", "data structure", "compiler", "software eng", "functional")),
+    ("graph", ("machine learning", "deep learning", "neural", "data science", "statistic", "probabil", "econom", "finance", "analytic", "graph", "chart", "artificial intelligence", "ai\\b")),
+    ("computer", ("computer", "network", "operating system", "database", "security", "cyber", "hardware", "linux", "web", "system", "distributed", "software", "cloud", "computing")),
+    ("math", ("math", "calcul", "algebra", "geometr", "trigon", "number theory", "discrete", "combinator", "linear")),
+    ("flask", ("chem", "biochem", "organic", "pharmac", "material", "stoichiometr")),
+    ("atom", ("physic", "thermo", "quantum", "mechanic", "electr", "astro", "optic", "engineer", "robot", "circuit", "signal")),
+    ("leaf", ("biolog", "medicin", "anatom", "genet", "neuro", "ecolog", "botan", "psycholog", "health", "physiology", "zoolog", "earth")),
+    ("book", ("literature", "philosoph", "law\\b", "ethic", "poetry", "novel", "reading")),
+    ("globe", ("histor", "geograph", "politic", "sociolog", "anthropolog", "civic", "world", "culture", "diplomac", "government")),
+    ("palette", ("art\\b", "arts\\b", "paint", "design", "draw", "architect", "photo", "film", "cinema", "sculpt", "illustrat")),
+    ("music", ("music", "piano", "guitar", "melod", "harmon", "acoust", "audio", "sing", "compos")),
+    ("language", ("language", "japanese", "english", "french", "spanish", "german", "chinese", "korean", "latin", "linguist", "grammar", "rhetoric")),
+)
+
+
+def suggest_subject_icon(subject_name: str) -> str:
+    """Picks a fitting default subject icon from the subject's name."""
+    lowered = re.sub(r"\s+", " ", str(subject_name or "")).strip().lower()
+    for icon_name, keywords in _SUBJECT_ICON_RULES:
+        for keyword in keywords:
+            if re.search(rf"\b{keyword}", lowered):
+                return icon_name
+    return DEFAULT_SUBJECT_ICON
+
+
+def subject_icon(subject: dict) -> str:
+    stored = subject.get("icon")
+    if stored in SUBJECT_ICONS:
+        return stored
+    return suggest_subject_icon(subject.get("name") or "")
+
 # Every read-modify-write of the manifest (and of session files it renames) holds this lock.
 # FastAPI runs sync endpoints and background tasks on a thread pool, so writes can overlap.
 LIBRARY_LOCK = threading.RLock()
@@ -348,7 +398,14 @@ def _find_or_add_subject(library: dict, subject_name: str) -> dict:
     for subject in library["subjects"]:
         if _same_name(subject["name"], subject_name):
             return subject
-    subject = {"id": _new_id("s"), "name": subject_name, "chapters": [], "studies": [], "decks": []}
+    subject = {
+        "id": _new_id("s"),
+        "name": subject_name,
+        "icon": suggest_subject_icon(subject_name),
+        "chapters": [],
+        "studies": [],
+        "decks": [],
+    }
     library["subjects"].append(subject)
     return subject
 
@@ -704,6 +761,27 @@ def rename_chapter(chapter_id: str, new_name: str) -> None:
         for session_id in chapter_lesson_ids(chapter):
             _set_session_filing(session_id, subject["name"], new_name)
         save_library(library)
+
+
+def set_subject_icon(subject_id: str, icon_name: str) -> dict:
+    """Stores a user-chosen icon on one subject in library.json."""
+    cleaned = str(icon_name or "").strip().lower()
+    if cleaned not in SUBJECT_ICONS:
+        raise LibraryError(f'Unknown subject icon "{icon_name}".')
+    with LIBRARY_LOCK:
+        library = load_library()
+        subject = find_subject(library, subject_id)
+        subject["icon"] = cleaned
+        save_library(library)
+        return subject
+
+
+def rename_lesson(session_id: str, new_title: str) -> None:
+    """Renames one lesson's title in its session file."""
+    cleaned = re.sub(r"\s+", " ", str(new_title or "")).strip()[:140]
+    if not cleaned:
+        raise LibraryError("The title cannot be empty.")
+    update_session(session_id, lambda record: record.setdefault("lecture", {}).__setitem__("title", cleaned))
 
 
 def rename_concept(concept_id: str, new_name: str) -> None:

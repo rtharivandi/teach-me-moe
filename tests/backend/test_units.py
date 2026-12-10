@@ -114,6 +114,56 @@ class Names(unittest.TestCase):
             names_after_delete = [concept["name"] for _, _, concept in library._all_concepts(library.load_library())]
             self.assertEqual(names_after_delete, ["From Slides"])
 
+    def test_subject_icon_suggestion_and_override(self):
+        import tempfile
+        from pathlib import Path
+        from unittest import mock
+        from core import paths
+        expected = {
+            "Computer Networking": "computer",
+            "Algorithms": "code",
+            "Machine Learning": "graph",
+            "Mathematics": "math",
+            "Physics": "atom",
+            "Organic Chemistry": "flask",
+            "Molecular Biology": "leaf",
+            "Earth Science": "leaf",
+            "History": "globe",
+            "Geography": "globe",
+            "Painting & Drawing": "palette",
+            "Photography": "palette",
+            "Music Theory": "music",
+            "Japanese Language": "language",
+            "World Literature": "book",
+            "General Studies": "book",
+        }
+        for subject_name, icon_name in expected.items():
+            self.assertEqual(library.suggest_subject_icon(subject_name), icon_name, subject_name)
+
+        folder = Path(tempfile.mkdtemp(prefix="teachme-icon-"))
+        sessions_dir = folder / "sessions"
+        materials_dir = folder / "materials"
+        sessions_dir.mkdir()
+        materials_dir.mkdir()
+        with mock.patch.object(paths, "SESSIONS_DIR", sessions_dir), \
+             mock.patch.object(paths, "MATERIALS_DIR", materials_dir):
+            record = {"id": "1700000000002", "kind": "lesson", "topic": "TCP", "created": 1,
+                      "lecture": {"subject": "Computer Networking", "chapter": "Transport", "concept": "TCP", "title": "TCP", "pages": []}}
+            library.write_session(record)
+            library.file_lesson("1700000000002", "Computer Networking", "Transport", "TCP")
+            loaded = library.load_library()
+            subject = loaded["subjects"][0]
+            self.assertEqual(library.subject_icon(subject), "computer")
+            library.set_subject_icon(subject["id"], "globe")
+            self.assertEqual(library.subject_icon(library.load_library()["subjects"][0]), "globe")
+            with self.assertRaises(library.LibraryError):
+                library.set_subject_icon(subject["id"], "not-a-real-icon")
+
+            library.rename_lesson("1700000000002", "TCP: Reliable Streams")
+            self.assertEqual(library.read_session("1700000000002")["lecture"]["title"], "TCP: Reliable Streams")
+            with self.assertRaises(library.LibraryError):
+                library.rename_lesson("1700000000002", "   ")
+
 
 if __name__ == "__main__":
     unittest.main()

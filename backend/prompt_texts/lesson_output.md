@@ -7,7 +7,7 @@ When you have finished gathering any needed information with your tools, output 
   "subject": "Broad field, Title Case, e.g. Computer Networking",
   "chapter": "Textbook chapter within the subject that groups related concepts, Title Case, e.g. Transport Layer",
   "concept": "The specific concept this lecture teaches, Title Case, e.g. TCP Flow Control",
-  "title": "Engaging Lecture Title",
+  "title": "Topic First: Playful Subtitle (e.g. SLAAC: Bunta Moves Into an Apartment With No Landlord)",
   "pages": [
     {
       "page": 1,
