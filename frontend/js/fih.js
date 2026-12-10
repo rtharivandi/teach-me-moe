@@ -7,7 +7,17 @@
    and pulls the fish head off (falling back to walking off/in when no puton frames are built). */
 import { line } from './lines.js';
 import { state, store } from './state.js';
-import { activeSprite, bubble, bubbleLine, preloadDrawings, redrawSprite, setSprite, showSkitFrame } from './ui.js';
+import {
+  activeSprite,
+  bubble,
+  bubbleLine,
+  preloadDrawings,
+  redrawSprite,
+  restingExpression,
+  setSprite,
+  settleToResting,
+  showSkitFrame,
+} from './ui.js';
 
 const WALK_MS = 1500; /* the length of the walk-off / walk-in animations in fih.css */
 const LOOK_FOR_HER_MS = 700; /* after a page change, her drawing is on screen by then */
@@ -79,13 +89,21 @@ function scheduleBeat(delayMs, expectedWanted, action) {
   );
 }
 
+function restoreUnderlyingSprite() {
+  if (state.view !== 'lesson' && restingExpression() === 'sleepy') {
+    settleToResting(true);
+    return;
+  }
+  setSprite(state.currentExpression || restingExpression(), false, true);
+}
+
 /* Plays the 4-frame putting-on animatic right where she stands:
    fish-1 ("The fish suit? Again?") -> fish-2 ("Sigh... Fine...") -> fish-3 -> fish-4 (shakes) -> fih_closed. */
 function putOnSuit(frames) {
   if (reducedMotion()) {
     wearing = true;
     changing = false;
-    setSprite(state.currentExpression || 'casual', false, true);
+    restoreUnderlyingSprite();
     bubbleLine('fih_on', 3600);
     return;
   }
@@ -125,7 +143,7 @@ function putOnSuit(frames) {
     setShaking(false);
     wearing = true;
     state.holdUntil = 0;
-    setSprite(state.currentExpression || 'casual', false, true);
+    restoreUnderlyingSprite();
   });
 
   scheduleBeat(totalPutOnMs + PUTON_SETTLE_MS, true, () => {
@@ -141,7 +159,7 @@ function takeOffSuit(frames) {
   if (reducedMotion()) {
     wearing = false;
     changing = false;
-    setSprite(state.currentExpression || 'casual', false, true);
+    restoreUnderlyingSprite();
     bubbleLine('fih_off', 3600);
     return;
   }
@@ -152,7 +170,7 @@ function takeOffSuit(frames) {
   /* Beat 1: fish_closed gently wiggles to loosen the fish head */
   state.lastActivity = Date.now();
   hideBubbles();
-  setSprite(state.currentExpression || 'casual', false, true);
+  restoreUnderlyingSprite();
   state.holdUntil = Date.now() + TAKEOFF_SHAKE_MS + TAKEOFF_FRAME_4_MS + 400;
   setShaking(true);
 
@@ -169,7 +187,7 @@ function takeOffSuit(frames) {
     animaticTimers = [];
     changing = false;
     state.holdUntil = 0;
-    setSprite(state.currentExpression || 'casual', false, true);
+    restoreUnderlyingSprite();
   });
 }
 

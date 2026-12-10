@@ -84,14 +84,35 @@ export function setBusy(isBusy, message) {
 const SPRITE_DIR = '/sprites/net-san/';
 const DEFAULT_EXPRESSION = 'relaxed';
 const DEFAULT_FRAME_MS = 1400;
-const RESTING_EXPRESSION = 'casual'; /* outside lessons she goes back to this after a reaction */
+const NIGHT_START_HOUR = 22; /* 10 PM local time: resting pose becomes sleepy.webp */
+const NIGHT_END_HOUR = 5; /* 5 AM local time: back to casual.webp */
 const SETTLE_AFTER_MS = 8000;
+const SLEEPY_FIDGET_MIN_MS = 25000;
+const SLEEPY_FIDGET_EXTRA_MS = 25000;
+const SLEEPY_RUB_MS = 1500;
+const SLEEPY_YAWN_MS = 1600;
+const LESSON_SLEEPY_IDLE_MS = 70000;
 
 let shownExpression = null;
 let shownDrawing = null; /* { drawing, isTalking } of the last showDrawing, for redrawSprite */
 let frameTimer = null;
 let settleTimer = null;
+let sleepyFidgetTimer = null;
+let sleepyStepTimers = [];
 const preloaded = new Set();
+
+export function isLateNight(now = new Date()) {
+  const hour = now.getHours();
+  return hour >= NIGHT_START_HOUR || hour < NIGHT_END_HOUR;
+}
+
+function isPomodoroBreak() {
+  const pomo = hooks.pomodoro && hooks.pomodoro();
+  return Boolean(pomo && pomo.running && pomo.mode === 'break');
+}
+
+const shouldRestSleepy = () => isLateNight() || isPomodoroBreak();
+export const restingExpression = () => (shouldRestSleepy() ? 'sleepy' : 'casual');
 
 const closedMouth = (entry) => entry.frames[entry.frames.length - 1];
 const openMouth = (entry) => (entry.talking ? entry.talking[entry.talking.length - 1] : closedMouth(entry));
@@ -140,9 +161,94 @@ export function redrawSprite() {
   if (shownDrawing) showDrawing(shownDrawing.drawing, shownDrawing.isTalking);
 }
 
+function clearSleepyFidget() {
+  clearTimeout(sleepyFidgetTimer);
+  sleepyFidgetTimer = null;
+  sleepyStepTimers.forEach(clearTimeout);
+  sleepyStepTimers = [];
+}
+
+function canSleepyFidget() {
+  if (document.hidden || !shouldRestSleepy() || isQuiet()) return false;
+  if (state.loading || state.typing || isChangingFih() || wearingFih()) return false;
+  if (hooks.skit && hooks.skit.busy()) return false;
+  if (Date.now() < state.holdUntil) return false;
+  if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
+  const sprite = activeSprite();
+  if (!sprite || sprite.hidden) return false;
+  return shownExpression === 'sleepy' && Boolean(shownDrawing && shownDrawing.drawing === 'sleepy');
+}
+
+function scheduleSleepyFidget() {
+  clearTimeout(sleepyFidgetTimer);
+  if (!shouldRestSleepy() || isQuiet()) return;
+  sleepyFidgetTimer = setTimeout(() => {
+    if (canSleepyFidget()) {
+      triggerSleepyFidget();
+    } else if (shownExpression === 'sleepy' && shouldRestSleepy()) {
+      scheduleSleepyFidget();
+    }
+  }, SLEEPY_FIDGET_MIN_MS + Math.random() * SLEEPY_FIDGET_EXTRA_MS);
+}
+
+/* Quietly plays one sleepy micro-animation (eye-rub, yawn, or both) with no speech bubble,
+   then settles back onto still sleepy.webp. Returns true when started. */
+export function triggerSleepyFidget(force = false) {
+  if (!force && !canSleepyFidget()) return false;
+  clearSleepyFidget();
+  preloadDrawings(['sleepy', 'sleepy_rubbing_eyes', 'yawning']);
+  const roll = Math.random();
+  const sequence =
+    roll < 0.5
+      ? [['sleepy_rubbing_eyes', SLEEPY_RUB_MS]]
+      : roll < 0.85
+        ? [['yawning', SLEEPY_YAWN_MS]]
+        : [
+            ['sleepy_rubbing_eyes', SLEEPY_RUB_MS - 100],
+            ['yawning', SLEEPY_YAWN_MS],
+          ];
+  let elapsed = 0;
+  sequence.forEach(([drawing, duration]) => {
+    sleepyStepTimers.push(
+      setTimeout(() => {
+        if (shownExpression === 'sleepy') showDrawing(drawing);
+      }, elapsed),
+    );
+    elapsed += duration;
+  });
+  sleepyStepTimers.push(
+    setTimeout(() => {
+      sleepyStepTimers = [];
+      if (shownExpression === 'sleepy') {
+        showDrawing('sleepy');
+        scheduleSleepyFidget();
+      }
+    }, elapsed),
+  );
+  return true;
+}
+
+/* Shows the resting pose cleanly as a still drawing (so settling into sleepy.webp does not
+   replay the full 4-frame yawn sequence on every page switch). */
+export function settleToResting(updateStateExpression = true) {
+  const resting = restingExpression();
+  clearInterval(frameTimer);
+  clearSleepyFidget();
+  if (updateStateExpression) state.currentExpression = resting;
+  shownExpression = resting;
+  const entry = expressionEntry(resting);
+  if (!entry || !entry.frames.length) return;
+  showDrawing(entry.frames[0]);
+  if (resting === 'sleepy') {
+    preloadDrawings(['sleepy', 'sleepy_rubbing_eyes', 'yawning']);
+    scheduleSleepyFidget();
+  }
+}
+
 /* A drawing outside the expressions (a skit frame), held for `holdMs` so nothing replaces it. */
 export function showSkitFrame(drawing, holdMs) {
   clearInterval(frameTimer);
+  clearSleepyFidget();
   shownExpression = null;
   state.holdUntil = Date.now() + holdMs;
   showDrawing(drawing);
@@ -152,19 +258,20 @@ export function showSkitFrame(drawing, holdMs) {
 export const startThinking = () => setSprite('thinking', false, true, true);
 
 /* Outside lessons she does not hold a reaction (a cheer, a pout) forever: some seconds after it she
-   goes back to her resting pose. Lessons keep the face of the step; a skit or a held moment waits. */
+   goes back to her resting pose (casual by day; still sleepy.webp after 10 PM or on Pomodoro breaks).
+   Lessons keep the face of the step; a skit or a held moment waits. */
 export function settleLater() {
   clearTimeout(settleTimer);
   if (state.view === 'lesson') return;
   settleTimer = setTimeout(() => {
-    if (state.view === 'lesson' || shownExpression === RESTING_EXPRESSION) return;
+    const resting = restingExpression();
+    if (state.view === 'lesson' || shownExpression === resting) return;
     const isBusy = state.loading || isChangingFih() || Date.now() < state.holdUntil || (hooks.skit && hooks.skit.busy());
     if (isBusy) {
       settleLater();
       return;
     }
-    state.currentExpression = RESTING_EXPRESSION;
-    setSprite(RESTING_EXPRESSION, false, true);
+    settleToResting(true);
   }, SETTLE_AFTER_MS);
 }
 
@@ -173,7 +280,8 @@ export function setSprite(expression, isTalking, forceUpdate, keepLooping = fals
   if (isHeld) return;
   const entry = expressionEntry(expression);
   if (!entry || !entry.frames.length) return;
-  if (expression !== RESTING_EXPRESSION) settleLater();
+  clearSleepyFidget();
+  if (expression !== restingExpression()) settleLater();
 
   if (isTalking && hasMouth(entry)) {
     showDrawing(openMouth(entry), true);
@@ -183,6 +291,7 @@ export function setSprite(expression, isTalking, forceUpdate, keepLooping = fals
   if (expression === shownExpression && !forceUpdate) {
     /* already showing (or playing) it: only close the mouth after talking */
     if (hasMouth(entry)) showDrawing(closedMouth(entry));
+    if (expression === 'sleepy' && shouldRestSleepy()) scheduleSleepyFidget();
     return;
   }
 
@@ -190,13 +299,20 @@ export function setSprite(expression, isTalking, forceUpdate, keepLooping = fals
   clearInterval(frameTimer);
   const frames = entry.frames;
   showDrawing(frames[0]);
-  if (frames.length < 2) return;
+  if (frames.length < 2) {
+    if (expression === 'sleepy' && shouldRestSleepy()) scheduleSleepyFidget();
+    return;
+  }
   preloadDrawings(frames);
   let frameIndex = 0;
   frameTimer = setInterval(() => {
     frameIndex += 1;
     if (frameIndex >= frames.length) {
-      if (!(entry.loop && keepLooping)) return clearInterval(frameTimer); /* chosen as an expression, it plays once */
+      if (!(entry.loop && keepLooping)) {
+        clearInterval(frameTimer); /* chosen as an expression, it plays once */
+        if (expression === 'sleepy' && shouldRestSleepy()) scheduleSleepyFidget();
+        return;
+      }
       frameIndex = 0;
     }
     showDrawing(frames[frameIndex]);
@@ -235,6 +351,8 @@ export function playAnimation(animationName) {
    stays open for about as long as the line takes to say, then closes. */
 export function flapSprite(expression, textLength) {
   const talkDuration = Math.min(1600, textLength * 55);
+  /* Do not replay the 4-frame yawn burst when she is already resting calmly in sleepy.webp. */
+  if (expression === 'sleepy' && shownExpression === 'sleepy' && !wearingFih()) return;
   setSprite(expression, false, true);
   const entry = expressionEntry(expression);
   if (!entry || !hasMouth(entry)) return;
@@ -290,7 +408,12 @@ export function pickIdleLine() {
 export const isQuiet = () => store.get('quiet', false) === true;
 export function setQuiet(quiet) {
   store.set('quiet', quiet);
-  if (quiet && hooks.skit && hooks.skit.busy()) hooks.skit.stop();
+  if (quiet) {
+    if (hooks.skit && hooks.skit.busy()) hooks.skit.stop();
+    clearSleepyFidget();
+  } else if (shownExpression === 'sleepy' && shouldRestSleepy()) {
+    scheduleSleepyFidget();
+  }
   window.dispatchEvent(new CustomEvent('quiet-changed'));
   bubbleLine(quiet ? 'quiet_on' : 'quiet_off', 3200, quiet ? 'embarrassed' : 'happy');
 }
@@ -308,10 +431,21 @@ export function maybeIdleChat() {
     !activeSprite().hidden
   ) {
     const skit = hooks.skit;
+    const idleMs = Date.now() - state.lastActivity;
+    const lessonLongIdleSleepy =
+      state.view === 'lesson' &&
+      state.stepIndex >= 0 &&
+      shouldRestSleepy() &&
+      idleMs >= LESSON_SLEEPY_IDLE_MS &&
+      shownExpression !== 'sleepy';
     if (state.view === 'cards' && skit && !skit.busy() && Math.random() < 0.65 && skit.start()) {
       /* Net-san performs */
+    } else if (lessonLongIdleSleepy) {
+      /* After a long pause on one lesson step at night (or on break), quietly drift to still sleepy.webp
+         without altering the lesson's saved step expression. */
+      settleToResting(false);
     } else if (!(hooks.skit && hooks.skit.busy())) {
-      playAnimation(pickRandomLine(['hop', 'sway', 'tilt']));
+      playAnimation(pickRandomLine(shouldRestSleepy() ? ['sway', 'tilt'] : ['hop', 'sway', 'tilt']));
       const idleLine = pickIdleLine();
       if (idleLine.text && Math.random() < 0.75) bubble(idleLine.text, 4800, idleLine.expression);
     }

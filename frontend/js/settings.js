@@ -3,7 +3,7 @@
 import { fihWanted, setFih } from './fih.js';
 import { clicksOn, playChime } from './sounds.js';
 import { hooks, store } from './state.js';
-import { bubble, isQuiet, setQuiet } from './ui.js';
+import { bubble, isQuiet, setQuiet, settleLater } from './ui.js';
 import { $, api, element, post } from './util.js';
 
 /* ---------- pomodoro ---------- */
@@ -91,6 +91,7 @@ export function pauseTimer() {
   clearInterval(tickInterval);
   saveTimerState();
   drawTimer();
+  settleLater();
   showPomodoroNote(`${phaseName()} paused`);
 }
 $('pgo').onclick = () => (pomodoroState.running ? pauseTimer() : startTimer());
@@ -354,6 +355,7 @@ $('pcount').onclick = () => {
   pomodoroState.left = pomodoroState.work * 60;
   saveTimerState();
   drawTimer();
+  settleLater();
   $('pcounthint').textContent = 'Reset: next up is Session #1.';
 };
 $('psound').onchange = () => store.set('sound', $('psound').checked);
