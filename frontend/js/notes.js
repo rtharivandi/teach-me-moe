@@ -6,7 +6,7 @@ import { generateSession } from './lesson.js';
 import { applyLibrary, buildConceptLesson, chapterPicker, complain, loadLibrary, makeRenamable } from './library.js';
 import { state } from './state.js';
 import { ask, bubble, formDialog } from './ui.js';
-import { markdownToHtml } from './render.js';
+import { markdownToFragment } from './render.js';
 import { $, api, element, nav, post } from './util.js';
 
 const POLL_INTERVAL_MS = 4000;
@@ -134,8 +134,8 @@ function notesBody(concept) {
     );
     return body;
   }
-  body.innerHTML = markdownToHtml(concept.markdown);
-  if (!body.innerHTML) body.textContent = concept.markdown;
+  body.replaceChildren(markdownToFragment(concept.markdown));
+  if (!body.childNodes.length) body.textContent = concept.markdown;
   /* the concept name is the section title, so the notes' own headings sit one level below it */
   body.querySelectorAll('h1, h2').forEach((heading) => {
     const smaller = element('h4', '', heading.textContent);

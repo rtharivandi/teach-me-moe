@@ -307,6 +307,23 @@ async function run(page) {
   pageErrors('slides');
   await page.goto(BASE + '#/engines', 2500);
   check('engines: gallery shows an engine', (await page.evaluate(`document.querySelectorAll('#elist iframe').length`)) > 0);
+  const engineSandboxCheck = await page.evaluate(`(async () => {
+    const { mountEngine } = await import('/js/engines.js');
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    let met = false;
+    await mountEngine(host, 'carnot-limit', { cold: 120 }, {
+      challenge: { check: 'state.efficiency >= 0.75' },
+      onChallengeMet: () => { met = true; },
+    });
+    for (let tick = 0; tick < 30 && !met; tick++) {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    const frameCspHasNoEval = !(host.querySelector('iframe')?.srcdoc || '').includes('unsafe-eval');
+    host.remove();
+    return { met, frameCspHasNoEval };
+  })()`);
+  check('engines: safe challenge evaluator fires challenge-met without unsafe-eval', engineSandboxCheck.met && engineSandboxCheck.frameCspHasNoEval);
   await shot('engines');
   pageErrors('engines');
 
@@ -453,10 +470,11 @@ async function run(page) {
   })`);
   check('icons: every static placeholder hydrated into a pastel SVG', iconState.remaining === 0 && iconState.rendered >= 15, `remaining=${iconState.remaining}, rendered=${iconState.rendered}`);
 
-  /* clean(): tricks that got past it before the December 2026 pentest (all must be stripped),
-     and ordinary drawings that must survive it. */
+  /* clean() + render.js: tricks that got past it before the security audit (all must be stripped),
+     attribute-breakout math placeholders, DOM clobbering, and ordinary drawings that must survive it. */
   const cleaning = await page.evaluate(`(async () => {
     const { clean } = await import('/js/util.js');
+    const { markdownToFragment, markdownToHtml } = await import('/js/render.js');
     const tricks = [
       '<a href="java&#9;script:alert(1)">x</a>',
       '<a href="java&#10;script:alert(1)">x</a>',
@@ -465,13 +483,32 @@ async function run(page) {
       '<form action="javascript:alert(1)"><button>x</button></form>',
       '<div><button formaction="javascript:alert(1)">x</button></div>',
       '<base href="https://evil.example/">',
+      '<xmp><img src=x onerror=alert(1)></xmp>',
+      '<math><mtext><noembed><img src=x onerror=alert(1)></noembed></mtext></math>',
     ];
-    const survivors = tricks.filter((html) => /script:|<base|<form|<set|<animate/i.test(clean(html).replace(/\\s/g, '')));
-    const drawing = clean('<svg><a href="https://en.wikipedia.org/"><circle r="4"><animate attributeName="opacity" values="0;1"/></circle></a></svg>');
-    return { survivors, drawingKept: drawing.includes('wikipedia.org') && drawing.includes('<animate') && drawing.includes('opacity') };
+    const survivors = tricks.filter((html) => /script:|<base|<form|<set|<animate|<xmp|<noembed|<math|onerror/i.test(clean(html).replace(/\\s/g, '')));
+    const drawing = clean('<svg><defs><marker id="arrow"><path d="M0,0 L4,2"/></marker></defs><a href="https://en.wikipedia.org/"><circle r="4"><animate attributeName="opacity" values="0;1"/></circle></a></svg>');
+    const clobberAttempt = clean('<div id="topic" name="katex"><img src="https://evil.example/pixel.png"><img src="/sprites/stock_characters/aiko.png"></div>');
+    const clobberBlocked = !clobberAttempt.includes('id="topic"') && !clobberAttempt.includes('name=') && !clobberAttempt.includes('evil.example') && clobberAttempt.includes('/sprites/stock_characters/aiko.png');
+
+    /* V-02 regression: math delimiters inside an HTML attribute must never break out into live elements */
+    const holder = document.createElement('div');
+    holder.replaceChildren(markdownToFragment('<p title="\\\\(x\\\\)<img src=x onerror=alert(1)>">Formula $x + 1$ works</p>'));
+    const breakoutImgCount = holder.querySelectorAll('img').length;
+    const katexRenderedInText = holder.querySelectorAll('.katex').length === 1;
+    const stringHtmlSafe = !markdownToHtml('<p title="$x$<b class=escaped>bad</b>">ok</p>').includes('<b class="escaped">');
+
+    return {
+      survivors,
+      drawingKept: drawing.includes('wikipedia.org') && drawing.includes('<animate') && drawing.includes('opacity') && drawing.includes('id="arrow"'),
+      clobberBlocked,
+      mathSafe: breakoutImgCount === 0 && katexRenderedInText && stringHtmlSafe,
+    };
   })()`);
-  check('clean: strips hidden script links, <base>, forms and href animations', cleaning.survivors.length === 0, cleaning.survivors.join(' | '));
-  check('clean: keeps ordinary links and animations', cleaning.drawingKept);
+  check('clean: strips hidden script links, <base>, forms, rawtext/math mXSS tags and href animations', cleaning.survivors.length === 0, cleaning.survivors.join(' | '));
+  check('clean: keeps ordinary links, SVG marker ids and animations', cleaning.drawingKept);
+  check('clean: blocks DOM-clobbering app ids and external tracking images', cleaning.clobberBlocked);
+  check('render: KaTeX renders in text nodes without breaking out of HTML attributes', cleaning.mathSafe);
 }
 
 const server = await startServer();

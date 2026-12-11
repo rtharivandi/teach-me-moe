@@ -30,6 +30,7 @@ from ai import llm
 from core import paths
 from ai.agent import parse_json
 from core.prompt_text import prompt_text
+from visuals import svg_clean
 
 MAX_LOOKS = 1                 # single visual check and fix pass (a second look adds latency without clear gain)
 PARALLEL_FIGURES = 4
@@ -43,6 +44,12 @@ STOCK_SPRITE_HREF = re.compile(r"/sprites/stock_characters/[A-Za-z0-9_\-]+\.png"
 BOARD_COLOUR = "#2a5444"      # --board in frontend/css/tokens.css
 CHALK_COLOUR = "#f7f7ef"
 CHALK_FONT_URL = "https://fonts.googleapis.com/css2?family=Klee+One:wght@400;600&display=block"
+BOARD_CONTENT_SECURITY_POLICY = (
+    "default-src 'none'; img-src data:; "
+    "style-src 'unsafe-inline' https://fonts.googleapis.com; "
+    "font-src https://fonts.gstatic.com data:;"
+)
+STOCK_HREF_ATTRIBUTE = re.compile(r"""((?:xlink:)?href=)(['"])(/sprites/stock_characters/([A-Za-z0-9_\-]+)\.png)\2""")
 CHROME_CANDIDATES = (
     "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
     "/Applications/Chromium.app/Contents/MacOS/Chromium",
@@ -51,6 +58,7 @@ CHROME_CANDIDATES = (
 IMAGE_REFUSED_STATUSES = (400, 415, 422)   # what a provider answers when the model cannot take images
 
 _models_without_vision: set = set()
+_sprite_data_uri_cache: dict = {}
 _lock = threading.Lock()
 
 
@@ -69,22 +77,52 @@ def _chrome() -> str | None:
     return None
 
 
+def _stock_sprite_data_uri(sprite_stem: str) -> str:
+    """Inlines one stock character PNG as a data URI so Chrome never needs file:// access."""
+    stock_root = paths.STOCK_CHARACTERS_DIR.resolve()
+    sprite_path = (stock_root / f"{sprite_stem}.png").resolve()
+    if not sprite_path.is_relative_to(stock_root) or not sprite_path.is_file():
+        return ""
+    try:
+        modified = sprite_path.stat().st_mtime
+        cache_key = (str(sprite_path), modified)
+        cached = _sprite_data_uri_cache.get(cache_key)
+        if cached:
+            return cached
+        encoded = base64.b64encode(sprite_path.read_bytes()).decode("ascii")
+        data_uri = f"data:image/png;base64,{encoded}"
+        _sprite_data_uri_cache[cache_key] = data_uri
+        return data_uri
+    except OSError:
+        return ""
+
+
 def _board_page(svg: str) -> str:
-    """The figure on a page that looks like the blackboard. The cast's pictures (/sprites/...) are
-    pointed at the files, since the page is opened from disk."""
-    sprites_url = paths.SPRITES_DIR.resolve().as_uri() + "/"
-    svg = re.sub(r"""((?:xlink:)?href=)(['"])/sprites/""", lambda match: match.group(1) + match.group(2) + sprites_url, svg)
+    """The figure on a page that looks like the blackboard. Sanitized first and stock sprites inlined
+    as data URIs so headless Chrome runs with scripts and local file access disabled."""
+    cleaned_svg = svg_clean.sanitize_svg(svg)
+
+    def inline_stock_sprite(match) -> str:
+        attribute_prefix, quote_char, _, sprite_stem = match.groups()
+        data_uri = _stock_sprite_data_uri(sprite_stem)
+        return f"{attribute_prefix}{quote_char}{data_uri}{quote_char}"
+
+    inlined_svg = STOCK_HREF_ATTRIBUTE.sub(inline_stock_sprite, cleaned_svg)
     return f"""<!doctype html><html><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="{html.escape(BOARD_CONTENT_SECURITY_POLICY, quote=True)}">
 <link rel="stylesheet" href="{html.escape(CHALK_FONT_URL)}">
 <style>
   html, body {{ margin: 0; background: {BOARD_COLOUR}; color: {CHALK_COLOUR}; font-family: "Klee One", cursive; }}
   svg {{ display: block; width: {RENDER_WIDTH}px; height: {RENDER_HEIGHT}px; }}
   svg text {{ font-family: "Klee One", cursive !important; font-weight: 600; }}
-</style></head><body>{svg}</body></html>"""
+</style></head><body>{inlined_svg}</body></html>"""
 
 
 def render_figure(svg: str) -> bytes | None:
     """A PNG of the figure as the student will see it, or None when there is no Chrome to draw it."""
+    cleaned_svg = svg_clean.sanitize_svg(svg)
+    if not cleaned_svg:
+        return None
     chrome = _chrome()
     if not chrome:
         return None
@@ -92,9 +130,10 @@ def render_figure(svg: str) -> bytes | None:
     try:
         page = folder / "figure.html"
         picture = folder / "figure.png"
-        page.write_text(_board_page(svg), encoding="utf-8")
+        page.write_text(_board_page(cleaned_svg), encoding="utf-8")
         command = [chrome, "--headless=new", "--disable-gpu", "--hide-scrollbars", "--no-first-run",
-                   "--no-default-browser-check", "--allow-file-access-from-files", f"--user-data-dir={folder / 'profile'}",
+                   "--no-default-browser-check", "--disable-extensions",
+                   f"--user-data-dir={folder / 'profile'}",
                    f"--window-size={RENDER_WIDTH},{RENDER_HEIGHT}", "--virtual-time-budget=4000",
                    f"--screenshot={picture}", page.as_uri()]
         try:
@@ -147,8 +186,11 @@ def _image_refused(error: Exception) -> bool:
 
 
 def _usable_svg(svg) -> bool:
-    text = str(svg or "").strip()
-    return text.startswith("<svg") and text.endswith("</svg>") and len(text) <= MAX_SVG_CHARACTERS and "<script" not in text.lower()
+    raw_text = str(svg or "").strip()
+    if not raw_text.lower().startswith("<svg") or not raw_text.lower().endswith("</svg>"):
+        return False
+    cleaned = svg_clean.sanitize_svg(raw_text)
+    return bool(cleaned) and len(cleaned) <= MAX_SVG_CHARACTERS
 
 
 def _preserves_figure(original: str, fixed: str) -> bool:
@@ -179,6 +221,10 @@ def _look(step: dict, title: str, picture: bytes, look_number: int) -> dict:
 def check_figure(step: dict, title: str) -> bool:
     """Looks at one SVG step and puts the model's fix on the board when it found a problem.
     Returns whether the figure was changed."""
+    initial_clean = svg_clean.sanitize_svg(step.get("body", ""))
+    if not initial_clean:
+        return False
+    step["body"] = initial_clean
     changed = False
     for look_number in range(1, MAX_LOOKS + 1):
         with _lock:
@@ -201,7 +247,7 @@ def check_figure(step: dict, title: str) -> bool:
             return changed
         if not _usable_svg(verdict.get("svg")):
             return changed
-        candidate = str(verdict["svg"]).strip()
+        candidate = svg_clean.sanitize_svg(verdict["svg"])
         if not _preserves_figure(step["body"], candidate):
             print(f"Figure check: rejected regression fix for {title!r}")
             return changed
@@ -279,9 +325,10 @@ def redraw_svg_step(step: dict, title: str, feedback: str = "") -> str:
             thinking=False,
         )
     parsed = parse_json(message.content or "")
-    candidate = str(parsed.get("svg") or "").strip() if isinstance(parsed, dict) else ""
-    if not _usable_svg(candidate):
+    raw_candidate = str(parsed.get("svg") or "").strip() if isinstance(parsed, dict) else ""
+    if not _usable_svg(raw_candidate):
         raise ValueError("The model did not return a valid SVG.")
+    candidate = svg_clean.sanitize_svg(raw_candidate)
     updated_step = {**step, "body": candidate}
     if enabled():
         _check_safely(updated_step, title)

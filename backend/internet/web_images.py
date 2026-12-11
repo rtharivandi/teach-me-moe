@@ -168,6 +168,8 @@ def search_images(query: str) -> list:
 
 def find_image(query: str) -> str:
     """The find_image tool: numbered candidates, each with the file name to show it by."""
+    if not web_lookup.enabled():
+        return "Error: Web lookup is turned off in Settings."
     query = (query or "").strip()[:200]
     if not query:
         return "Error: empty query."

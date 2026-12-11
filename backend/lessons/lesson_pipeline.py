@@ -22,7 +22,9 @@ import re
 from concurrent.futures import ThreadPoolExecutor
 from typing import Callable, Optional
 
+from visuals import challenge_check
 from visuals import engines
+from visuals import svg_clean
 from materials import library
 from core import paths
 from internet import web_images
@@ -37,8 +39,6 @@ from lessons.session_store import pretty_name
 STEP_FORMATS = ("latex", "markdown", "svg", "engine", "image")
 ENGINE_BUILD_WORKERS = 3
 MAX_NEW_ENGINES_PER_LESSON = 2
-STATE_PROPERTY = re.compile(r"\bstate\.([A-Za-z_][A-Za-z0-9_]*)")
-STATE_BRACKET = re.compile(r"""\bstate\[['"]([A-Za-z_][A-Za-z0-9_]*)['"]\]""")
 
 
 # ---------------------------------------------------------------- cleaning the model's JSON
@@ -83,6 +83,13 @@ def normalize_step(raw_step: dict) -> dict:
         "format": raw_step.get("format") if raw_step.get("format") in STEP_FORMATS else "markdown",
         "body": "" if raw_step.get("body") is None else str(raw_step.get("body")),
     }
+    if step["format"] == "svg":
+        cleaned_svg = svg_clean.sanitize_svg(step["body"])
+        if cleaned_svg:
+            step["body"] = cleaned_svg
+        else:
+            step["format"] = "markdown"
+            step["body"] = f"*{step['caption']}*" if step["caption"] else ""
     if step["format"] == "engine":
         reference = raw_step.get("engine") if isinstance(raw_step.get("engine"), dict) else {}
         step["engine"] = {"name": str(reference.get("name") or ""),
@@ -217,14 +224,11 @@ def build_new_engines(raw_lecture: dict, steps: list) -> None:
 
 
 def _challenge_valid_for_engine(challenge: dict, engine: dict) -> bool:
-    """True when challenge.check references at least one state key and every key exists on the engine."""
+    """True when challenge.check is a pure safe comparison expression over this engine's state/params."""
     check = str(challenge.get("check") or "")
-    referenced = set(STATE_PROPERTY.findall(check)) | set(STATE_BRACKET.findall(check))
-    if not referenced:
-        return False
     param_names = {param["name"] for param in engine.get("schema") or [] if isinstance(param, dict) and param.get("name")}
-    known = set(engine.get("state") or []) | param_names
-    return referenced.issubset(known)
+    known_keys = set(engine.get("state") or []) | param_names
+    return challenge_check.validate_challenge_expression(check, known_keys)
 
 
 def resolve_engine_steps(steps: list) -> None:

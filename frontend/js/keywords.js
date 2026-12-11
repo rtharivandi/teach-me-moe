@@ -3,7 +3,7 @@
    They show as dotted, clickable words in the dialogue box. Clicking one opens a small card with
    her 2-4 sentence explanation (written once per term and subject, then cached on the server);
    "✋ Explain more" turns it into a raised hand, i.e. a branch of the lesson. */
-import { markdownToHtml } from './render.js';
+import { markdownToFragment } from './render.js';
 import { state } from './state.js';
 import { $, post } from './util.js';
 
@@ -73,7 +73,9 @@ async function openKeywordCard(term, sentence) {
       const result = await post('/api/keyword', { term, subject, sentence: sentence.slice(0, 600) });
       explanations.set(key, result.explanation);
     }
-    if (!card.hidden && heading.textContent === term) body.innerHTML = markdownToHtml(explanations.get(key));
+    if (!card.hidden && heading.textContent === term) {
+      body.replaceChildren(markdownToFragment(explanations.get(key)));
+    }
   } catch (error) {
     body.textContent = error.message;
   }

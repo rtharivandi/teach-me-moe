@@ -14,7 +14,7 @@ from ai.llm import llm_call, llm_call_with_finish_reason
 from internet import web_images
 from ai.prompts import build_chat_prompt, build_system_prompt
 from internet import web_lookup
-from ai.tools import CALCULATOR_ONLY, OPEN_NOTE_TOOL, WEB_TOOLS, all_tools, execute_tool
+from ai.tools import CALCULATOR_ONLY, OPEN_NOTE_TOOL, WEB_TOOLS, all_tools, execute_tool, memory_write_budget
 from ai import student_memory
 
 MAX_TURNS = 10        # model calls per lesson (tool rounds + retries) before giving up
@@ -100,10 +100,21 @@ def tool_call_entry(message) -> dict:
     return entry
 
 
-def tool_results(message) -> list:
-    """Runs the tools the model asked for; returns the "tool" messages with their results."""
-    return [{"role": "tool", "tool_call_id": call.id, "content": execute_tool(call.function.name, call.function.arguments)}
-            for call in message.tool_calls]
+def tool_results(message, allowed_tools: list | None = None) -> list:
+    """Runs the tools the model asked for (only those allowed for this call); returns "tool" messages."""
+    allowed_names = (
+        {tool["function"]["name"] for tool in allowed_tools if isinstance(tool, dict) and "function" in tool}
+        if allowed_tools is not None
+        else None
+    )
+    return [
+        {
+            "role": "tool",
+            "tool_call_id": call.id,
+            "content": execute_tool(call.function.name, call.function.arguments, allowed_names=allowed_names),
+        }
+        for call in message.tool_calls
+    ]
 
 
 def ask_with_calculator(prompt: str, max_tokens: int = 2500, max_rounds: int = 5,
@@ -118,7 +129,7 @@ def ask_with_calculator(prompt: str, max_tokens: int = 2500, max_rounds: int = 5
             if finish_reason == "length":
                 print(f"ask_with_calculator hit max_tokens ({max_tokens}); {len(message.content or '')} chars")
             return message.content or ""
-        messages.extend(tool_results(message))
+        messages.extend(tool_results(message, CALCULATOR_ONLY))
     messages.append({"role": "user", "content": "Stop calculating and give your final answer now."})
     message, finish_reason = llm_call_with_finish_reason(
         messages=messages, max_tokens=max_tokens, thinking=thinking)
@@ -133,7 +144,9 @@ def run_teacher_agent(user_question: str, mode: str = "lecture", context: str | 
     the model's JSON, plus "sources": the web pages she looked up (set here, never by the model).
     `tools` defaults to all of Net-san's tools; pass CALCULATOR_ONLY when the request already contains
     all the material (e.g. lecture slides), because reading files again only burns context."""
-    with web_lookup.collect_sources() as sources, student_memory.note_budget(student_memory.LESSON_OPEN_LIMIT):
+    with web_lookup.collect_sources() as sources, \
+         student_memory.note_budget(student_memory.LESSON_OPEN_LIMIT), \
+         memory_write_budget():
         answer = _teacher_agent_loop(user_question, mode, context, all_tools() if tools is None else tools)
     answer["sources"] = sources
     return answer
@@ -193,7 +206,7 @@ def _teacher_agent_loop(user_question: str, mode: str, context: str | None, tool
 
         for call in message.tool_calls:
             print(f"Turn {turn}: tool {call.function.name}({call.function.arguments})")
-        messages.extend(tool_results(message))
+        messages.extend(tool_results(message, tools))
 
     raise RuntimeError("Agent exceeded max turns without finishing.")
 
@@ -201,7 +214,9 @@ def _teacher_agent_loop(user_question: str, mode: str, context: str | None, tool
 def run_chat(history: list[dict]) -> dict:
     """Casual chat with Net-san. history = [{role: user|assistant, content: str}, ...]
     Returns {reply, expression}, an "image" when she shows a picture, and "sources" when she looked something up."""
-    with web_lookup.collect_sources() as sources, student_memory.note_budget(student_memory.CHAT_OPEN_LIMIT):
+    with web_lookup.collect_sources() as sources, \
+         student_memory.note_budget(student_memory.CHAT_OPEN_LIMIT), \
+         memory_write_budget():
         answer = _chat_loop(history)
     if sources:
         answer["sources"] = sources
@@ -211,7 +226,8 @@ def run_chat(history: list[dict]) -> dict:
 def _chat_loop(history: list[dict]) -> dict:
     messages = [{"role": "system", "content": build_chat_prompt(history)}] + history
     for _ in range(MAX_CHAT_TURNS):
-        message = llm_call(messages=messages, tools=all_tools())
+        chat_tools = all_tools()
+        message = llm_call(messages=messages, tools=chat_tools)
         messages.append(tool_call_entry(message))
         if not message.tool_calls:
             try:
@@ -226,5 +242,5 @@ def _chat_loop(history: list[dict]) -> dict:
             except Exception:
                 pass
             return {"reply": (message.content or "…").strip(), "expression": "casual"}
-        messages.extend(tool_results(message))
+        messages.extend(tool_results(message, chat_tools))
     return {"reply": "Ehh, my head is spinning~ can you say that again?", "expression": "concerned"}

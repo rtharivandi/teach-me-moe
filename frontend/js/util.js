@@ -105,41 +105,92 @@ export async function postStream(url, body, onProgress) {
 /* Native <dialog> confirmation (Modern Web Guidance "dialog"). Resolves true only
    when the primary button was used; Esc/backdrop/dismiss resolve false. The browser
    supplies the focus trap, top layer, Esc handling and focus return. */
-/* Strip anything executable from model-generated HTML before it is injected. */
-/* <base> would send every later /api request to another site; <form> can carry a javascript: action. */
-const BANNED_TAGS = 'script,iframe,object,embed,foreignObject,link,meta,style,base,form';
-/* SVG animation can write a javascript: link into an href after cleaning, so those animations go too. */
-const ANIMATIONS = 'set,animate';
-const ANIMATED_LINK = /href/i;
+/* Strip anything executable from model-generated HTML before it is injected.
+   <base> would send every later /api request to another site; <form> can carry a javascript: action;
+   rawtext and foreign-namespace tags (<xmp>, <noembed>, <noframes>, <plaintext>, <noscript>, <math>,
+   <template>) can hide unescaped markup across an innerHTML serialize/reparse round-trip (mXSS). */
+const BANNED_TAGS =
+  'script,iframe,frame,frameset,object,embed,applet,foreignObject,link,meta,style,base,form,xmp,noembed,noframes,plaintext,noscript,math,template,portal';
+/* SVG animation can write a javascript: link into an href or target an event attribute after cleaning. */
+const ANIMATIONS = 'set,animate,animateMotion,animateTransform';
+const ANIMATED_UNSAFE_TARGET = /href|^on/i;
 const UNSAFE_URL = /^(javascript|vbscript|data):/i;
 const URL_ATTRIBUTE = /href|src|action/i;
 const SCRIPT_URL_ANYWHERE = /(javascript|vbscript):/i;
 const INLINE_HANDLER = /^on/i;
+const UNSAFE_STYLE = /url\s*\(|@import|expression\s*\(|-moz-binding/i;
+const LOCAL_ASSET_PATH = /^\/(?!\/)/;
+
+let cachedAppIds = null;
+function appElementIds() {
+  if (!cachedAppIds) {
+    cachedAppIds = new Set([...document.querySelectorAll('[id]')].map((node) => node.id));
+  }
+  return cachedAppIds;
+}
 
 /* Browsers ignore spaces and control characters inside a URL ("java\tscript:" still runs), so
    attribute values are checked without them. */
 const withoutSpaces = (value) => value.replace(/[\u0000- ]/g, '');
 
-export function clean(html) {
-  const template = document.createElement('template');
-  template.innerHTML = html;
+function isAllowedImageSource(rawValue) {
+  const trimmed = String(rawValue || '').trim();
+  if (!trimmed) return false;
+  if (LOCAL_ASSET_PATH.test(trimmed)) return true;
+  return PICTURE_HOSTS.some((host) => trimmed.startsWith(host));
+}
 
-  template.content.querySelectorAll(BANNED_TAGS).forEach((element) => element.remove());
+/* Sanitizes `html` into a live DocumentFragment so callers can insert it with replaceChildren()
+   without re-parsing a serialized HTML string. */
+export function cleanFragment(html) {
+  const template = document.createElement('template');
+  template.innerHTML = String(html || '');
+
+  template.content.querySelectorAll(BANNED_TAGS).forEach((node) => node.remove());
   template.content.querySelectorAll(ANIMATIONS).forEach((animation) => {
-    if (ANIMATED_LINK.test(animation.getAttribute('attributeName') || '')) animation.remove();
+    const targetAttribute = withoutSpaces(animation.getAttribute('attributeName') || '');
+    if (ANIMATED_UNSAFE_TARGET.test(targetAttribute)) animation.remove();
   });
 
-  template.content.querySelectorAll('*').forEach((element) => {
-    for (const attribute of [...element.attributes]) {
-      const value = withoutSpaces(attribute.value);
-      const isInlineHandler = INLINE_HANDLER.test(attribute.name);
-      const isUnsafeUrl = URL_ATTRIBUTE.test(attribute.name) && UNSAFE_URL.test(value);
-      const hidesScriptUrl = SCRIPT_URL_ANYWHERE.test(value);
-      if (isInlineHandler || isUnsafeUrl || hidesScriptUrl) element.removeAttribute(attribute.name);
+  const reservedIds = appElementIds();
+  template.content.querySelectorAll('*').forEach((node) => {
+    const isHtmlImg = node.tagName === 'IMG';
+    for (const attribute of [...node.attributes]) {
+      const attributeName = attribute.name;
+      const loweredName = attributeName.toLowerCase();
+      const rawValue = attribute.value;
+      const compactValue = withoutSpaces(rawValue);
+      const isInlineHandler = INLINE_HANDLER.test(loweredName);
+      const isDangerousAttribute = loweredName === 'name' || loweredName === 'srcdoc';
+      const isClobberingId =
+        loweredName === 'id' && (reservedIds.has(rawValue) || rawValue in window || rawValue in HTMLDocument.prototype);
+      const isUnsafeStyle = loweredName === 'style' && UNSAFE_STYLE.test(rawValue);
+      const isUnsafeUrl = URL_ATTRIBUTE.test(loweredName) && UNSAFE_URL.test(compactValue);
+      const hidesScriptUrl = SCRIPT_URL_ANYWHERE.test(compactValue);
+      const isDisallowedImgSrc = isHtmlImg && loweredName === 'src' && !isAllowedImageSource(rawValue);
+      if (
+        isInlineHandler ||
+        isDangerousAttribute ||
+        isClobberingId ||
+        isUnsafeStyle ||
+        isUnsafeUrl ||
+        hidesScriptUrl ||
+        isDisallowedImgSrc
+      ) {
+        node.removeAttribute(attributeName);
+      }
     }
   });
 
-  return template.innerHTML;
+  return template.content;
+}
+
+export function clean(html) {
+  const firstPass = document.createElement('template');
+  firstPass.content.appendChild(cleanFragment(html));
+  const secondPass = document.createElement('template');
+  secondPass.content.appendChild(cleanFragment(firstPass.innerHTML));
+  return secondPass.innerHTML;
 }
 /* Navigation is a URL concern, so it lives here: setting the hash fires the
    router's hashchange listener. Re-navigating to the current hash re-emits it. */

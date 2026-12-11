@@ -188,6 +188,8 @@ def note_budget(limit: int):
 
 def open_note(entry_id: str) -> str:
     """The tool: the log lines behind one profile entry, within this request's budget."""
+    if not tree_mode():
+        return "Error: Learning profile tree mode is not active."
     entry_id = str(entry_id or "").strip().upper()
     entries = parse_profile(read_profile())
     if entry_id not in entries:

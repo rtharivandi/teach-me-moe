@@ -17,6 +17,8 @@ from __future__ import annotations
 
 import os
 import re
+import threading
+from urllib.parse import urlparse
 
 from dotenv import load_dotenv
 from openai import OpenAI
@@ -26,8 +28,8 @@ from ai import usage_log
 from core import paths
 from internet import web_lookup
 
-load_dotenv(paths.ENV_FILE)
-load_dotenv(paths.ROOT / ".env")
+load_dotenv(paths.ENV_FILE, interpolate=False)
+load_dotenv(paths.ROOT / ".env", interpolate=False)
 
 PROVIDERS = {
     "openai": {"name": "OpenAI", "base_url": "https://api.openai.com/v1",
@@ -51,6 +53,10 @@ LIST_TIMEOUT_SECONDS = 20
 DEEPSEEK_THINKING_MIN_TOKENS = 32000  # thinking shares max_tokens with the answer
 DEEPSEEK_ALWAYS_THINKING = ("deepseek-reasoner",)
 NOT_CHAT_MODELS = re.compile(r"embed|tts|whisper|dall-e|image|audio|moderation|realtime|transcribe|search|computer-use|babbage|davinci")
+MODEL_NAME_PATTERN = re.compile(r"^[A-Za-z0-9._:/@+\-]{1,120}$")
+EFFORT_NAME_PATTERN = re.compile(r"^[A-Za-z0-9_\-]{1,20}$")
+UNICODE_LINE_BREAKS = "\x85\u2028\u2029"
+_env_lock = threading.Lock()
 
 
 # ---------------------------------------------------------------- settings
@@ -128,15 +134,30 @@ def public_config() -> dict:
     return {**settings, "providers": providers, **web}
 
 
+def _has_control_or_line_break(value: str) -> bool:
+    if len(value.splitlines()) > 1:
+        return True
+    return any(
+        ord(character) < 32 or ord(character) == 127 or character in UNICODE_LINE_BREAKS
+        for character in value
+    )
+
+
 def _write_env(updates: dict) -> None:
-    """Sets/removes NAME=value lines in .env.secret, preserving everything else."""
+    """Atomically sets/removes NAME=value lines in .env.secret with owner-only (0600) permissions."""
     lines = paths.ENV_FILE.read_text(encoding="utf-8").splitlines() if paths.ENV_FILE.exists() else []
     for name, value in updates.items():
         assignment = re.compile(rf"^\s*{re.escape(name)}\s*=")
         lines = [line for line in lines if not assignment.match(line)]
         if value is not None:
             lines.append(f"{name}={value}")
-    paths.ENV_FILE.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    paths.ENV_FILE.parent.mkdir(parents=True, exist_ok=True)
+    temporary_path = paths.ENV_FILE.with_suffix(paths.ENV_FILE.suffix + ".tmp")
+    descriptor = os.open(str(temporary_path), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(descriptor, "w", encoding="utf-8") as env_file:
+        env_file.write("\n".join(lines) + "\n")
+    os.chmod(temporary_path, 0o600)
+    temporary_path.replace(paths.ENV_FILE)
 
 
 def save_config(provider: str, api_key=None, model=None, base_url=None, max_tokens=None,
@@ -145,39 +166,58 @@ def save_config(provider: str, api_key=None, model=None, base_url=None, max_toke
     an empty model, base URL or effort = back to the default (the variable is removed).
     search_key "-" forgets the saved Tavily key."""
     for value in (api_key, model, base_url, reasoning_effort, search_key):
-        if value is not None and ("\n" in value or "\r" in value):
-            raise ValueError("Values cannot contain line breaks.")
+        if value is not None and _has_control_or_line_break(str(value)):
+            raise ValueError("Values cannot contain line breaks or control characters.")
     provider = (provider or "").strip().lower()
     if provider not in PROVIDERS:
         raise ValueError("Unknown provider.")
-    prefix = provider.upper()
-    updates: dict = {"PROVIDER": provider}
-    legacy_key = _legacy_key()
-    never_chosen = not os.environ.get("PROVIDER")
-    if never_chosen and legacy_key and not os.environ.get(f"{prefix}_API_KEY") and provider == current_provider():
-        updates[f"{prefix}_API_KEY"] = legacy_key  # the very first save: keep the old single key with its provider
-    if api_key and api_key.strip():
-        updates[f"{prefix}_API_KEY"] = api_key.strip()
+    cleaned_model = None
     if model is not None:
-        updates[f"{prefix}_MODEL"] = model.strip() or None
-    if base_url is not None and provider == "custom":
-        updates["CUSTOM_BASE_URL"] = fix_base_url(base_url) or None
-    if max_tokens is not None:
-        updates["MAX_TOKENS"] = str(max(256, min(int(max_tokens), 64000)))
+        cleaned_model = model.strip() or None
+        if cleaned_model and not MODEL_NAME_PATTERN.fullmatch(cleaned_model):
+            raise ValueError("Invalid model name.")
+    cleaned_effort = None
     if reasoning_effort is not None:
-        updates["REASONING_EFFORT"] = reasoning_effort.strip() or None
-    if thinking is not None:
-        updates["THINKING"] = "1" if thinking else None
-    if web_search is not None:
-        updates["WEB_SEARCH"] = None if web_search else "off"
-    if search_key and search_key.strip():
-        updates["TAVILY_API_KEY"] = None if search_key.strip() == "-" else search_key.strip()
-    _write_env(updates)
-    for name, value in updates.items():
-        if value is None:
-            os.environ.pop(name, None)
-        else:
-            os.environ[name] = value
+        cleaned_effort = reasoning_effort.strip() or None
+        if cleaned_effort and not EFFORT_NAME_PATTERN.fullmatch(cleaned_effort):
+            raise ValueError("Invalid reasoning effort.")
+    cleaned_base_url = None
+    if base_url is not None and provider == "custom":
+        cleaned_base_url = fix_base_url(base_url) or None
+        if cleaned_base_url:
+            parsed_url = urlparse(cleaned_base_url)
+            if parsed_url.scheme not in ("http", "https") or not parsed_url.netloc or "${" in cleaned_base_url:
+                raise ValueError("Base URL must be a valid http:// or https:// address.")
+
+    prefix = provider.upper()
+    with _env_lock:
+        updates: dict = {"PROVIDER": provider}
+        legacy_key = _legacy_key()
+        never_chosen = not os.environ.get("PROVIDER")
+        if never_chosen and legacy_key and not os.environ.get(f"{prefix}_API_KEY") and provider == current_provider():
+            updates[f"{prefix}_API_KEY"] = legacy_key  # the very first save: keep the old single key with its provider
+        if api_key and api_key.strip():
+            updates[f"{prefix}_API_KEY"] = api_key.strip()
+        if model is not None:
+            updates[f"{prefix}_MODEL"] = cleaned_model
+        if base_url is not None and provider == "custom":
+            updates["CUSTOM_BASE_URL"] = cleaned_base_url
+        if max_tokens is not None:
+            updates["MAX_TOKENS"] = str(max(256, min(int(max_tokens), 64000)))
+        if reasoning_effort is not None:
+            updates["REASONING_EFFORT"] = cleaned_effort
+        if thinking is not None:
+            updates["THINKING"] = "1" if thinking else None
+        if web_search is not None:
+            updates["WEB_SEARCH"] = None if web_search else "off"
+        if search_key and search_key.strip():
+            updates["TAVILY_API_KEY"] = None if search_key.strip() == "-" else search_key.strip()
+        _write_env(updates)
+        for name, value in updates.items():
+            if value is None:
+                os.environ.pop(name, None)
+            else:
+                os.environ[name] = value
 
 
 # ---------------------------------------------------------------- which models a provider offers

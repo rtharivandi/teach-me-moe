@@ -5,10 +5,14 @@ plus the web tools when looking things up is on); CALCULATOR_ONLY for one-off ta
 Each tool is a plain function in TOOL_HANDLERS, described to the model in TOOLS.
 """
 from __future__ import annotations
+import contextlib
+import contextvars
 import datetime
 import json
 import re
+import threading
 from pathlib import Path
+from typing import Optional
 
 from materials import library
 from ai.calculator import TOOL_DESCRIPTION as CALCULATOR_DESCRIPTION, calculate
@@ -19,6 +23,39 @@ from internet import web_lookup
 
 MAX_STUDENT_FACTS = 40
 MAX_MATERIAL_CHARACTERS = 20000
+MAX_LEARNING_NOTE_CHARACTERS = 300
+MAX_STUDENT_FACT_CHARACTERS = 200
+MAX_GIVEN_NAME_CHARACTERS = 60
+MAX_MEMORY_WRITES_PER_REQUEST = 3
+UNSAFE_WHITESPACE = re.compile(r"[\s\x00-\x1f\x7f\x85\u2028\u2029]+")
+
+_memory_lock = threading.Lock()
+_write_budget = contextvars.ContextVar("memory_write_budget", default=None)
+
+
+@contextlib.contextmanager
+def memory_write_budget(limit: int = MAX_MEMORY_WRITES_PER_REQUEST):
+    """Caps how many notes a single agent or chat request can append to MEMORY.md."""
+    token = _write_budget.set({"limit": limit, "used": 0})
+    try:
+        yield
+    finally:
+        _write_budget.reset(token)
+
+
+def _clean_memory_text(raw_text: str, max_length: int) -> str:
+    """Normalizes untrusted model text to a single safe line without markdown headings or prompt fences."""
+    collapsed = UNSAFE_WHITESPACE.sub(" ", str(raw_text or "")).strip()
+    without_fences = collapsed.replace("<<<", "").replace(">>>", "")
+    without_heading = without_fences.lstrip("#").strip()
+    return without_heading[:max_length].strip()
+
+
+def _write_json_atomically(target_path: Path, payload: dict) -> None:
+    target_path.parent.mkdir(parents=True, exist_ok=True)
+    temporary_path = target_path.with_suffix(target_path.suffix + ".tmp")
+    temporary_path.write_text(json.dumps(payload, ensure_ascii=False, indent=1), encoding="utf-8")
+    temporary_path.replace(target_path)
 
 
 def list_materials() -> str:
@@ -47,10 +84,19 @@ def read_material(path: str) -> str:
 
 
 def update_student(note: str) -> str:
-    paths.MEMORY_FILE.parent.mkdir(parents=True, exist_ok=True)
-    with paths.MEMORY_FILE.open("a", encoding="utf-8") as memory:
-        # dated, so the condensing pass (student_memory) can tell old notes from recent ones
-        memory.write(f"- [{datetime.date.today().isoformat()}] {note.strip()}\n")
+    cleaned_note = _clean_memory_text(note, MAX_LEARNING_NOTE_CHARACTERS)
+    if not cleaned_note:
+        return "Nothing to save."
+    budget = _write_budget.get()
+    if budget is not None:
+        if budget["used"] >= budget["limit"]:
+            return "Enough learning notes saved for this turn already."
+        budget["used"] += 1
+    with _memory_lock:
+        paths.MEMORY_FILE.parent.mkdir(parents=True, exist_ok=True)
+        with paths.MEMORY_FILE.open("a", encoding="utf-8") as memory:
+            # dated, so the condensing pass (student_memory) can tell old notes from recent ones
+            memory.write(f"- [{datetime.date.today().isoformat()}] {cleaned_note}\n")
     return "Saved."
 
 
@@ -73,17 +119,17 @@ def remember_about_student(fact: str, value: str = "") -> str:
     key = _fact_key(fact)
     if not key:
         return "Give the fact a short name, like name or age."
-    profile = student_profile()
-    value = str(value or "").strip()[:200]
-    if value and key not in profile and len(profile) >= MAX_STUDENT_FACTS:
-        return "Too many facts saved already; replace an existing one instead."
-    if value:
-        profile[key] = {"value": value, "saved": datetime.date.today().isoformat()}
-    else:
-        profile.pop(key, None)
-    paths.STUDENT_FILE.parent.mkdir(parents=True, exist_ok=True)
-    paths.STUDENT_FILE.write_text(json.dumps(profile, ensure_ascii=False, indent=1), encoding="utf-8")
-    return "Remembered." if value else "Forgotten."
+    cleaned_value = _clean_memory_text(value, MAX_STUDENT_FACT_CHARACTERS)
+    with _memory_lock:
+        profile = student_profile()
+        if cleaned_value and key not in profile and len(profile) >= MAX_STUDENT_FACTS:
+            return "Too many facts saved already; replace an existing one instead."
+        if cleaned_value:
+            profile[key] = {"value": cleaned_value, "saved": datetime.date.today().isoformat()}
+        else:
+            profile.pop(key, None)
+        _write_json_atomically(paths.STUDENT_FILE, profile)
+    return "Remembered." if cleaned_value else "Forgotten."
 
 
 def names_given() -> list:
@@ -97,13 +143,16 @@ def names_given() -> list:
 
 
 def remember_name_i_gave(name: str) -> str:
-    state = json.loads(paths.NETSAN_FILE.read_text(encoding="utf-8")) if paths.NETSAN_FILE.exists() else {}
-    names = state.setdefault("names_given", [])
-    name = str(name).strip()[:60]
-    if name and name not in names:
-        names.append(name)
-    paths.NETSAN_FILE.parent.mkdir(parents=True, exist_ok=True)
-    paths.NETSAN_FILE.write_text(json.dumps(state, ensure_ascii=False, indent=1), encoding="utf-8")
+    cleaned_name = _clean_memory_text(name, MAX_GIVEN_NAME_CHARACTERS)
+    with _memory_lock:
+        try:
+            state = json.loads(paths.NETSAN_FILE.read_text(encoding="utf-8")) if paths.NETSAN_FILE.exists() else {}
+        except (OSError, json.JSONDecodeError):
+            state = {}
+        names = state.setdefault("names_given", [])
+        if cleaned_name and cleaned_name not in names:
+            names.append(cleaned_name)
+        _write_json_atomically(paths.NETSAN_FILE, state)
     return "Remembered."
 
 
@@ -199,7 +248,9 @@ def all_tools() -> list:
 CALCULATOR_ONLY = [CALCULATOR_TOOL]
 
 
-def execute_tool(name: str, raw_arguments: str) -> str:
+def execute_tool(name: str, raw_arguments: str, allowed_names: Optional[set[str]] = None) -> str:
+    if allowed_names is not None and name not in allowed_names:
+        return f"Error: Tool {name} is not available for this request."
     handler = TOOL_HANDLERS.get(name)
     if not handler:
         return f"Error: Unknown tool {name}"

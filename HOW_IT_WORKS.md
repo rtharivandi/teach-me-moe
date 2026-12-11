@@ -96,13 +96,15 @@ backend/
 
   visuals/             -- what goes on the board besides text --
     illustrator.py     The pass that adds SVG drawings to text-only steps.
-    figure_check.py    The visual check: each SVG drawn like the board (headless Chrome), shown to the model
-                       as a picture, fixed when it looks wrong (rejects fixes that drop cast sprites, strip all
-                       labels, or gut the drawing). Also handles one-click "✎ Redraw" (`redraw_svg_step`). Needs a model that can see images (redraw falls back to text-only repair if not).
+    svg_clean.py       Server-side SVG allowlist sanitizer before Chrome renders or sessions store a figure.
+    figure_check.py    The visual check: each SVG drawn like the board (headless Chrome, data-URI cast sprites,
+                       strict CSP, no file:// access), shown to the model as a picture, fixed when it looks wrong.
+                       Also handles one-click "✎ Redraw" (`redraw_svg_step`).
     picture_pass.py    After a lesson: real pictures where it is about real things (history, science...): plans
                        the spots, searches, lets the model choose, inserts picture steps. Maths/CS get none.
     engines.py         Storing and checking engines (interactive pictures).
     engine_builder.py  Writing the code of engines: build, repair, improve.
+    challenge_check.py Validates engine `challenge.check` expressions against a safe non-eval grammar.
 
   materials/           -- the student's own material --
     library.py         The library (Subject > Chapter > Concept > lessons): library.json, notes files, moving things.

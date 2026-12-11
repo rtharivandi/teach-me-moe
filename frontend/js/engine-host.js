@@ -8,8 +8,11 @@
      {type: 'interaction'} | {type: 'challenge-met'}
    The frame has no access to the app, its storage or the network (see engines.js for the sandbox). */
 (() => {
-  const config = window.ENGINE_CONFIG; /* {schema: [...], params: {...}, challenge: {check} | null} */
-  const post = (message) => parent.postMessage({ engineFrame: true, ...message }, '*');
+  const config = window.ENGINE_CONFIG || { schema: [], params: {}, challenge: null };
+  delete window.ENGINE_CONFIG;
+  const frameToken = config.token || '';
+  const rawPostMessage = window.parent.postMessage.bind(window.parent);
+  const post = (message) => rawPostMessage({ engineFrame: true, token: frameToken, ...message }, '*');
 
   let reported = false;
   function fail(error) {
@@ -371,14 +374,264 @@
     restart();
   }
 
-  /* ---------------- challenge ---------------- */
+  /* ---------------- challenge (evaluated without eval / new Function) ---------------- */
+  const SAFE_MATH_CALLS = new Set([
+    'abs', 'round', 'floor', 'ceil', 'min', 'max', 'sqrt', 'pow',
+    'log', 'log2', 'log10', 'exp', 'sin', 'cos', 'tan', 'sign', 'trunc', 'hypot',
+  ]);
+  const SAFE_MATH_CONSTANTS = { PI: Math.PI, E: Math.E };
+  const FORBIDDEN_STATE_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+  const CHALLENGE_TOKEN =
+    /\s*(?:((?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)|('(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*")|(===|!==|==|!=|<=|>=|&&|\|\||\*\*|[+\-*/%<>!?:.,()[\]])|([A-Za-z_$][A-Za-z0-9_$]*))/y;
+
+  function unquoteLiteral(rawLiteral) {
+    return rawLiteral.slice(1, -1).replace(/\\(.)/g, '$1');
+  }
+
+  function tokenizeChallenge(source) {
+    const tokens = [];
+    let position = 0;
+    while (position < source.length) {
+      if (!source.slice(position).trim()) break;
+      CHALLENGE_TOKEN.lastIndex = position;
+      const match = CHALLENGE_TOKEN.exec(source);
+      if (!match || CHALLENGE_TOKEN.lastIndex === position) {
+        throw new Error('Unexpected character in challenge check.');
+      }
+      position = CHALLENGE_TOKEN.lastIndex;
+      if (match[1] !== undefined) tokens.push({ kind: 'number', value: Number(match[1]) });
+      else if (match[2] !== undefined) tokens.push({ kind: 'string', value: unquoteLiteral(match[2]) });
+      else if (match[3] !== undefined) tokens.push({ kind: 'operator', value: match[3] });
+      else if (match[4] !== undefined) tokens.push({ kind: 'identifier', value: match[4] });
+    }
+    return tokens;
+  }
+
+  function compileChallengeExpression(source) {
+    const tokens = tokenizeChallenge(String(source || '').trim());
+    if (!tokens.length) throw new Error('Empty challenge check.');
+    let cursor = 0;
+    const peek = () => (cursor < tokens.length ? tokens[cursor] : null);
+    const matchOperator = (symbol) => {
+      const current = peek();
+      if (current && current.kind === 'operator' && current.value === symbol) {
+        cursor++;
+        return true;
+      }
+      return false;
+    };
+    const expectOperator = (symbol) => {
+      if (!matchOperator(symbol)) throw new Error(`Expected "${symbol}" in challenge check.`);
+    };
+    const expectIdentifier = () => {
+      const current = peek();
+      if (!current || current.kind !== 'identifier') throw new Error('Expected identifier in challenge check.');
+      cursor++;
+      return current.value;
+    };
+
+    function parseTernary() {
+      const condition = parseLogicalOr();
+      if (!matchOperator('?')) return condition;
+      const whenTrue = parseTernary();
+      expectOperator(':');
+      const whenFalse = parseTernary();
+      return (currentState) => (condition(currentState) ? whenTrue(currentState) : whenFalse(currentState));
+    }
+
+    function parseLogicalOr() {
+      let left = parseLogicalAnd();
+      while (matchOperator('||')) {
+        const previous = left;
+        const right = parseLogicalAnd();
+        left = (currentState) => previous(currentState) || right(currentState);
+      }
+      return left;
+    }
+
+    function parseLogicalAnd() {
+      let left = parseEquality();
+      while (matchOperator('&&')) {
+        const previous = left;
+        const right = parseEquality();
+        left = (currentState) => previous(currentState) && right(currentState);
+      }
+      return left;
+    }
+
+    function parseEquality() {
+      let left = parseRelational();
+      while (true) {
+        const current = peek();
+        if (!current || current.kind !== 'operator' || !['===', '!==', '==', '!='].includes(current.value)) break;
+        const operatorSymbol = current.value;
+        cursor++;
+        const previous = left;
+        const right = parseRelational();
+        if (operatorSymbol === '===') left = (currentState) => previous(currentState) === right(currentState);
+        else if (operatorSymbol === '!==') left = (currentState) => previous(currentState) !== right(currentState);
+        else if (operatorSymbol === '==') left = (currentState) => previous(currentState) == right(currentState);
+        else left = (currentState) => previous(currentState) != right(currentState);
+      }
+      return left;
+    }
+
+    function parseRelational() {
+      let left = parseAdditive();
+      while (true) {
+        const current = peek();
+        if (!current || current.kind !== 'operator' || !['<', '<=', '>', '>='].includes(current.value)) break;
+        const operatorSymbol = current.value;
+        cursor++;
+        const previous = left;
+        const right = parseAdditive();
+        if (operatorSymbol === '<') left = (currentState) => previous(currentState) < right(currentState);
+        else if (operatorSymbol === '<=') left = (currentState) => previous(currentState) <= right(currentState);
+        else if (operatorSymbol === '>') left = (currentState) => previous(currentState) > right(currentState);
+        else left = (currentState) => previous(currentState) >= right(currentState);
+      }
+      return left;
+    }
+
+    function parseAdditive() {
+      let left = parseMultiplicative();
+      while (true) {
+        const current = peek();
+        if (!current || current.kind !== 'operator' || (current.value !== '+' && current.value !== '-')) break;
+        const operatorSymbol = current.value;
+        cursor++;
+        const previous = left;
+        const right = parseMultiplicative();
+        left =
+          operatorSymbol === '+'
+            ? (currentState) => previous(currentState) + right(currentState)
+            : (currentState) => previous(currentState) - right(currentState);
+      }
+      return left;
+    }
+
+    function parseMultiplicative() {
+      let left = parseExponentiation();
+      while (true) {
+        const current = peek();
+        if (!current || current.kind !== 'operator' || !['*', '/', '%'].includes(current.value)) break;
+        const operatorSymbol = current.value;
+        cursor++;
+        const previous = left;
+        const right = parseExponentiation();
+        if (operatorSymbol === '*') left = (currentState) => previous(currentState) * right(currentState);
+        else if (operatorSymbol === '/') left = (currentState) => previous(currentState) / right(currentState);
+        else left = (currentState) => previous(currentState) % right(currentState);
+      }
+      return left;
+    }
+
+    function parseExponentiation() {
+      const base = parseUnary();
+      if (!matchOperator('**')) return base;
+      const exponent = parseExponentiation();
+      return (currentState) => base(currentState) ** exponent(currentState);
+    }
+
+    function parseUnary() {
+      if (matchOperator('!')) {
+        const operand = parseUnary();
+        return (currentState) => !operand(currentState);
+      }
+      if (matchOperator('-')) {
+        const operand = parseUnary();
+        return (currentState) => -operand(currentState);
+      }
+      if (matchOperator('+')) {
+        const operand = parseUnary();
+        return (currentState) => +operand(currentState);
+      }
+      return parsePrimary();
+    }
+
+    function parseCallArguments() {
+      expectOperator('(');
+      const argumentEvaluators = [];
+      if (!matchOperator(')')) {
+        do {
+          argumentEvaluators.push(parseTernary());
+        } while (matchOperator(','));
+        expectOperator(')');
+      }
+      return argumentEvaluators;
+    }
+
+    function parsePrimary() {
+      const current = peek();
+      if (!current) throw new Error('Unexpected end of challenge check.');
+      if (current.kind === 'number' || current.kind === 'string') {
+        cursor++;
+        const literalValue = current.value;
+        return () => literalValue;
+      }
+      if (matchOperator('(')) {
+        const inner = parseTernary();
+        expectOperator(')');
+        return inner;
+      }
+      if (current.kind === 'identifier') {
+        cursor++;
+        if (current.value === 'true') return () => true;
+        if (current.value === 'false') return () => false;
+        if (current.value === 'null') return () => null;
+        if (current.value === 'undefined') return () => undefined;
+        if (current.value === 'state') {
+          let propertyName;
+          if (matchOperator('.')) {
+            propertyName = expectIdentifier();
+          } else if (matchOperator('[')) {
+            const keyToken = peek();
+            if (!keyToken || keyToken.kind !== 'string') throw new Error('Expected string key on state[...].');
+            cursor++;
+            propertyName = keyToken.value;
+            expectOperator(']');
+          } else {
+            throw new Error('Expected property lookup on state.');
+          }
+          if (FORBIDDEN_STATE_KEYS.has(propertyName)) throw new Error('Forbidden state property.');
+          return (currentState) =>
+            Object.prototype.hasOwnProperty.call(currentState, propertyName) ? currentState[propertyName] : undefined;
+        }
+        if (current.value === 'Math') {
+          expectOperator('.');
+          const memberName = expectIdentifier();
+          if (Object.prototype.hasOwnProperty.call(SAFE_MATH_CONSTANTS, memberName)) {
+            const constantValue = SAFE_MATH_CONSTANTS[memberName];
+            return () => constantValue;
+          }
+          if (!SAFE_MATH_CALLS.has(memberName)) throw new Error(`Unsupported Math.${memberName}`);
+          const mathFunction = Math[memberName];
+          const argumentEvaluators = parseCallArguments();
+          return (currentState) => mathFunction(...argumentEvaluators.map((evaluateArg) => evaluateArg(currentState)));
+        }
+        if (current.value === 'Number') {
+          expectOperator('.');
+          const memberName = expectIdentifier();
+          if (memberName !== 'isFinite') throw new Error(`Unsupported Number.${memberName}`);
+          const argumentEvaluators = parseCallArguments();
+          return (currentState) => Number.isFinite(argumentEvaluators[0] && argumentEvaluators[0](currentState));
+        }
+      }
+      throw new Error('Unsupported token in challenge check.');
+    }
+
+    const evaluateRoot = parseTernary();
+    if (cursor !== tokens.length) throw new Error('Trailing tokens in challenge check.');
+    return evaluateRoot;
+  }
+
   let challengeCheck = null;
   let challengeMet = false;
   if (config.challenge && config.challenge.check) {
     try {
-      challengeCheck = new Function('state', `"use strict"; return (${config.challenge.check});`);
+      challengeCheck = compileChallengeExpression(config.challenge.check);
     } catch (error) {
-      fail(new Error('The challenge check is not valid JavaScript: ' + error.message));
+      fail(new Error('The challenge check is not a valid condition: ' + error.message));
     }
   }
   function checkChallenge() {

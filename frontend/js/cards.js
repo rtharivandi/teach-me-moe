@@ -8,7 +8,7 @@ import { setLabelWithIcon } from './icons.js';
 import { startLesson } from './lesson.js';
 import { state, store } from './state.js';
 import { ask, bubble, flapSprite, isQuiet, pickRandomLine, playAnimation, setSprite, startThinking } from './ui.js';
-import { $, api, clean, element, post } from './util.js';
+import { $, api, cleanFragment, element, post } from './util.js';
 
 const NEW_CARDS_PER_SESSION = 20;
 const COMBO_MILESTONES = [3, 5, 8, 10, 15, 20, 25];
@@ -339,8 +339,8 @@ function nextCard(first) {
   card.classList.remove('flipped', 'deal', 'shake');
   void card.offsetWidth;
   card.classList.add('deal');
-  $('kfront').innerHTML = clean(currentCard.front);
-  $('kback').innerHTML = clean(currentCard.back);
+  $('kfront').replaceChildren(cleanFragment(currentCard.front));
+  $('kback').replaceChildren(cleanFragment(currentCard.back));
   renderCardMath($('kfront'));
   renderCardMath($('kback'));
   $('ktag').textContent = (currentCard.deck || '').split(DECK_SEPARATOR).pop();

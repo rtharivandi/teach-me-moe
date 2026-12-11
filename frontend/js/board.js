@@ -3,10 +3,10 @@
    the board keep running with the student's settings. */
 import { mountEngine } from './engines.js';
 import { engineOptions } from './questions.js';
-import { latexToHtml, markdownToHtml } from './render.js';
+import { latexToHtml, markdownToFragment } from './render.js';
 import { EXAMPLES, state } from './state.js';
 import { bubble, formDialog } from './ui.js';
-import { $, clean, element, pictureCard, post } from './util.js';
+import { $, cleanFragment, element, pictureCard, post } from './util.js';
 
 /* Turn one lesson step into a blackboard block (latex / svg / markdown / engine / a real picture). */
 export function renderItem(step) {
@@ -31,8 +31,8 @@ export function renderItem(step) {
   } else if (step.format === 'svg') {
     item.classList.add('svg-item');
     const stage = element('div', 'svg-stage');
-    stage.innerHTML = clean(step.body);
-    if (!stage.innerHTML && step.body) stage.textContent = step.body;
+    stage.replaceChildren(cleanFragment(step.body));
+    if (!stage.childNodes.length && step.body) stage.textContent = step.body;
     item.appendChild(stage);
     if (state.sessionId && step._id) {
       const redraw = element('button', 'svg-redraw', '✎ Redraw');
@@ -46,9 +46,9 @@ export function renderItem(step) {
       if (step.format === 'latex' && window.katex) {
         item.innerHTML = latexToHtml(step.body);
       } else {
-        item.innerHTML = markdownToHtml(step.body);
+        item.replaceChildren(markdownToFragment(step.body));
       }
-      if (!item.innerHTML && step.body) item.textContent = step.body;
+      if (!item.childNodes.length && step.body) item.textContent = step.body;
     } catch (renderError) {
       /* fall back to the raw body if a formula or markup fails to render */
       item.textContent = step.body;
@@ -83,7 +83,7 @@ async function redrawFigure(step, stage, button) {
       feedback: input.value.trim(),
     });
     step.body = updated.body;
-    stage.innerHTML = clean(updated.body);
+    stage.replaceChildren(cleanFragment(updated.body));
     bubble('Fresh chalk! Better now~? ✿', 4000, 'chalk');
   } catch (error) {
     bubble("Hmm, I couldn't redraw that one: " + error.message, 5000, 'concerned');

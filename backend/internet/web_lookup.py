@@ -101,6 +101,8 @@ def run_search(query: str) -> list:
 
 
 def web_search(query: str) -> str:
+    if not enabled():
+        return "Error: Web lookup is turned off in Settings."
     query = (query or "").strip()[:300]
     if not query:
         return "Error: empty query."
@@ -198,6 +200,8 @@ def fetch_page(url: str) -> tuple:
 
 
 def read_web_page(url: str) -> str:
+    if not enabled():
+        return "Error: Web lookup is turned off in Settings."
     url = (url or "").strip()
     try:
         title, text = fetch_page(url)

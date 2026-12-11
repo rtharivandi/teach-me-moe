@@ -14,7 +14,7 @@ const READY_TIMEOUT_MS = 8000; /* a CDN library that never loads counts as broke
 
 const CONTENT_SECURITY_POLICY = [
   "default-src 'none'",
-  `script-src 'unsafe-inline' 'unsafe-eval' ${ALLOWED_SCRIPT_HOSTS.join(' ')}`,
+  `script-src 'unsafe-inline' ${ALLOWED_SCRIPT_HOSTS.join(' ')}`,
   "style-src 'unsafe-inline' https://fonts.googleapis.com",
   'font-src https://fonts.gstatic.com',
   'img-src data: blob:',
@@ -64,25 +64,40 @@ function scriptTagsFor(libraries) {
 /* Inline script content must never contain "</script", or it would end the tag early. */
 const inlineSafe = (code) => String(code).replace(/<\/script/gi, '<\\/script').replace(/<!--/g, '<\\!--');
 
-async function frameDocument(engine, params, challenge) {
-  const config = { schema: engine.schema || [], params: params || {}, challenge: challenge || null };
+function createFrameToken() {
+  if (window.crypto && typeof window.crypto.randomUUID === 'function') {
+    return window.crypto.randomUUID();
+  }
+  return `${Math.random().toString(36).slice(2)}-${Date.now().toString(36)}`;
+}
+
+async function frameDocument(engine, params, challenge, frameToken) {
+  const config = {
+    token: frameToken,
+    schema: engine.schema || [],
+    params: params || {},
+    challenge: challenge || null,
+  };
   return `<!doctype html><html><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="${CONTENT_SECURITY_POLICY}">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Klee+One:wght@400;600&display=swap">
-<style>${FRAME_STYLE}</style>${scriptTagsFor(engine.libraries)}
+<style>${FRAME_STYLE}</style>
 </head><body><div id="stage"></div><div id="controls"></div>
 <script>window.ENGINE_CONFIG = ${inlineSafe(JSON.stringify(config))};</script>
+<script>${inlineSafe(await loadHostScript())}</script>
+${scriptTagsFor(engine.libraries)}
 <script>${inlineSafe(engine.code)}
 ;window.createEngine = typeof createEngine === 'function' ? createEngine : window.createEngine;</script>
-<script>${inlineSafe(await loadHostScript())}</script>
 </body></html>`;
 }
 
 /* ---------- messages from frames ---------- */
-const frameHandlers = new Map(); /* frame window -> handler */
+const frameHandlers = new Map(); /* frame window -> { token, handle } */
 window.addEventListener('message', (event) => {
-  const handler = frameHandlers.get(event.source);
-  if (handler && event.data && event.data.engineFrame) handler(event.data);
+  const registered = frameHandlers.get(event.source);
+  if (!registered || !event.data || !event.data.engineFrame) return;
+  if (event.data.token !== registered.token) return;
+  registered.handle(event.data);
 });
 
 /* ---------- repairing a broken engine (once per engine per visit, shared by all its frames) ---------- */
@@ -106,22 +121,23 @@ export function repairEngine(name, errorMessage, force = false) {
 /* ---------- mounting ---------- */
 /* Shows engine `name` with `params` inside `container`. Options:
      challenge: {check} to report 'challenge-met'; onChallengeMet(), onInteraction(), onBroken()
-   A broken engine is sent to Net-san for one repair; if it still fails, a fallback is shown. */
+   If an engine crashes, the student gets an explicit button to ask Net-san to repair it (never auto-fired). */
 export async function mountEngine(container, name, params, options = {}) {
   container.classList.add('engine');
   const engine = await engineNamed(name);
   if (!engine) return showBroken(container, name, 'This engine no longer exists.', options, false);
-  await mountFrame(container, engine, params, options, { repairedAlready: false });
+  await mountFrame(container, engine, params, options);
 }
 
-async function mountFrame(container, engine, params, options, { repairedAlready }) {
+async function mountFrame(container, engine, params, options) {
   container.innerHTML = '';
+  const frameToken = createFrameToken();
   const frame = document.createElement('iframe');
   frame.setAttribute('sandbox', 'allow-scripts');
   frame.setAttribute('title', `Interactive: ${engine.title || engine.name}`);
   frame.className = 'engine-frame';
   frame.style.height = '180px';
-  frame.srcdoc = await frameDocument(engine, params, options.challenge);
+  frame.srcdoc = await frameDocument(engine, params, options.challenge, frameToken);
   container.appendChild(frame);
 
   let settled = false;
@@ -129,32 +145,30 @@ async function mountFrame(container, engine, params, options, { repairedAlready 
     if (!settled) onError('The engine did not start within 8 seconds (a library may have failed to load).');
   }, READY_TIMEOUT_MS);
 
-  async function onError(message) {
+  function onError(message) {
     if (settled === 'failed') return;
     settled = 'failed';
     clearTimeout(readyTimer);
     frameHandlers.delete(frame.contentWindow);
-    if (repairedAlready) return showBroken(container, engine.name, message, options, true, params);
-    container.innerHTML = '<div class="engine-fixing"><span class="spin">✿</span> Oops, my engine tripped~ Net-san is fixing it…</div>';
-    const repaired = await repairEngine(engine.name, message);
-    if (!container.isConnected) return;
-    if (repaired) mountFrame(container, repaired, params, options, { repairedAlready: true });
-    else showBroken(container, engine.name, message, options, true, params);
+    showBroken(container, engine.name, message, options, true, params);
   }
 
-  frameHandlers.set(frame.contentWindow, (message) => {
-    if (message.type === 'ready') {
-      settled = true;
-      clearTimeout(readyTimer);
-    } else if (message.type === 'error') {
-      onError(message.message);
-    } else if (message.type === 'resize') {
-      frame.style.height = Math.min(MAX_FRAME_HEIGHT, Math.max(120, message.height + 4)) + 'px';
-    } else if (message.type === 'interaction' && options.onInteraction) {
-      options.onInteraction();
-    } else if (message.type === 'challenge-met' && options.onChallengeMet) {
-      options.onChallengeMet();
-    }
+  frameHandlers.set(frame.contentWindow, {
+    token: frameToken,
+    handle: (message) => {
+      if (message.type === 'ready') {
+        settled = true;
+        clearTimeout(readyTimer);
+      } else if (message.type === 'error') {
+        onError(message.message);
+      } else if (message.type === 'resize') {
+        frame.style.height = Math.min(MAX_FRAME_HEIGHT, Math.max(120, message.height + 4)) + 'px';
+      } else if (message.type === 'interaction' && options.onInteraction) {
+        options.onInteraction();
+      } else if (message.type === 'challenge-met' && options.onChallengeMet) {
+        options.onChallengeMet();
+      }
+    },
   });
 }
 
@@ -167,11 +181,12 @@ function showBroken(container, name, message, options, canRetry, params) {
   if (canRetry) {
     const retry = document.createElement('button');
     retry.type = 'button';
-    retry.textContent = 'Try fixing again';
+    retry.textContent = 'Ask Net-san to fix it';
     retry.onclick = async () => {
       box.textContent = 'Net-san is fixing it… ✎';
       const repaired = await repairEngine(name, message, true);
-      if (repaired) mountFrame(container, repaired, params, options, { repairedAlready: true });
+      if (!container.isConnected) return;
+      if (repaired) mountFrame(container, repaired, params, options);
       else showBroken(container, name, message, options, true, params);
     };
     box.appendChild(retry);

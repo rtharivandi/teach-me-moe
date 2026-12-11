@@ -50,8 +50,9 @@ def build_engine(spec: dict) -> dict:
 
 def repair_engine(engine: dict, error_message: str) -> dict:
     """Fixes an engine that threw an error in the browser. Same params and behaviour."""
+    cleaned_error = str(error_message or "").replace("<<<", "").replace(">>>", "")[:1500]
     return _write_code(prompt_text("engine_repair", engine=engine_description(engine), code=engine["code"],
-                                   libraries=", ".join(engine.get("libraries") or []) or "none", error=error_message[:1500],
+                                   libraries=", ".join(engine.get("libraries") or []) or "none", error=cleaned_error,
                                    contract=prompt_text("engine_contract"), output_format=prompt_text("engine_output_format")))
 
 

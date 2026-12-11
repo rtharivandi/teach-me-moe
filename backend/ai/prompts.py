@@ -45,11 +45,15 @@ def get_identity() -> str:
     text = paths.IDENTITY_FILE.read_text(encoding= "utf-8").strip()
     return text or "No prior identity exists yet. Reply to the user as defined"
 
+def _strip_prompt_fences(text: str) -> str:
+    return text.replace("<<<", "").replace(">>>", "")
+
+
 def get_memory() -> str:
     """Loads persistent memory about the student and persona."""
     if not paths.MEMORY_FILE.exists():
         return "No prior profile yet. Gauge their level from their question."
-    text = paths.MEMORY_FILE.read_text(encoding="utf-8").strip()
+    text = _strip_prompt_fences(paths.MEMORY_FILE.read_text(encoding="utf-8")).strip()
     return text or "No prior profile yet. Gauge their level from their question."
 
 
@@ -59,7 +63,7 @@ def learning_notes(request_text: str = "", can_open: bool = True) -> str:
     if student_memory.tree_mode():
         notes = student_memory.notes_for_prompt(request_text, can_open)
         if notes:
-            return notes
+            return _strip_prompt_fences(notes)
     return get_memory()
 
 
@@ -109,8 +113,8 @@ def profile_context() -> str:
         return "Nothing yet: you don't know their name or anything personal about them."
     lines = []
     for fact, entry in profile.items():
-        value = str(entry.get("value", ""))
-        saved = str(entry.get("saved", "?"))
+        value = _strip_prompt_fences(str(entry.get("value", "")))
+        saved = _strip_prompt_fences(str(entry.get("saved", "?")))
         lines.append(f"- [{fact}] {value} (told you on {saved}{meant_day(value, saved)})")
     return ("\n".join(lines)
             + f"\nToday is {datetime.date.today().isoformat()}. Use these naturally. Their name only rarely (see the voice rules): most of your lines use no name at all."
