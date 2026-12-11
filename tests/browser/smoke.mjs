@@ -261,6 +261,9 @@ async function run(page) {
   await click('#fres .fcard-btn');
   check('final: missed points can be turned into flashcards', await waitFor(`document.querySelector('#fres .fcard-msg').textContent.includes('Added') || document.querySelector('#fres .fcard-msg').textContent.includes('Already saved')`, 5000));
   await shot('final');
+  await page.evaluate(`document.querySelector('#subway circle.dot.done:not(.qa)').dispatchEvent(new MouseEvent('click'))`);
+  await sleep(300);
+  check('final: clicking a subway dot closes final question and jumps to lesson', !(await visible('#fcard')) && !(await state(`state.finalOpen`)) && (await state(`state.stepIndex === 0`)));
   pageErrors('final');
 
   // ---- Library: drag a lesson onto another concept
@@ -345,6 +348,10 @@ async function run(page) {
   await page.evaluate(`[...document.querySelectorAll('#v-cards button')].find((button) => button.textContent.trim() === 'Study').click()`);
   await sleep(1200);
   check('cards: a card is shown', await visible('#kcard'));
+  check('cards: study column has no horizontal scrollbar', await page.evaluate(`(() => {
+    const main = document.querySelector('#v-cards .kmain');
+    return main && main.scrollWidth <= main.clientWidth;
+  })()`));
   await click('#kflip');
   await sleep(500);
   check('cards: flipping shows the rating', await visible('#krate'));

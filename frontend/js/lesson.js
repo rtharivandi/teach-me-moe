@@ -62,7 +62,9 @@ function loadVisited(record) {
 function drawSubway() {
   const isVisited = (index) => state.visited.has(state.steps[index]._id);
   renderSubway($('subway'), state.steps, state.stepIndex, isVisited, (index) => {
-    if (!state.finalOpen && !state.testResultsOpen) show(index);
+    if (state.finalOpen) closeFinal({ restoreStep: false });
+    if (state.testResultsOpen) closeTestResults();
+    show(index);
   });
 }
 window.addEventListener('resize', () => {

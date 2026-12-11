@@ -45,10 +45,11 @@ export function bestFirstAttemptScore(record) {
   return scores.length ? Math.max(...scores) : null;
 }
 
-export function closeFinal() {
+export function closeFinal({ restoreStep = true } = {}) {
   state.finalOpen = false;
   document.body.classList.remove('final');
   $('fcard').classList.remove('show');
+  if (!restoreStep) return;
   renderQuestion();
   updateNav();
   const currentStep = state.steps[state.stepIndex];

@@ -15,7 +15,8 @@
 
 .kmain {
   min-width: 0;
-  overflow: auto;
+  overflow-x: hidden;
+  overflow-y: auto;
   overscroll-behavior: contain;
   padding: 0 2px var(--s2);
   display: flex;
@@ -557,7 +558,7 @@
   justify-content: flex-start;
   gap: .3rem;
   flex: 1;
-  padding-top: 2vh;
+  padding: 2vh 20px 0;
 }
 
 #k-study>.ktop {
