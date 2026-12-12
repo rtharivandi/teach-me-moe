@@ -286,9 +286,16 @@ async function run(page) {
   pageErrors('library drag and drop');
 
   // ---- Notes
-  const chapterId = await page.evaluate(`fetch('/api/library').then((r) => r.json()).then((tree) => tree.subjects[0].chapters[0].id)`);
-  await page.goto(BASE + '#/notes/' + chapterId, 2500);
+  const firstChapter = await page.evaluate(`fetch('/api/library').then((r) => r.json()).then((tree) => ({
+    chapterId: tree.subjects[0].chapters[0].id,
+    conceptId: tree.subjects[0].chapters[0].concepts[0].id,
+  }))`);
+  await page.goto(BASE + '#/notes/' + firstChapter.chapterId + '/' + firstChapter.conceptId, 2500);
   check('notes: notes rendered', (await text('#v-notes')).includes('The big idea'));
+  check('notes: jumping to a concept keeps header pinned at top of viewport', await page.evaluate(`(() => {
+    const header = document.querySelector('header');
+    return document.body.scrollTop === 0 && document.documentElement.scrollTop === 0 && header && header.getBoundingClientRect().top >= 0;
+  })()`));
   await click('#ncards');
   check('notes: Make cards adds flashcards from chapters', await waitFor(`!document.getElementById('ncardsmsg').hidden`, 5000));
   await shot('notes');

@@ -60,7 +60,14 @@ function scrollToConcept(conceptId) {
   if (!conceptId) return;
   const section = document.getElementById('concept-' + conceptId);
   if (!section) return;
-  section.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  const column = section.closest('.ncol');
+  if (column) {
+    /* scroll only the notes column so ancestors like <body> can never be pulled out of place */
+    const offset = section.getBoundingClientRect().top - column.getBoundingClientRect().top + column.scrollTop;
+    column.scrollTo({ top: Math.max(0, offset), behavior: 'smooth' });
+  } else {
+    section.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  }
   section.classList.remove('flash');
   void section.offsetWidth; /* restart the highlight animation */
   section.classList.add('flash');

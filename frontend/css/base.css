@@ -14,7 +14,8 @@ body {
   color: var(--ink);
   font-size: var(--fs-md);
   line-height: 1.45;
-  overflow: hidden;
+  /* clip (not hidden) prevents scrollIntoView() or focus jumps from programmatically scrolling body and hiding <header> */
+  overflow: clip;
   display: flex;
   flex-direction: column;
   background: radial-gradient(circle at 15% 10%,#ffe9f1 0,transparent 40%),radial-gradient(circle at 90% 90%,#f3dcff 0,transparent 45%),var(--pink);
