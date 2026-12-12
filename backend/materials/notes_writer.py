@@ -8,12 +8,13 @@ from __future__ import annotations
 import json
 
 from ai.agent import ask_with_calculator, strip_markdown_fence
-from lessons.lesson_digest import lecture_digest
+from lessons.lesson_digest import detours_digest, lecture_digest
 from core.prompt_text import prompt_text
 from ai.prompts import voice_rules
 
 NOTES_INPUT_BUDGET = 9000  # characters of lesson digests sent to the model, shared by all lessons
 MIN_LESSON_CHARACTERS = 1500
+MIN_DETOUR_CHARACTERS = 1200
 MIN_NOTES_CHARACTERS = 80
 
 SLIDES_LANGUAGE_RULE = ("Write in English. Only when the slides are NOT in English, give the slides' original term in "
@@ -22,11 +23,11 @@ SLIDES_LANGUAGE_RULE = ("Write in English. Only when the slides are NOT in Engli
 
 
 def lesson_summary_for_notes(record: dict, character_limit: int) -> str:
-    """One lesson's digest plus the questions the student raised during it (those are gold for review)."""
+    """One lesson's digest plus its raised-hand Q&As and missed final-question points (gold for review)."""
     summary = lecture_digest(record["lecture"], character_limit)
-    student_questions = [detour["question"] for detour in record.get("detours", []) if detour.get("question")]
-    if student_questions:
-        summary += "\nThe student asked during this lesson: " + json.dumps(student_questions[:6], ensure_ascii=False)
+    raised_hand_summary = detours_digest(record.get("detours") or [], limit=max(MIN_DETOUR_CHARACTERS, character_limit // 2))
+    if raised_hand_summary:
+        summary += "\nQuestions the student asked during this lesson (with Net-san's answers):\n" + raised_hand_summary
     missed_points = [item for final in record.get("finals", []) for attempt in final.get("attempts", [])
                      for item in attempt.get("missing", []) + attempt.get("incorrect", [])]
     if missed_points:

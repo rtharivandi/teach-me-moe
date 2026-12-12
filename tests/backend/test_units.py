@@ -1143,6 +1143,33 @@ class StudyFeatureEndpoints(unittest.TestCase):
         slide_hit = search.search_library("PAWS timestamp")
         self.assertEqual(slide_hit["concepts"]["c_slide_only"]["where"], "Slide 2")
 
+    def test_notes_summary_includes_interrupt_questions_and_answers(self):
+        from materials import notes_writer
+        record = {
+            "lecture": {
+                "subject": "Computer Networking", "chapter": "Transport Layer", "concept": "TCP Flow",
+                "title": "Keeping Packets Smooth",
+                "pages": [{"page": 1, "title": "Small Writes", "steps": [
+                    {"format": "markdown", "dialogue": "Nagle buffers tiny writes.", "body": "Wait for ACK."},
+                ]}],
+            },
+            "detours": [{
+                "id": "d1", "after": "1.0", "question": "Does TCP_NODELAY turn Nagle off?",
+                "title": "TCP_NODELAY",
+                "steps": [
+                    {"format": "markdown", "dialogue": "Yes, setting TCP_NODELAY sends small segments immediately.",
+                     "body": "setsockopt(..., TCP_NODELAY, 1)"},
+                ],
+            }],
+        }
+        summary = notes_writer.lesson_summary_for_notes(record, 3000)
+        self.assertIn("Does TCP_NODELAY turn Nagle off?", summary)
+        self.assertIn("setting TCP_NODELAY sends small segments immediately", summary)
+        self.assertIn("setsockopt(..., TCP_NODELAY, 1)", summary)
+
+        without_detours = notes_writer.lesson_summary_for_notes({"lecture": record["lecture"]}, 3000)
+        self.assertNotIn("Questions the student asked", without_detours)
+
 
 class PhaseOneSecurityGuards(unittest.TestCase):
     """Regression tests for Phase 1 security fixes: .env.secret injection/interpolation, tool allowlists,

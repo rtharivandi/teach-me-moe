@@ -10,20 +10,45 @@ import re
 from materials import library
 
 
+def _step_digest_lines(step: dict, dialogue_prefix: str = "- ") -> list[str]:
+    """One step's spoken line, board summary, engine params, and quiz answer."""
+    lines = []
+    dialogue = (step.get("dialogue") or "").strip()
+    if dialogue:
+        lines.append(dialogue_prefix + dialogue[:240])
+    if step.get("format") != "svg" and step.get("body"):
+        lines.append("  board: " + step["body"][:220].replace("\n", " "))
+    if step.get("engine"):
+        lines.append(f"  board: interactive engine {step['engine']['name']} with {json.dumps(step['engine'].get('params', {}))}")
+    question = step.get("question")
+    if question:
+        lines.append(f"  (quiz: {question['prompt']} -> {question['options'][question['answer']]})")
+    return lines
+
+
 def lecture_digest(lecture: dict, limit: int = 6000) -> str:
     """What was taught, page by page: her lines, the board, engines and quiz answers."""
     lines = [f"Title: {lecture.get('title')} ({lecture.get('subject')} > {library.lecture_chapter(lecture)} > {library.lecture_concept(lecture)})"]
     for page in lecture["pages"]:
         lines.append(f"## {page['title']}")
         for step in page["steps"]:
-            lines.append("- " + step["dialogue"][:240])
-            if step["format"] != "svg" and step.get("body"):
-                lines.append("  board: " + step["body"][:220].replace("\n", " "))
-            if step.get("engine"):
-                lines.append(f"  board: interactive engine {step['engine']['name']} with {json.dumps(step['engine'].get('params', {}))}")
-            question = step.get("question")
-            if question:
-                lines.append(f"  (quiz: {question['prompt']} -> {question['options'][question['answer']]})")
+            lines.extend(_step_digest_lines(step))
+    return "\n".join(lines)[:limit]
+
+
+def detours_digest(detours: list[dict], limit: int = 2400) -> str:
+    """Raised-hand Q&As from a lesson: each student question paired with Net-san's answer."""
+    lines = []
+    for detour in detours:
+        if not isinstance(detour, dict):
+            continue
+        question = (detour.get("question") or "").strip()
+        if not question:
+            continue
+        lines.append(f"- Q: {question}")
+        for step in detour.get("steps") or []:
+            if isinstance(step, dict):
+                lines.extend(_step_digest_lines(step, dialogue_prefix="  A: "))
     return "\n".join(lines)[:limit]
 
 
