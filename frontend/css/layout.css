@@ -1,14 +1,25 @@
 /* layout.css — App shell: header + logo, nav, view/page containers, main grid, library rail.
    Part of frontend/css/. Loaded in the order listed in index.html. */
-/* header */
+/* header — 3-column grid keeps the nav pill dead-center even when #pomo widens to show a note */
 header {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0,1fr) auto minmax(0,1fr);
   align-items: center;
-  justify-content: space-between;
   gap: var(--s4);
   padding: 10px var(--s5);
-  flex-wrap: nowrap;
   min-height: 54px;
+}
+
+header>.logo {
+  justify-self: start;
+}
+
+header>nav {
+  justify-self: center;
+}
+
+header>#pomo {
+  justify-self: end;
 }
 
 .logo {
