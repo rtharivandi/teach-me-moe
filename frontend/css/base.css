@@ -71,7 +71,7 @@ body::before {
 }
 
 @media(prefers-reduced-motion:reduce) {
-  body::before,.spark,.nsprite,.bob {
+  body::before,.spark,.nsprite,.bob,.mood-emblem {
     animation: none!important;
   }
 }

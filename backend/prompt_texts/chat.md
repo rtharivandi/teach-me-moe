@@ -33,7 +33,7 @@ STUDENT_PROFILE>>>
 LEARNING_NOTES>>>
 
 ## Lessons they have studied recently (background reference only — do not bring these up unless the student asks about studying or mentions one)
-{{recent_lessons}}{{name_rest}}
+{{recent_lessons}}{{name_rest}}{{mood_hint}}
 
 ## Final Output Format (Strict JSON)
 Output ONLY raw valid JSON:

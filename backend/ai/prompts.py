@@ -229,7 +229,29 @@ def name_rest_note(history: list) -> str:
     return f"\n(You said their name in one of your last replies: do NOT say \"{name}\" in this one.)" if said_name else ""
 
 
-def build_chat_prompt(history: list | None = None) -> str:
+MOOD_HINTS = {
+    "miffed": "You are still a little miffed from earlier. Keep your tone noticeably cooler, briefer, and guarded until they're genuinely respectful.",
+    "proud": "You are quietly proud of their recent study streak. Let a touch of warm, slightly smug teacher pride show naturally without empty flattery.",
+    "focused": "You are in sharp coaching mode right now — stay brisk, clear, and encouraging.",
+    "sleepy": "It's late (or break time) and you're getting a little drowsy — keep replies cozy and brief, maybe with a soft reminder not to stay up too late.",
+    "reading": "You were just quietly reading Neuromancer while they focused — react naturally as if looking up briefly from your book.",
+}
+
+
+def mood_hint_note(mood: dict | None) -> str:
+    """One-line cue for Net-san's current frontend mood when non-neutral (empty for chill/neutral)."""
+    if not isinstance(mood, dict):
+        return ""
+    kind = str(mood.get("kind") or "").strip().lower()
+    hint = MOOD_HINTS.get(kind)
+    if not hint:
+        return ""
+    streak = mood.get("streak")
+    streak_note = f" (streak: {int(streak)})" if kind == "proud" and isinstance(streak, int) and streak >= 2 else ""
+    return f"\n(Current mood — {kind}{streak_note}: {hint})"
+
+
+def build_chat_prompt(history: list | None = None, mood: dict | None = None) -> str:
     """The system prompt of the Chat page (prompt_texts/chat.md). `history`: the conversation so far."""
     profile = student_profile()
     knows_name = "name" in profile or "prefers_no_name" in profile
@@ -246,6 +268,7 @@ def build_chat_prompt(history: list | None = None) -> str:
         made_up_names=names_context(),
         about_student=profile_context(),
         name_rest=name_rest_note(history or []),
+        mood_hint=mood_hint_note(mood),
         learning_notes=learning_notes(),
         recent_lessons=json.dumps(recent, ensure_ascii=False) if recent else "None yet.",
         expressions=json.dumps(get_available_expressions()),

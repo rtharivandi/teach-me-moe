@@ -135,9 +135,115 @@ export const restingExpression = () => {
   return 'casual';
 };
 
+const MOOD_PEEK_MS = 3600;
+let moodPeekTimer = null;
+
+const MOOD_EMBLEMS = {
+  chill: {
+    svg:
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" aria-hidden="true">' +
+      '<circle cx="12" cy="12" r="3.2" fill="#ffe58a" stroke="#5b2745" stroke-width="1.8"/>' +
+      '<path d="M12 3.5C13.6 3.5 14.4 6.2 13.4 8.2M20.5 12C20.5 13.6 17.8 14.4 15.8 13.4M12 20.5C10.4 20.5 9.6 17.8 10.6 15.8M3.5 12C3.5 10.4 6.2 9.6 8.2 10.6" stroke="#ee5d94" stroke-width="2.2" stroke-linecap="round"/>' +
+      '</svg>',
+    label: () => 'Chill',
+    title: () => 'Net-san is relaxed and hanging out~',
+  },
+  proud: {
+    svg:
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" aria-hidden="true">' +
+      '<path d="M12 2.8L14.3 9.2L20.8 11.5L14.3 13.8L12 20.2L9.7 13.8L3.2 11.5L9.7 9.2L12 2.8Z" fill="#ffe58a" stroke="#5b2745" stroke-width="1.9" stroke-linejoin="round"/>' +
+      '<circle cx="18.6" cy="5.4" r="1.8" fill="#ff9cc2" stroke="#5b2745" stroke-width="1.4"/>' +
+      '</svg>',
+    label: (streak) => (streak >= 2 ? `Proud ×${streak}` : 'Proud'),
+    title: (streak) => (streak >= 2 ? `Net-san is proud of your streak~ (${streak} in a row)` : 'Net-san is proud of you~'),
+  },
+  focused: {
+    svg:
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" aria-hidden="true">' +
+      '<path d="M13.2 3L5.8 13.2H11.6L10.6 21L18.2 10.8H12.4L13.2 3Z" fill="#8fe5c9" stroke="#5b2745" stroke-width="1.9" stroke-linejoin="round"/>' +
+      '</svg>',
+    label: () => 'Focused',
+    title: () => 'Net-san is locked in with you!',
+  },
+  miffed: {
+    svg:
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" aria-hidden="true">' +
+      '<path d="M7.2 18.2H17.2C19.5 18.2 21.2 16.6 21.2 14.5C21.2 12.6 19.8 11.1 17.9 10.8C17.4 7.9 14.9 5.8 11.9 5.8C9 5.8 6.6 7.8 6 10.6C4.2 11 2.8 12.6 2.8 14.5C2.8 16.6 4.7 18.2 7.2 18.2Z" fill="#d9ccff" stroke="#5b2745" stroke-width="1.9" stroke-linejoin="round"/>' +
+      '<path d="M9.4 13.4L11.4 14.6M14.6 13.4L12.6 14.6" stroke="#5b2745" stroke-width="1.7" stroke-linecap="round"/>' +
+      '</svg>',
+    label: () => 'Miffed',
+    title: () => 'Net-san is still a little miffed…',
+  },
+  sleepy: {
+    svg:
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" aria-hidden="true">' +
+      '<path d="M18.4 15.2A7.2 7.2 0 0 1 9.2 5.4A7.6 7.6 0 1 0 18.4 15.2Z" fill="#c9b6ff" stroke="#5b2745" stroke-width="1.9" stroke-linejoin="round"/>' +
+      '<circle cx="17.2" cy="7.2" r="1.5" fill="#ffe58a" stroke="#5b2745" stroke-width="1.4"/>' +
+      '</svg>',
+    label: () => 'Sleepy',
+    title: () => 'Net-san is getting sleepy…',
+  },
+  reading: {
+    svg:
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" aria-hidden="true">' +
+      '<path d="M12 6.8C10 5.3 7.2 5 4 5.6V17.8C7.2 17.2 10 17.5 12 19C14 17.5 16.8 17.2 20 17.8V5.6C16.8 5 14 5.3 12 6.8Z" fill="#ffe58a" stroke="#5b2745" stroke-width="1.9" stroke-linejoin="round"/>' +
+      '<path d="M12 6.8V19" stroke="#5b2745" stroke-width="1.8" stroke-linecap="round"/>' +
+      '</svg>',
+    label: () => 'Reading',
+    title: () => 'Net-san is reading Neuromancer while you focus~',
+  },
+};
+
+function resolvedMoodKey() {
+  const moodKind = state.mood && state.mood.kind;
+  if (moodKind && moodKind !== 'neutral' && MOOD_EMBLEMS[moodKind]) return moodKind;
+  if (shouldRestSleepy()) return 'sleepy';
+  if (isPomodoroFocus() && hasExpression('reading')) return 'reading';
+  return 'chill';
+}
+
+export function currentMoodPayload() {
+  return {
+    kind: resolvedMoodKey(),
+    streak: Number((state.mood && state.mood.streak) || 0),
+  };
+}
+
+/* Syncs the floating mood sticker pill beside every full-size Net-san sprite (.sbox / #spritebox).
+   Always appears on hover; when `peek` is true (mood just changed), pops in briefly for 3.6s. */
+export function syncMoodEmblem(peek = false) {
+  const mood = state.mood || { kind: 'neutral', streak: 0 };
+  const key = resolvedMoodKey();
+  const entry = MOOD_EMBLEMS[key] || MOOD_EMBLEMS.chill;
+  const labelText = entry.label(mood.streak || 0);
+  const titleText = entry.title(mood.streak || 0);
+
+  if (peek) clearTimeout(moodPeekTimer);
+  document.querySelectorAll('.sbox, #spritebox').forEach((container) => {
+    let badge = container.querySelector('.mood-emblem');
+    if (!badge) {
+      badge = document.createElement('span');
+      badge.className = 'mood-emblem';
+      container.appendChild(badge);
+    }
+    badge.className = `mood-emblem mood-${key}` + (peek ? ' peek' : '');
+    badge.innerHTML = entry.svg + `<span>${labelText}</span>`;
+    badge.title = titleText;
+    badge.setAttribute('aria-label', titleText);
+  });
+
+  if (peek) {
+    moodPeekTimer = setTimeout(() => {
+      document.querySelectorAll('.mood-emblem.peek').forEach((badge) => badge.classList.remove('peek'));
+    }, MOOD_PEEK_MS);
+  }
+}
+
 /* Lightweight emotional momentum across turns so Net-san does not reset to blank neutral instantly. */
 export function updateMood(signal) {
   if (!state.mood) state.mood = { kind: 'neutral', streak: 0, turnsLeft: 0 };
+  const previousKey = resolvedMoodKey();
+  const previousStreak = state.mood.streak || 0;
   if (signal === 'strong') {
     state.mood.streak += 1;
     if (state.mood.streak >= 2) {
@@ -147,23 +253,28 @@ export function updateMood(signal) {
       state.mood.kind = 'neutral';
       state.mood.turnsLeft = 0;
     }
+    const changed = resolvedMoodKey() !== previousKey || state.mood.streak !== previousStreak;
+    syncMoodEmblem(changed && resolvedMoodKey() !== 'chill');
     return;
   }
   if (signal === 'struggle') {
     state.mood.streak = 0;
     state.mood.kind = 'focused';
     state.mood.turnsLeft = 2;
+    syncMoodEmblem(true);
     return;
   }
   if (signal === 'miffed') {
     state.mood.streak = 0;
     state.mood.kind = 'miffed';
     state.mood.turnsLeft = 2;
+    syncMoodEmblem(true);
     return;
   }
   if (signal === 'calm' && state.mood.turnsLeft > 0) {
     state.mood.turnsLeft -= 1;
     if (state.mood.turnsLeft === 0) state.mood.kind = 'neutral';
+    syncMoodEmblem(resolvedMoodKey() !== previousKey);
   }
 }
 
@@ -292,6 +403,7 @@ export function settleToResting(updateStateExpression = true) {
   const entry = expressionEntry(resting);
   if (!entry || !entry.frames.length) return;
   showDrawing(entry.frames[0]);
+  syncMoodEmblem(false);
   if (resting === 'sleepy') {
     preloadDrawings(['sleepy', 'sleepy_rubbing_eyes', 'yawning']);
     scheduleSleepyFidget();
@@ -627,3 +739,4 @@ document.querySelectorAll('.nsprite').forEach((sprite) => {
   });
 });
 state.idleTimer = setTimeout(maybeIdleChat, 9000);
+syncMoodEmblem(false);

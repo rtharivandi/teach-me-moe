@@ -211,20 +211,20 @@ def _teacher_agent_loop(user_question: str, mode: str, context: str | None, tool
     raise RuntimeError("Agent exceeded max turns without finishing.")
 
 
-def run_chat(history: list[dict]) -> dict:
+def run_chat(history: list[dict], mood: dict | None = None) -> dict:
     """Casual chat with Net-san. history = [{role: user|assistant, content: str}, ...]
     Returns {reply, expression}, an "image" when she shows a picture, and "sources" when she looked something up."""
     with web_lookup.collect_sources() as sources, \
          student_memory.note_budget(student_memory.CHAT_OPEN_LIMIT), \
          memory_write_budget():
-        answer = _chat_loop(history)
+        answer = _chat_loop(history, mood=mood)
     if sources:
         answer["sources"] = sources
     return answer
 
 
-def _chat_loop(history: list[dict]) -> dict:
-    messages = [{"role": "system", "content": build_chat_prompt(history)}] + history
+def _chat_loop(history: list[dict], mood: dict | None = None) -> dict:
+    messages = [{"role": "system", "content": build_chat_prompt(history, mood=mood)}] + history
     for _ in range(MAX_CHAT_TURNS):
         chat_tools = all_tools()
         message = llm_call(messages=messages, tools=chat_tools)

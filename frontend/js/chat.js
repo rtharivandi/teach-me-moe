@@ -1,12 +1,13 @@
 /* chat.js — the Chat page (#/chat): the conversation with Net-san (kept in this browser only), her
    first line, starter chips, and sending a message to /api/chat. */
 import { icon } from './icons.js';
-import { line } from './lines.js';
+import { pickLine } from './lines.js';
 import { state, store } from './state.js';
 import {
   playAnimation,
   ask,
   avatarUrl,
+  currentMoodPayload,
   flapSprite,
   setSprite,
   startThinking,
@@ -65,12 +66,18 @@ function starterChips() {
 
 export function chatRender() {
   $('clog').innerHTML = '';
-  if (!state.chat.length)
+  if (!state.chat.length) {
+    const moodKind = currentMoodPayload().kind;
+    const moodPick = moodKind !== 'chill' ? pickLine('chat_hello_' + moodKind) : { text: '', expression: '' };
+    const picked = moodPick.text ? moodPick : pickLine('chat_hello');
+    const openerExpression = picked.expression || 'relaxed';
     addMessage({
       role: 'assistant',
-      content: line('chat_hello') || 'How are you feeling today?',
-      expr: 'relaxed',
+      content: picked.text || 'How are you feeling today?',
+      expr: openerExpression,
     });
+    if (picked.expression) setSprite(picked.expression, false);
+  }
   state.chat.forEach(addMessage);
   if (!state.chat.length) $('clog').appendChild(starterChips());
   $('clog').scrollTop = $('clog').scrollHeight;
@@ -93,14 +100,17 @@ $('cform').onsubmit = async (event) => {
   const history = state.chat.slice(-20).map(({ role, content }) => ({ role, content }));
   while (history.length && history[0].role !== 'user') history.shift();
   try {
-    const reply = await post('/api/chat', { messages: history });
+    const reply = await post('/api/chat', { messages: history, mood: currentMoodPayload() });
     typingMessage.remove();
     const message = { role: 'assistant', content: reply.reply, expr: reply.expression, sources: reply.sources, image: reply.image };
     state.chat.push(message);
     addMessage(message);
     state.currentExpression = reply.expression || 'casual';
-    const miffedExpressions = new Set(['pouting', 'angry', 'disappointed', 'dissapointed']);
-    updateMood(miffedExpressions.has(state.currentExpression) ? 'miffed' : 'calm');
+    const miffedExpressions = new Set(['pouting', 'angry', 'disappointed', 'dissapointed', 'concerned']);
+    if (miffedExpressions.has(state.currentExpression)) updateMood('miffed');
+    else if (state.currentExpression === 'happy') updateMood('strong');
+    else if (state.currentExpression === 'determined') updateMood('struggle');
+    else updateMood('calm');
     setSprite(state.currentExpression, false, true);
     flapSprite(state.currentExpression, reply.reply.length);
     playAnimation('hop');

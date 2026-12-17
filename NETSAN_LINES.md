@@ -40,6 +40,26 @@ timed to the animation), and plain status/error messages ("I can read PDF or sav
 > When: the chat page is empty (first message in her chat). Her first chat message. 2-4 lines.
 - [TEMP] (waving) Haiii~! No lesson, no quiz: just us. How are you feeling today?
 
+## chat_hello_proud
+> When: the chat page is empty and Net-san is in a Proud mood (after a study streak). 1-3 lines.
+- [TEMP] (happy) Hehe~ look who's on a roll today! Taking a breather, or want to keep that streak going?
+
+## chat_hello_focused
+> When: the chat page is empty and Net-san is in a Focused mood (mid-drill coaching energy). 1-3 lines.
+- [TEMP] (determined) Alright, chalk's still warm. What's the snag we're tackling next?
+
+## chat_hello_miffed
+> When: the chat page is empty and Net-san is still Miffed from earlier. 1-3 lines.
+- [TEMP] (pouting) Hm. What do you want?
+
+## chat_hello_sleepy
+> When: the chat page is empty late at night (or during a Pomodoro break) when Net-san is Sleepy. 1-3 lines.
+- [TEMP] (sleepy) Mmm… still up, huh? Keep it quick, then get some sleep, ne?
+
+## chat_hello_reading
+> When: the chat page is empty while Net-san is quietly Reading during a Pomodoro focus block. 1-3 lines.
+- [TEMP] (reading_caught) Oh—! You're supposed to be focusing, you know… something come up?
+
 ## quiz_right
 > When: you pick the right answer on the first try. Dialogue box (her line under the board). 6-12 lines, short.
 - [TEMP] (happy) Yatta~! ✨

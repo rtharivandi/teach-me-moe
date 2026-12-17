@@ -581,6 +581,79 @@ body.portrait #spritebox .bubble {
   transform: none;
 }
 
+.mood-emblem {
+  position: absolute;
+  right: -12px;
+  bottom: 356px;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--r-pill);
+  background: rgba(255,255,255,.95);
+  border: 2px solid #fff;
+  box-shadow: 0 3px 0 var(--pink2),0 8px 16px rgba(190,70,120,.15);
+  font-size: var(--fs-sm);
+  font-weight: 800;
+  color: var(--rose-d);
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transform: rotate(3deg) translateY(6px) scale(.92);
+  transition: opacity .22s ease,transform .24s cubic-bezier(.22,1.25,.36,1);
+}
+
+.sbox:hover > .mood-emblem,
+#spritebox:hover > .mood-emblem,
+.mood-emblem.peek {
+  opacity: 1;
+  transform: rotate(3deg) translateY(0) scale(1);
+}
+
+.hero .sbox > .mood-emblem,
+.tutor-landing-sprite > .mood-emblem {
+  bottom: 268px;
+  right: -6px;
+}
+
+.mood-emblem.mood-proud {
+  background: #fffbeb;
+  color: #6e4e00;
+  box-shadow: 0 3px 0 #e6c656,0 8px 16px rgba(190,140,30,.18);
+}
+
+.mood-emblem.mood-focused {
+  background: #f0fff9;
+  color: var(--mint-d);
+  box-shadow: 0 3px 0 var(--mint-sh),0 8px 16px rgba(29,122,92,.16);
+}
+
+.mood-emblem.mood-miffed {
+  background: #f7f2ff;
+  color: var(--ink);
+  box-shadow: 0 3px 0 var(--lav),0 8px 16px rgba(91,39,69,.16);
+}
+
+.mood-emblem.mood-sleepy {
+  background: #f3f0ff;
+  color: #4b388c;
+  box-shadow: 0 3px 0 #b7a4f7,0 8px 16px rgba(75,56,140,.16);
+}
+
+.mood-emblem.mood-reading {
+  background: #fffdf4;
+  color: #7c5218;
+  box-shadow: 0 3px 0 #e6c656,0 8px 16px rgba(124,82,24,.15);
+}
+
+.mood-emblem svg {
+  width: 15px;
+  height: 15px;
+  display: block;
+  flex-shrink: 0;
+}
+
 .nsprite.hop {
   animation: hop .7s ease-out 1!important;
 }

@@ -23,8 +23,14 @@ class ChatMessage(BaseModel):
     content: str = Field(max_length=2000)
 
 
+class ChatMood(BaseModel):
+    kind: str = Field(default="chill", max_length=24)
+    streak: int = Field(default=0, ge=0, le=999)
+
+
 class ChatRequest(BaseModel):
     messages: list[ChatMessage] = Field(min_length=1, max_length=40)
+    mood: Optional[ChatMood] = None
 
 
 @router.post("/api/chat")
@@ -32,7 +38,8 @@ def chat(request: ChatRequest):
     if request.messages[-1].role != "user":
         raise HTTPException(400, "last message must be from the user")
     try:
-        return run_chat([message.model_dump() for message in request.messages])
+        mood_payload = request.mood.model_dump() if request.mood is not None else None
+        return run_chat([message.model_dump() for message in request.messages], mood=mood_payload)
     except Exception as error:
         print(f"Chat failed: {type(error).__name__}: {error}")
         raise HTTPException(502, f"Chat failed: {error}")
