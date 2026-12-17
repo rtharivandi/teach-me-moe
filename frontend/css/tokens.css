@@ -45,21 +45,40 @@ html {
   --cream: #fff8fb;
   /* secondary text: 5.4:1 on #fff, 4.6:1 on --cream (WCAG AA for body text) */
   --ink-2: #7a4a63;
-  /* spacing scale — 4px base, tuned for crisp 100%-zoom desktop density. */
+  /* Global 4px spacing scale (strict multiples of 4) */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-7: 28px;
+  --space-8: 32px;
+  /* Gestalt semantic spacing (Proximity & Nesting: micro < inline < group < region < section) */
+  --gap-micro: var(--space-1);
+  --gap-inline: var(--space-2);
+  --gap-group: var(--space-3);
+  --gap-region: var(--space-4);
+  --gap-section: var(--space-6);
+  --pad-control: var(--space-2);
+  --pad-nested: var(--space-3);
+  --pad-card: var(--space-4);
+  --pad-card-lg: var(--space-5);
+  /* Legacy --s1..--s8 aliases snapped onto the strict 4px grid */
+  --s1: var(--space-1);
+  --s2: var(--space-2);
+  --s3: var(--space-3);
+  --s4: var(--space-3);
+  --s5: var(--space-4);
+  --s6: var(--space-5);
+  --s7: var(--space-6);
+  --s8: var(--space-8);
   /* Net-san's picture ends at her waist. Wherever she stands beside a page, that cut sits this far
      below an edge that hides it (the window's bottom, or the bottom of the Home card), deep enough
      that her hop animation never lifts it into view. --net-drop pulls her down through the page's
      bottom padding to the window edge. */
-  --net-sink: 26px;
-  --net-drop: calc(-1 * (var(--s5) + var(--net-sink)));
-  --s1: 4px;
-  --s2: 6px;
-  --s3: 10px;
-  --s4: 12px;
-  --s5: 16px;
-  --s6: 20px;
-  --s7: 24px;
-  --s8: 32px;
+  --net-sink: 24px;
+  --net-drop: calc(-1 * (var(--space-4) + var(--net-sink)));
   /* radii */
   --r-sm: 10px;
   --r-md: 13px;

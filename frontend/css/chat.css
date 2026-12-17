@@ -4,7 +4,7 @@
 .chatgrid {
   display: grid;
   grid-template-columns: minmax(0,1fr) clamp(200px,20vw,280px);
-  gap: var(--s4);
+  gap: var(--gap-region);
   flex: 1;
   min-height: 0;
   align-items: stretch;
@@ -14,16 +14,16 @@
   display: flex;
   flex-direction: column;
   min-height: 0;
-  padding: var(--s4);
+  padding: var(--pad-card);
 }
 
 .chathead {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: var(--s3);
+  gap: var(--gap-group);
   min-height: 36px;
-  padding: 0 0 var(--s3);
+  padding: 0 0 var(--gap-inline);
   font-family: var(--yuruka);
   font-size: 1.25rem;
   color: var(--rose);
@@ -31,7 +31,7 @@
 }
 
 .chathead button {
-  padding: 6px 14px;
+  padding: var(--space-2) var(--space-4);
   font-size: var(--fs-sm);
   line-height: 1.2;
 }
@@ -43,16 +43,16 @@
   overscroll-behavior: contain;
   display: flex;
   flex-direction: column;
-  gap: var(--s3);
-  padding: var(--s4);
+  gap: var(--gap-group);
+  padding: var(--pad-nested);
   background: rgba(255,240,246,.6);
   border-radius: var(--r-md);
-  margin-bottom: var(--s3);
+  margin-bottom: var(--gap-group);
 }
 
 .msg {
   display: flex;
-  gap: var(--s3);
+  gap: var(--gap-inline);
   max-width: 80%;
   animation: pop .25s;
 }
@@ -75,7 +75,7 @@
 }
 
 .msg .tx {
-  padding: 10px 14px;
+  padding: var(--space-2) var(--space-4);
   border-radius: var(--r-md);
   line-height: 1.5;
   white-space: pre-wrap;

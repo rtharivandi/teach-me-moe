@@ -14,7 +14,7 @@
 #v-settings.view.active {
   display: grid;
   grid-template-columns: repeat(2,minmax(0,1fr));
-  gap: var(--s4);
+  gap: var(--gap-region);
   align-content: start;
   align-items: start;
   width: 100%;
@@ -25,7 +25,7 @@
 .setcol {
   display: flex;
   flex-direction: column;
-  gap: var(--s4);
+  gap: var(--gap-region);
   min-width: 0;
 }
 
@@ -48,23 +48,23 @@
 }
 
 .set {
-  padding: var(--s5);
+  padding: var(--pad-card-lg);
   display: flex;
   flex-direction: column;
-  gap: var(--s1);
+  gap: var(--gap-inline);
 }
 
 .set h3 {
-  margin: 0 0 var(--s3);
+  margin: 0 0 var(--gap-group);
 }
 
 .srow {
   display: grid;
   grid-template-columns: 150px minmax(0,1fr);
-  gap: var(--s1) var(--s3);
+  gap: var(--gap-micro) var(--gap-group);
   align-items: center;
   margin: 0;
-  padding: var(--s1) 0;
+  padding: var(--space-1) 0;
 }
 
 .srow label {
@@ -121,9 +121,9 @@ input[type=password]:focus {
 
 .sact {
   display: flex;
-  gap: var(--s2);
+  gap: var(--gap-inline);
   align-items: center;
-  margin-top: var(--s4);
+  margin-top: var(--gap-region);
   flex-wrap: wrap;
 }
 
@@ -216,7 +216,7 @@ input[type=checkbox] {
 }
 
 .ptabs button {
-  padding: 6px 12px;
+  padding: var(--space-2) var(--space-3);
   font-size: var(--fs-sm);
   background: #fff;
   color: var(--rose-d);
@@ -273,10 +273,10 @@ input[type=checkbox] {
   background: #fff8fc;
   border: 1.5px solid var(--pink);
   border-radius: 12px;
-  padding: var(--s2) var(--s3);
+  padding: var(--space-2) var(--space-3);
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--gap-micro);
 }
 
 .ustat-label {

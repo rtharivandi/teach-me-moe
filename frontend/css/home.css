@@ -9,7 +9,7 @@
 .hwrap {
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: var(--space-5);
   max-width: 980px;
   width: 100%;
   margin: 0 auto;
@@ -20,8 +20,8 @@
   position: relative;
   display: grid;
   grid-template-columns: minmax(0,1fr) 265px;
-  gap: 18px;
-  padding: 26px 28px;
+  gap: var(--gap-region);
+  padding: var(--space-6) var(--space-7);
   background: rgba(255,255,255,.93);
   border-radius: 24px;
   box-shadow: 0 5px 0 var(--pink2),0 14px 32px rgba(190,70,120,.08);
@@ -34,7 +34,7 @@
 }
 
 .hero h2 {
-  margin: 0 0 6px;
+  margin: 0 0 var(--gap-inline);
   font-family: var(--yuruka);
   font-weight: 400;
   font-size: clamp(1.6rem,2.3vw,2rem);
@@ -44,7 +44,7 @@
 }
 
 .hero p {
-  margin: 0 0 16px;
+  margin: 0 0 var(--gap-region);
   font-size: var(--fs-md);
   color: var(--ink-2);
   max-width: 54ch;
@@ -53,8 +53,8 @@
 .hcomposer {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 5px 6px 5px 16px;
+  gap: var(--gap-inline);
+  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-4);
   background: #fff;
   border: 2px solid var(--pink2);
   border-radius: var(--r-pill);
@@ -89,8 +89,8 @@
   flex: none;
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 6px 12px;
+  gap: var(--gap-micro);
+  padding: var(--space-2) var(--space-3);
   border-radius: var(--r-pill);
   background: #f5f0ff;
   color: #54379b;
@@ -108,7 +108,7 @@
 
 .hgo {
   flex: none;
-  padding: 7px 18px;
+  padding: var(--space-2) var(--space-5);
   border-radius: var(--r-pill);
   font-size: var(--fs-md);
   font-weight: 800;
@@ -131,8 +131,8 @@
 .hero .chips {
   display: grid;
   grid-template-columns: repeat(2,minmax(0,1fr));
-  gap: var(--s2);
-  margin-top: 12px;
+  gap: var(--gap-inline);
+  margin-top: var(--gap-group);
   padding: 0;
 }
 
@@ -146,7 +146,7 @@
   border: 1.5px solid var(--pink);
   box-shadow: none;
   font-size: var(--fs-sm);
-  padding: 6px 12px;
+  padding: var(--space-2) var(--space-3);
   text-align: left;
   white-space: nowrap;
   max-width: 100%;
@@ -163,12 +163,12 @@
 
 /* Compact "Continue where you left off" strip inside Hero */
 .hresume {
-  margin-top: 14px;
+  margin-top: var(--gap-group);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 9px 12px 9px 14px;
+  gap: var(--gap-group);
+  padding: var(--space-2) var(--space-3) var(--space-2) var(--space-4);
   background: linear-gradient(135deg,#fffdf4,#fff4cc);
   border: 1.5px solid #f2dc8d;
   border-radius: 14px;
@@ -263,7 +263,7 @@
   position: relative;
   align-self: stretch;
   width: auto;
-  margin: -26px -10px -26px 0;
+  margin: calc(-1 * var(--space-6)) calc(-1 * var(--space-3)) calc(-1 * var(--space-6)) 0;
   clip-path: inset(-220px -60px 0 -60px round 0 0 22px 0);
   pointer-events: none;
 }
