@@ -60,6 +60,7 @@ export const state = {
   notesChapterId: null,
   notesConceptId: null,
   currentExpression: 'casual',
+  mood: { kind: 'neutral', streak: 0, turnsLeft: 0 },
 };
 
 /* Late-bound hooks. ui.js (Net-san's idle chatter) needs to know whether a lesson

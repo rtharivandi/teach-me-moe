@@ -3,7 +3,17 @@
 import { icon } from './icons.js';
 import { line } from './lines.js';
 import { state, store } from './state.js';
-import { playAnimation, ask, avatarUrl, flapSprite, setSprite, startThinking } from './ui.js';
+import {
+  playAnimation,
+  ask,
+  avatarUrl,
+  flapSprite,
+  setSprite,
+  startThinking,
+  stopThinking,
+  updateMood,
+  watchComposer,
+} from './ui.js';
 import { $, element, pictureCard, post, sourceLinks } from './util.js';
 
 /* ---------- chat ---------- */
@@ -89,10 +99,13 @@ $('cform').onsubmit = async (event) => {
     state.chat.push(message);
     addMessage(message);
     state.currentExpression = reply.expression || 'casual';
+    const miffedExpressions = new Set(['pouting', 'angry', 'disappointed', 'dissapointed']);
+    updateMood(miffedExpressions.has(state.currentExpression) ? 'miffed' : 'calm');
     setSprite(state.currentExpression, false, true);
     flapSprite(state.currentExpression, reply.reply.length);
     playAnimation('hop');
   } catch (error) {
+    stopThinking();
     typingMessage.remove();
     state.chat.pop();
     if ($('clog').lastElementChild) $('clog').lastElementChild.remove();
@@ -113,3 +126,5 @@ $('cclear').onclick = async () => {
   store.set('chat', state.chat);
   chatRender();
 };
+
+watchComposer($('cin'));

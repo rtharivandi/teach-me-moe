@@ -6,7 +6,7 @@ import { refreshHistory, updateNav } from './lesson.js';
 import { renderQuestion, updateStageMode } from './questions.js';
 import { state } from './state.js';
 import { closeTestResults } from './test-results.js';
-import { bubbleLine, playAnimation, say, sayLine, setSprite } from './ui.js';
+import { bubbleLine, playAnimation, say, sayLine, setSprite, updateMood, watchComposer } from './ui.js';
 import { $, element, nav, post } from './util.js';
 
 const STAR_COUNT = 5;
@@ -263,6 +263,9 @@ async function submitAnswer() {
   try {
     const result = await post(`/api/sessions/${state.sessionId}/final/grade`, { answer });
     state.bestScore = result.best;
+    if (result.score >= 4) updateMood('strong');
+    else if (result.score <= 2) updateMood('struggle');
+    else updateMood('calm');
     renderResult(result);
     updateNav();
     refreshHistory();
@@ -291,3 +294,5 @@ $('fin').addEventListener('keydown', (event) => {
     $('fsubmit').click();
   }
 });
+
+watchComposer($('fin'));

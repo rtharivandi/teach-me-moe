@@ -122,6 +122,34 @@
    ],
    "model": false,
    "when": "while she marks an answer (the app shows this one)"
+  },
+  "listening": {
+   "frames": [
+    "listening"
+   ],
+   "model": false,
+   "when": "attentively listening while the student types"
+  },
+  "curious": {
+   "frames": [
+    "curious"
+   ],
+   "model": false,
+   "when": "curious peek when the student pauses or erases mid-answer"
+  },
+  "reading": {
+   "frames": [
+    "reading_1"
+   ],
+   "model": false,
+   "when": "quietly reading during an active Pomodoro focus block"
+  },
+  "reading_caught": {
+   "frames": [
+    "reading_2"
+   ],
+   "model": false,
+   "when": "startled and snapping her book shut when interrupted while reading"
   }
  },
  "skits": {

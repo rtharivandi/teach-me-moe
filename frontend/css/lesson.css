@@ -597,6 +597,19 @@ body.portrait #spritebox .bubble {
   animation: poked .5s ease-out 1!important;
 }
 
+.nsprite.swap {
+  animation: sprite-swap .26s cubic-bezier(.22,1.25,.36,1) 1!important;
+}
+
+.nsprite.thinking-beat {
+  animation: thinking-beat .42s ease-out 1!important;
+}
+
+.nsprite.attentive {
+  transform: rotate(-1.5deg) translateX(-3px);
+  transition: transform .35s ease;
+}
+
 @keyframes hop {
   0%,100% {
     transform: translateY(0);
@@ -649,8 +662,35 @@ body.portrait #spritebox .bubble {
 }
 
 @keyframes bob {
+  0%,100% {
+    transform: translateY(0) scale(1,1);
+  }
   50% {
-    transform: translateY(-5px);
+    transform: translateY(-3px) scale(.994,1.012);
+  }
+}
+
+@keyframes sprite-swap {
+  0% {
+    transform: translateY(2px) scale(1.028,.968);
+  }
+  55% {
+    transform: translateY(-4px) scale(.988,1.018);
+  }
+  100% {
+    transform: none;
+  }
+}
+
+@keyframes thinking-beat {
+  0% {
+    transform: none;
+  }
+  45% {
+    transform: rotate(-3.2deg) translate(-2px,-2px) scale(.995,1.01);
+  }
+  100% {
+    transform: none;
   }
 }
 

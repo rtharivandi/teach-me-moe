@@ -92,6 +92,9 @@ const SLEEPY_FIDGET_EXTRA_MS = 25000;
 const SLEEPY_RUB_MS = 1500;
 const SLEEPY_YAWN_MS = 1600;
 const LESSON_SLEEPY_IDLE_MS = 70000;
+const AMBIENT_TYPING_MIN_CHARS = 16;
+const AMBIENT_BACKSPACE_BURST = 12;
+const AMBIENT_HESITATION_MS = 22000;
 
 let shownExpression = null;
 let shownDrawing = null; /* { drawing, isTalking } of the last showDrawing, for redrawSprite */
@@ -111,8 +114,58 @@ function isPomodoroBreak() {
   return Boolean(pomo && pomo.running && pomo.mode === 'break');
 }
 
+function isPomodoroFocus() {
+  const pomo = hooks.pomodoro && hooks.pomodoro();
+  return Boolean(pomo && pomo.running && pomo.mode === 'focus');
+}
+
+function hasExpression(name) {
+  const expressions = (state.sprites && state.sprites.expressions) || {};
+  return Boolean(expressions[name] && expressions[name].frames && expressions[name].frames.length);
+}
+
 const shouldRestSleepy = () => isLateNight() || isPomodoroBreak();
-export const restingExpression = () => (shouldRestSleepy() ? 'sleepy' : 'casual');
+export const restingExpression = () => {
+  if (shouldRestSleepy()) return 'sleepy';
+  const moodKind = state.mood && state.mood.kind;
+  if (moodKind === 'miffed' && hasExpression('pouting')) return 'pouting';
+  if (moodKind === 'proud' && hasExpression('relaxed')) return 'relaxed';
+  if (moodKind === 'focused' && hasExpression('determined')) return 'determined';
+  if (isPomodoroFocus() && hasExpression('reading')) return 'reading';
+  return 'casual';
+};
+
+/* Lightweight emotional momentum across turns so Net-san does not reset to blank neutral instantly. */
+export function updateMood(signal) {
+  if (!state.mood) state.mood = { kind: 'neutral', streak: 0, turnsLeft: 0 };
+  if (signal === 'strong') {
+    state.mood.streak += 1;
+    if (state.mood.streak >= 2) {
+      state.mood.kind = 'proud';
+      state.mood.turnsLeft = 2;
+    } else if (state.mood.kind === 'focused' || state.mood.kind === 'miffed') {
+      state.mood.kind = 'neutral';
+      state.mood.turnsLeft = 0;
+    }
+    return;
+  }
+  if (signal === 'struggle') {
+    state.mood.streak = 0;
+    state.mood.kind = 'focused';
+    state.mood.turnsLeft = 2;
+    return;
+  }
+  if (signal === 'miffed') {
+    state.mood.streak = 0;
+    state.mood.kind = 'miffed';
+    state.mood.turnsLeft = 2;
+    return;
+  }
+  if (signal === 'calm' && state.mood.turnsLeft > 0) {
+    state.mood.turnsLeft -= 1;
+    if (state.mood.turnsLeft === 0) state.mood.kind = 'neutral';
+  }
+}
 
 const closedMouth = (entry) => entry.frames[entry.frames.length - 1];
 const openMouth = (entry) => (entry.talking ? entry.talking[entry.talking.length - 1] : closedMouth(entry));
@@ -254,8 +307,98 @@ export function showSkitFrame(drawing, holdMs) {
   showDrawing(drawing);
 }
 
-/* While she waits for an answer (busy, writing a reply): the only time a "loop" expression loops. */
-export const startThinking = () => setSprite('thinking', false, true, true);
+export function stopThinking() {
+  /* reserved hook for cancelling any pending thinking cue */
+}
+
+/* While she waits for an answer (busy, writing a reply): immediate head-tilt beat. */
+export function startThinking() {
+  stopThinking();
+  setSprite('thinking', false, true, true);
+  if (!isQuiet()) playAnimation('thinking-beat');
+}
+
+/* Quietly watches a student's typing/hesitation on a composer (Chat, Tutor, Final Question) and
+   shifts Net-san's posture without popping speech bubbles or making sounds. Respects quiet mode. */
+export function watchComposer(inputElement) {
+  if (!inputElement) return;
+  let lastLength = inputElement.value.length;
+  let deletedRecently = 0;
+  let deleteResetTimer = null;
+  let hesitationTimer = null;
+  let ambientPoseActive = false;
+
+  const setAttentiveClass = (isOn) => {
+    const sprite = activeSprite();
+    if (sprite) sprite.classList.toggle('attentive', isOn);
+  };
+
+  const clearAmbient = () => {
+    clearTimeout(hesitationTimer);
+    hesitationTimer = null;
+    setAttentiveClass(false);
+    ambientPoseActive = false;
+  };
+
+  const canReactAmbiently = () => {
+    if (isQuiet() || state.loading || state.typing || isChangingFih() || wearingFih()) return false;
+    if (hooks.skit && hooks.skit.busy()) return false;
+    if (Date.now() < state.holdUntil) return false;
+    return true;
+  };
+
+  inputElement.addEventListener('input', () => {
+    const currentLength = inputElement.value.length;
+    const delta = currentLength - lastLength;
+    lastLength = currentLength;
+
+    clearTimeout(hesitationTimer);
+    if (!currentLength) {
+      clearAmbient();
+      return;
+    }
+    if (!canReactAmbiently()) return;
+
+    if (delta < 0) {
+      deletedRecently += -delta;
+      clearTimeout(deleteResetTimer);
+      deleteResetTimer = setTimeout(() => {
+        deletedRecently = 0;
+      }, 2500);
+      if (deletedRecently >= AMBIENT_BACKSPACE_BURST) {
+        deletedRecently = 0;
+        const hesitantExpression = hasExpression('curious') ? 'curious' : 'concerned';
+        setSprite(hesitantExpression, false);
+        setAttentiveClass(true);
+        ambientPoseActive = true;
+        return;
+      }
+    }
+
+    if (currentLength >= AMBIENT_TYPING_MIN_CHARS && !ambientPoseActive) {
+      const listeningExpression = hasExpression('listening') ? 'listening' : 'thinking';
+      setSprite(listeningExpression, false);
+      setAttentiveClass(true);
+      ambientPoseActive = true;
+    }
+
+    hesitationTimer = setTimeout(() => {
+      if (!canReactAmbiently()) return;
+      if (inputElement.value.trim().length >= 10 && document.activeElement === inputElement) {
+        const curiousExpression = hasExpression('curious') ? 'curious' : 'concerned';
+        setSprite(curiousExpression, false);
+        setAttentiveClass(true);
+        ambientPoseActive = true;
+      }
+    }, AMBIENT_HESITATION_MS);
+  });
+
+  inputElement.addEventListener('blur', () => {
+    clearTimeout(hesitationTimer);
+    setAttentiveClass(false);
+    ambientPoseActive = false;
+  });
+}
 
 /* Outside lessons she does not hold a reaction (a cheer, a pout) forever: some seconds after it she
    goes back to her resting pose (casual by day; still sleepy.webp after 10 PM or on Pomodoro breaks).
@@ -295,10 +438,15 @@ export function setSprite(expression, isTalking, forceUpdate, keepLooping = fals
     return;
   }
 
+  const previousExpression = shownExpression;
+  if (expression !== 'thinking') stopThinking();
   shownExpression = expression;
   clearInterval(frameTimer);
   const frames = entry.frames;
   showDrawing(frames[0]);
+  if (previousExpression && previousExpression !== expression && !wearingFih() && !isChangingFih() && !isQuiet()) {
+    playAnimation('swap');
+  }
   if (frames.length < 2) {
     if (expression === 'sleepy' && shouldRestSleepy()) scheduleSleepyFidget();
     return;
@@ -339,7 +487,7 @@ export function playAnimation(animationName) {
   const sprite = activeSprite();
   if (!sprite) return;
 
-  sprite.classList.remove('hop', 'sway', 'tilt', 'poked', 'lean', 'shock');
+  sprite.classList.remove('hop', 'sway', 'tilt', 'poked', 'lean', 'shock', 'swap', 'thinking-beat');
   void sprite.offsetWidth; /* force a reflow so the animation can restart */
   sprite.classList.add(animationName);
   sprite.addEventListener('animationend', () => sprite.classList.remove(animationName), {
@@ -465,6 +613,7 @@ export function pokeNetSan() {
   playAnimation('poked');
   if (state.pokes >= 8) bubbleLine('poke_3', 3800, 'pouting');
   else if (state.pokes >= 4) bubbleLine('poke_2', 3000, 'angry');
+  else if (shownExpression === 'reading' && hasExpression('reading_caught')) bubbleLine('poke_1', 2600, 'reading_caught');
   else bubbleLine('poke_1', 2400, 'flustered');
 }
 document.querySelectorAll('.nsprite').forEach((sprite) => {
