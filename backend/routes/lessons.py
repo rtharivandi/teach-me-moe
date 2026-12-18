@@ -34,6 +34,7 @@ LESSON_CONTEXT_CHARACTERS = 3500     # of the current lesson, given to a raised-
 LESSON_SLIDES_CHARACTERS = 6000      # of its slides, for lessons built from slides
 STUDY_SLIDES_CHARACTERS = 4000       # of a concept's slides in a review/test request (when it has nothing else)
 LESSON_FROM_SLIDES_CHARACTERS = 16000
+LARGE_LESSON_FROM_SLIDES_CHARACTERS = 40000  # when the student chose one comprehensive lecture for a whole deck
 SSE_KEEPALIVE_SECONDS = 8.0
 KEYWORDS_LOCK = threading.Lock()
 
@@ -208,10 +209,12 @@ def build_concept_lesson(concept_id: str, background_tasks: BackgroundTasks, str
     found = library.concept_slides(tree, concept)
     if not found or not found["slides"]:
         raise HTTPException(400, "This concept has no slides to build a lesson from.")
-    slide_text = slides.format_slides(found["slides"], found["ranges"], LESSON_FROM_SLIDES_CHARACTERS)
+    whole_deck = bool((concept.get("source") or {}).get("whole_deck"))
+    character_budget = LARGE_LESSON_FROM_SLIDES_CHARACTERS if whole_deck else LESSON_FROM_SLIDES_CHARACTERS
+    slide_text = slides.format_slides(found["slides"], found["ranges"], character_budget)
     request_text = slides_lesson_request(subject["name"], chapter["name"], concept["name"], found["deck"]["title"],
                                          concept["source"].get("sections") or [], slide_text,
-                                         language=found["deck"].get("language", ""))
+                                         language=found["deck"].get("language", ""), whole_deck=whole_deck)
 
     def run(on_progress=None):
         try:

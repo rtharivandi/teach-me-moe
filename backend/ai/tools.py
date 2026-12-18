@@ -23,10 +23,10 @@ from internet import web_lookup
 
 MAX_STUDENT_FACTS = 40
 MAX_MATERIAL_CHARACTERS = 20000
-MAX_LEARNING_NOTE_CHARACTERS = 300
+MAX_LEARNING_NOTE_CHARACTERS = 180
 MAX_STUDENT_FACT_CHARACTERS = 200
 MAX_GIVEN_NAME_CHARACTERS = 60
-MAX_MEMORY_WRITES_PER_REQUEST = 3
+MAX_MEMORY_WRITES_PER_REQUEST = 1
 UNSAFE_WHITESPACE = re.compile(r"[\s\x00-\x1f\x7f\x85\u2028\u2029]+")
 
 _memory_lock = threading.Lock()
@@ -200,9 +200,10 @@ TOOLS = [
           "(e.g. exam_microeconomics = 'took it on 2026-12-07, felt good'), or forget it. Write dates as dates (2026-12-07), never 'tomorrow', 'tonight' or 'next week'.",
           {"fact": {"type": "string"}, "value": {"type": "string"}}, ["fact", "value"]),
     _tool("update_student",
-          "Saves a concise durable note about the student's level, goals or misconceptions in a subject. "
-          "Only what the student actually said, asked or showed in THIS conversation; never guess their level from the topic alone. "
-          "Never record story characters/cast names or per-lesson recaps. Personal facts go to remember_about_student instead.",
+          "Saves ONE short, telegraphic note (<=150 chars, 1 line) about a DURABLE learning pattern, preference, "
+          "goal, or recurring misconception the student actually showed in THIS conversation. "
+          "Skip routine lessons and one-off questions — only call this when something will still matter next week. "
+          "Never write lesson recaps, explanations, formulas, or story/cast names. Personal facts go to remember_about_student.",
           {"note": {"type": "string"}}, ["note"]),
     _tool("remember_name_i_gave",
           "Call this whenever you tell the student a made-up 'full name' for yourself, so next time you give a different one and can tease them about the old one.",

@@ -1170,6 +1170,65 @@ class StudyFeatureEndpoints(unittest.TestCase):
         without_detours = notes_writer.lesson_summary_for_notes({"lecture": record["lecture"]}, 3000)
         self.assertNotIn("Questions the student asked", without_detours)
 
+    def test_slides_single_lecture_mode_collapses_plan_and_marks_whole_deck(self):
+        from lessons.lesson_requests import slides_lesson_request
+        from routes import slide_decks
+        raw_plan = {
+            "deck_title": "Lecture 7: Routing",
+            "language": "English",
+            "subject": "Computer Networking",
+            "chapters": [
+                {"name": "Routing", "concepts": [
+                    {"name": "RIP", "summary": "Distance vector", "sections": [{"title": "7.1 RIP", "slides": [2, 6]}]},
+                    {"name": "OSPF", "summary": "Link state", "sections": [{"title": "7.2 OSPF", "slides": [7, 12]}]},
+                ]},
+                {"name": "Inter-AS", "concepts": [
+                    {"name": "BGP", "summary": "Path vector", "sections": [{"title": "7.3 BGP", "slides": [13, 20]}]},
+                ]},
+            ],
+            "skipped": [{"title": "Title", "slides": [1, 1], "reason": "title"}],
+        }
+        normalized = slide_decks._normalize_plan(raw_plan, 20, {"subjects": []}, single_lecture=True)
+        self.assertEqual(len(normalized["chapters"]), 1)
+        self.assertEqual(len(normalized["chapters"][0]["concepts"]), 1)
+        whole = normalized["chapters"][0]["concepts"][0]
+        self.assertTrue(whole["whole_deck"])
+        self.assertEqual(whole["name"], "Lecture 7: Routing")
+        self.assertEqual(len(whole["sections"]), 3)
+
+        large_prompt = slides_lesson_request("Computer Networking", "Routing", whole["name"], "Lecture 7: Routing",
+                                             ["7.1 RIP", "7.2 OSPF", "7.3 BGP"], "slide text", whole_deck=True)
+        self.assertIn("ONE comprehensive lecture covering ALL of these slides", large_prompt)
+        normal_prompt = slides_lesson_request("Computer Networking", "Routing", "RIP", "Lecture 7: Routing",
+                                              ["7.1 RIP"], "slide text", whole_deck=False)
+        self.assertNotIn("ONE comprehensive lecture", normal_prompt)
+
+    def test_chat_retries_on_whitespace_json_mode_response(self):
+        from types import SimpleNamespace
+        from unittest import mock
+        from ai import agent
+        replies = iter([
+            SimpleNamespace(content="   \n  ", tool_calls=None),
+            SimpleNamespace(content='{"reply": "Hey! Stop that.", "expression": "Angry"}', tool_calls=None),
+        ])
+        with mock.patch.object(agent, "llm_call", side_effect=lambda **kwargs: next(replies)):
+            result = agent.run_chat([{"role": "user", "content": "cream cheese?"}])
+        self.assertEqual(result["reply"], "Hey! Stop that.")
+        self.assertEqual(result["expression"], "angry")
+
+    def test_chat_picks_expression_when_model_replies_in_plain_text(self):
+        from types import SimpleNamespace
+        from unittest import mock
+        from ai import agent
+        replies = iter([
+            SimpleNamespace(content="That's not something I'll play along with.", tool_calls=None),
+            SimpleNamespace(content='{"expression": "pouting"}', tool_calls=None),
+        ])
+        with mock.patch.object(agent, "llm_call", side_effect=lambda **kwargs: next(replies)):
+            result = agent.run_chat([{"role": "user", "content": "cream cheese"}])
+        self.assertEqual(result["reply"], "That's not something I'll play along with.")
+        self.assertEqual(result["expression"], "pouting")
+
 
 class PhaseOneSecurityGuards(unittest.TestCase):
     """Regression tests for Phase 1 security fixes: .env.secret injection/interpolation, tool allowlists,

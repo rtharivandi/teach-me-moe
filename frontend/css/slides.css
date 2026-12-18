@@ -167,13 +167,106 @@
 }
 
 .splan {
-  padding: var(--s4) var(--s5);
+  padding: var(--pad-card-lg);
+}
+
+.splanbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gap-group);
+  flex-wrap: wrap;
+  margin-bottom: var(--gap-group);
 }
 
 .splanhint {
-  margin: 0 0 var(--s3);
+  margin: 0;
   font-size: var(--fs-sm);
   color: var(--ink-2);
+  flex: 1 1 240px;
+}
+
+/* Segmented pastel pill toggle: Split into concepts vs One big lecture */
+.smode-pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--r-pill);
+  background: rgba(255,255,255,.92);
+  border: 2px solid var(--pink2);
+  box-shadow: 0 3px 0 rgba(255,173,201,.55);
+  flex: none;
+}
+
+.smode-opt {
+  padding: 6px 14px;
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--ink-2);
+  box-shadow: none;
+  transition: background .15s,color .15s;
+}
+
+.smode-opt:hover:not(:disabled) {
+  background: rgba(255,235,244,.8);
+  color: var(--ink);
+  filter: none;
+  transform: none;
+}
+
+.smode-opt.on {
+  background: var(--rose);
+  color: #fff;
+  box-shadow: 0 2px 0 var(--rose-d);
+}
+
+.smode-opt.on:hover:not(:disabled) {
+  background: var(--rose);
+  color: #fff;
+  filter: brightness(1.05);
+}
+
+.smode-review .smode-opt {
+  padding: 5px 12px;
+  font-size: var(--fs-xs);
+}
+
+.sconcept.swhole {
+  align-items: flex-start;
+  padding: var(--s3) var(--s4);
+  background: linear-gradient(135deg,#fff,#fff9fb);
+  border: 2px solid var(--pink);
+  box-shadow: 0 3px 0 var(--pink2);
+}
+
+.swholebadge {
+  font-size: var(--fs-xs);
+  font-weight: 800;
+  background: var(--butter);
+  color: #5a3f00;
+  border-radius: var(--r-pill);
+  padding: 1px var(--s2);
+  white-space: nowrap;
+}
+
+.stopics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gap-inline);
+  margin-top: var(--gap-inline);
+}
+
+.stopic {
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  color: var(--ink-2);
+  background: var(--cream);
+  border: 1px solid var(--pink2);
+  border-radius: var(--r-pill);
+  padding: var(--space-1) var(--space-3);
 }
 
 .schap {

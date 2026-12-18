@@ -12,7 +12,7 @@ import re
 
 from ai.llm import llm_call, llm_call_with_finish_reason
 from internet import web_images
-from ai.prompts import build_chat_prompt, build_system_prompt
+from ai.prompts import build_chat_prompt, build_system_prompt, expression_guide, get_available_expressions
 from internet import web_lookup
 from ai.tools import CALCULATOR_ONLY, OPEN_NOTE_TOOL, WEB_TOOLS, all_tools, execute_tool, memory_write_budget
 from ai import student_memory
@@ -169,7 +169,8 @@ def _has_expected_structure(answer: dict, mode: str, finish_reason: str) -> bool
 def _teacher_agent_loop(user_question: str, mode: str, context: str | None, tools: list) -> dict:
     user = user_question if not context else f"{context}\n\nStudent's question: {user_question}"
     messages = [
-        {"role": "system", "content": build_system_prompt(mode, can_look_up=WEB_SEARCH_TOOL in tools, request_text=user_question,
+        {"role": "system", "content": build_system_prompt(mode, can_look_up=WEB_SEARCH_TOOL in tools, 
+                                                          request_text=user_question,
                                                           can_open_notes=OPEN_NOTE_TOOL in tools)},
         {"role": "user", "content": user},
     ]
@@ -223,24 +224,57 @@ def run_chat(history: list[dict], mood: dict | None = None) -> dict:
     return answer
 
 
+def _pick_chat_expression(history: list[dict], reply: str) -> str:
+    """Tiny JSON-only fallback when a chat model (e.g. deepseek-flash) answers in plain text instead of JSON."""
+    allowed = get_available_expressions()
+    last_user = next((entry.get("content", "") for entry in reversed(history) if entry.get("role") == "user"), "")
+    prompt = (
+        "Pick the single best facial expression for Net-san's reply below.\n"
+        f"Student said: {last_user[:300]}\n"
+        f"Net-san replied: {reply[:400]}\n\n"
+        f"Choices:\n{expression_guide()}\n\n"
+        f"Output ONLY raw JSON: {{\"expression\": \"one of {json.dumps(allowed)}\"}}"
+    )
+    try:
+        picked = llm_call(messages=[{"role": "user", "content": prompt}], json_mode=True, max_tokens=32, thinking=False)
+        parsed = parse_json(picked.content)
+        expression = str(parsed.get("expression") or "").strip().lower()
+        if expression in allowed:
+            return expression
+    except Exception:
+        pass
+    return "casual"
+
+
 def _chat_loop(history: list[dict], mood: dict | None = None) -> dict:
     messages = [{"role": "system", "content": build_chat_prompt(history, mood=mood)}] + history
+    retried_empty = False
     for _ in range(MAX_CHAT_TURNS):
         chat_tools = all_tools()
+        # Keep json_mode off while tools are attached: DeepSeek's json_object + tools can return empty content.
         message = llm_call(messages=messages, tools=chat_tools)
-        messages.append(tool_call_entry(message))
         if not message.tool_calls:
-            try:
-                answer = parse_json(message.content)
-                reply = str(answer.get("reply") or "").strip()
-                if reply:
-                    chat_answer = {"reply": reply, "expression": str(answer.get("expression") or "casual")}
-                    picture = web_images.describe_file(answer.get("image")) if answer.get("image") else None
-                    if picture:
-                        chat_answer["image"] = picture
-                    return chat_answer
-            except Exception:
-                pass
-            return {"reply": (message.content or "…").strip(), "expression": "casual"}
+            raw_content = (message.content or "").strip()
+            if not raw_content and not retried_empty:
+                retried_empty = True
+                message = llm_call(messages=messages, tools=None, json_mode=True)
+                raw_content = (message.content or "").strip()
+            if raw_content:
+                try:
+                    answer = parse_json(raw_content)
+                    reply = str(answer.get("reply") or "").strip()
+                    if reply:
+                        expression = str(answer.get("expression") or "casual").strip().lower()
+                        chat_answer = {"reply": reply, "expression": expression}
+                        picture = web_images.describe_file(answer.get("image")) if answer.get("image") else None
+                        if picture:
+                            chat_answer["image"] = picture
+                        return chat_answer
+                except Exception:
+                    pass
+                if not raw_content.startswith("{"):
+                    return {"reply": raw_content, "expression": _pick_chat_expression(history, raw_content)}
+            return {"reply": "…", "expression": "concerned"}
+        messages.append(tool_call_entry(message))
         messages.extend(tool_results(message, chat_tools))
     return {"reply": "Ehh, my head is spinning~ can you say that again?", "expression": "concerned"}

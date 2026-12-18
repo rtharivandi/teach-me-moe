@@ -34,7 +34,7 @@ timed to the animation), and plain status/error messages ("I can read PDF or sav
 
 ## chat_hello
 > When: the chat page is empty (first message in her chat). Her first chat message. 2-4 lines.
-- [TEMP] Haiii~! No lesson, no quiz: just us. How are you feeling today?
+- [TEMP] Haiii~! How are you feeling today?
 
 ## quiz_right
 > When: you pick the right answer on the first try. Dialogue box (her line under the board). 6-12 lines, short.

@@ -627,8 +627,11 @@ def add_slide_deck(plan: dict, uploaded_file: Path, slides: list[str], subject_i
                 if not ranges:
                     continue
                 concept = _find_or_add_concept_in(chapter, _clean_name(planned_concept.get("name")))
-                concept["source"] = {"deck": deck["id"], "slides": ranges,
-                                     "sections": [str(section.get("title") or "")[:120] for section in sections]}
+                source = {"deck": deck["id"], "slides": ranges,
+                          "sections": [str(section.get("title") or "")[:120] for section in sections]}
+                if planned_concept.get("whole_deck"):
+                    source["whole_deck"] = True
+                concept["source"] = source
                 concept_ids.append(concept["id"])
         if not concept_ids:
             raise LibraryError("Pick at least one concept to add.")

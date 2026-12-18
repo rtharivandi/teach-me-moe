@@ -10,8 +10,9 @@ import { $, api, element, nav, post } from './util.js';
 const SUPPORTED_FILE = /\.(pdf|html?)$/i;
 const NEW_SUBJECT = '';
 
-/* { upload: {id, filename, slide_count}, plan, subjectTouched } while a deck is being reviewed. */
+/* { upload: {id, filename, slide_count}, plan, mode, splitChapters, subjectTouched } while a deck is being reviewed. */
 let review = null;
+let uploadMode = 'split';
 let busy = false;
 
 /* ---------- small DOM helpers ---------- */
@@ -55,8 +56,74 @@ function showScreen(name, busyText) {
   document.body.classList.toggle('busy', name === 'busy');
 }
 
+function syncModeButtons(container, activeMode) {
+  container.querySelectorAll('.smode-opt').forEach((option) => {
+    const selected = option.dataset.mode === activeMode;
+    option.classList.toggle('on', selected);
+    option.setAttribute('aria-checked', String(selected));
+  });
+}
+
+function setUploadMode(mode) {
+  uploadMode = mode === 'single' ? 'single' : 'split';
+  syncModeButtons($('sdropmode'), uploadMode);
+  $('sdropstep3').textContent = uploadMode === 'single' ? '③ Learn it in one big lecture' : '③ Learn it concept by concept';
+}
+
+function inferPlanMode(plan) {
+  if (!plan || !plan.chapters || plan.chapters.length !== 1) return 'split';
+  const concepts = plan.chapters[0].concepts || [];
+  return concepts.length === 1 && concepts[0].whole_deck ? 'single' : 'split';
+}
+
+function cloneChapters(chapters) {
+  return chapters ? JSON.parse(JSON.stringify(chapters)) : null;
+}
+
+function collapseToSingleChapter(chapters, deckTitle) {
+  const includedChapters = chapters.filter((chapter) => chapter.include);
+  const sourceChapters = includedChapters.length ? includedChapters : chapters;
+  const firstChapter = sourceChapters[0] || { name: deckTitle || 'Lecture', concepts: [] };
+  const allSections = [];
+  const topicNames = [];
+  sourceChapters.forEach((chapter) => {
+    const includedConcepts = chapter.concepts.filter((concept) => concept.include);
+    const sourceConcepts = includedConcepts.length ? includedConcepts : chapter.concepts;
+    sourceConcepts.forEach((concept) => {
+      if (concept.name && !topicNames.includes(concept.name)) topicNames.push(concept.name);
+      (concept.sections || []).forEach((section) => allSections.push({ title: section.title, slides: [...section.slides] }));
+    });
+  });
+  return [
+    {
+      key: newKey('c'),
+      name: firstChapter.name,
+      include: true,
+      concepts: [
+        {
+          key: newKey('k'),
+          name: (deckTitle || firstChapter.name || 'Full Lecture').slice(0, 80),
+          summary: '',
+          include: true,
+          whole_deck: true,
+          sections: allSections,
+          topics: topicNames,
+        },
+      ],
+    },
+  ];
+}
+
 function saveDraft() {
-  if (review) store.set('slidesDraft', { uploadId: review.upload.id, plan: review.plan, subjectTouched: review.subjectTouched });
+  if (review) {
+    store.set('slidesDraft', {
+      uploadId: review.upload.id,
+      plan: review.plan,
+      mode: review.mode,
+      splitChapters: review.splitChapters,
+      subjectTouched: review.subjectTouched,
+    });
+  }
 }
 
 function clearDraft() {
@@ -72,9 +139,17 @@ export async function openSlides() {
   if (!draft) return showScreen('drop');
   try {
     const upload = await api('/api/slides/' + draft.uploadId);
-    review = { upload, plan: draft.plan || upload.plan, subjectTouched: !!draft.subjectTouched };
+    const plan = draft.plan || upload.plan;
+    const mode = draft.mode || inferPlanMode(plan);
+    review = {
+      upload,
+      plan,
+      mode,
+      splitChapters: draft.splitChapters || (mode === 'split' && plan ? cloneChapters(plan.chapters) : null),
+      subjectTouched: !!draft.subjectTouched,
+    };
     if (review.plan) renderReview();
-    else await makePlan();
+    else await makePlan('', mode);
   } catch (error) {
     clearDraft();
     showScreen('drop');
@@ -102,10 +177,10 @@ export async function uploadSlides(file) {
     });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(data.detail || response.statusText);
-    review = { upload: data, plan: null, subjectTouched: false };
+    review = { upload: data, plan: null, mode: uploadMode, splitChapters: null, subjectTouched: false };
     saveDraft();
     busy = false;
-    await makePlan();
+    await makePlan('', uploadMode);
   } catch (error) {
     busy = false;
     showScreen('drop');
@@ -113,28 +188,63 @@ export async function uploadSlides(file) {
   }
 }
 
-async function makePlan(feedback = '') {
+async function makePlan(feedback = '', mode = (review && review.mode) || uploadMode) {
   busy = true;
-  showScreen(
-    'busy',
-    feedback ? 'Net-san is reworking the plan…' : `Net-san is planning lessons from ${review.upload.slide_count} slides… (about a minute)`,
-  );
+  const busyMessage = feedback
+    ? 'Net-san is reworking the plan…'
+    : mode === 'single'
+      ? `Net-san is putting all ${review.upload.slide_count} slides into one big lecture…`
+      : `Net-san is planning lessons from ${review.upload.slide_count} slides… (about a minute)`;
+  showScreen('busy', busyMessage);
   try {
-    const body = feedback ? { feedback, plan: review.plan } : {};
+    const body = {};
+    if (feedback) {
+      body.feedback = feedback;
+      body.plan = review.plan;
+    }
+    if (mode === 'single') body.mode = 'single';
     const result = await post(`/api/slides/${review.upload.id}/plan`, body);
     const previousSubject = review.plan && review.subjectTouched ? review.plan.subject : null;
     review.plan = result.plan;
+    review.mode = mode;
+    if (mode === 'split') review.splitChapters = cloneChapters(result.plan.chapters);
     if (previousSubject) review.plan.subject = previousSubject; /* keep the student's own choice */
     saveDraft();
     busy = false;
     renderReview();
-    bubble(feedback ? 'How about this? ✿' : 'Here is my plan~ change anything you like! ✎', 4500, 'relaxed');
+    const readyLine = feedback
+      ? 'How about this? ✿'
+      : mode === 'single'
+        ? 'All packed into one big lecture~ rename anything you like! ✎'
+        : 'Here is my plan~ change anything you like! ✎';
+    bubble(readyLine, 4500, 'relaxed');
   } catch (error) {
     busy = false;
     if (review.plan) renderReview();
     else showScreen('drop');
     bubble(error.message, 6000, 'concerned');
   }
+}
+
+async function setReviewMode(targetMode) {
+  if (!review || busy || review.mode === targetMode) return;
+  if (targetMode === 'single') {
+    review.splitChapters = cloneChapters(review.plan.chapters);
+    review.plan.chapters = collapseToSingleChapter(review.plan.chapters, review.plan.deck_title);
+    review.mode = 'single';
+    saveDraft();
+    renderPlan();
+    bubble('Combined everything into one big lecture~ you can switch back anytime! ✿', 4000, 'relaxed');
+    return;
+  }
+  if (review.splitChapters) {
+    review.plan.chapters = cloneChapters(review.splitChapters);
+    review.mode = 'split';
+    saveDraft();
+    renderPlan();
+    return;
+  }
+  await makePlan('', 'split');
 }
 
 /* ---------- review: header and subject ---------- */
@@ -208,11 +318,22 @@ function changed() {
 function renderPlan() {
   const container = $('splan');
   container.innerHTML = '';
+  const isSingle = review.mode === 'single';
+  syncModeButtons($('sreviewmode'), review.mode);
+  $('splanhint').textContent = isSingle
+    ? 'One big lecture covering all the slides below. Double-click a name to rename · switch back anytime.'
+    : "Net-san's plan: one lesson per concept. Double-click a name to rename · drag ⠿ to reorder · untick what you don't need.";
   const existingNames = existingChapterNames();
-  review.plan.chapters.forEach((chapter) => container.appendChild(chapterBlock(chapter, existingNames)));
+  review.plan.chapters.forEach((chapter) => container.appendChild(chapterBlock(chapter, existingNames, isSingle)));
   renderSkipped();
   const count = includedConceptCount();
-  $('sapprove').textContent = count ? `✓ Add ${count} lesson${count === 1 ? '' : 's'} to my library` : 'Pick at least one concept';
+  if (!count) {
+    $('sapprove').textContent = 'Pick at least one concept';
+  } else if (isSingle) {
+    $('sapprove').textContent = '✓ Add 1 big lecture to my library';
+  } else {
+    $('sapprove').textContent = `✓ Add ${count} lesson${count === 1 ? '' : 's'} to my library`;
+  }
   $('sapprove').disabled = !count;
 }
 
@@ -257,30 +378,57 @@ function renamableName(item, className) {
   return name;
 }
 
-function chapterBlock(chapter, existingNames) {
+function chapterBlock(chapter, existingNames, isSingle = false) {
   const block = element('div', 'schap' + (chapter.include ? '' : ' off'));
   const head = element('div', 'schaphead');
-  const handle = element('span', 'shandle', '⠿');
-  handle.title = 'Drag to reorder';
-  head.append(handle, includeBox(chapter, `Include chapter ${chapter.name}`), renamableName(chapter, 'sname'));
+  if (isSingle) {
+    head.append(renamableName(chapter, 'sname'));
+  } else {
+    const handle = element('span', 'shandle', '⠿');
+    handle.title = 'Drag to reorder';
+    head.append(handle, includeBox(chapter, `Include chapter ${chapter.name}`), renamableName(chapter, 'sname'));
+    makeDraggable(block, handle, { kind: 'chapter', key: chapter.key });
+    makeDropTarget(head, (item) => {
+      if (item.kind === 'concept') return { placement: 'into', apply: () => moveConcept(item.key, chapter, null) };
+      if (item.kind === 'chapter' && item.key !== chapter.key) {
+        return { placement: 'before', apply: () => moveChapter(item.key, chapter) };
+      }
+      return null;
+    });
+  }
   if (existingNames.has(chapter.name.toLowerCase())) {
     head.appendChild(element('span', 'sbadge', 'already in your library'));
   }
   block.appendChild(head);
-  makeDraggable(block, handle, { kind: 'chapter', key: chapter.key });
-  makeDropTarget(head, (item) => {
-    if (item.kind === 'concept') return { placement: 'into', apply: () => moveConcept(item.key, chapter, null) };
-    if (item.kind === 'chapter' && item.key !== chapter.key) {
-      return { placement: 'before', apply: () => moveChapter(item.key, chapter) };
-    }
-    return null;
-  });
 
-  chapter.concepts.forEach((concept, index) => block.appendChild(conceptRow(concept, chapter, index)));
+  chapter.concepts.forEach((concept, index) => block.appendChild(conceptRow(concept, chapter, index, isSingle)));
   return block;
 }
 
-function conceptRow(concept, chapter, index) {
+function conceptRow(concept, chapter, index, isSingle = false) {
+  if (isSingle) {
+    const row = element('div', 'sconcept swhole');
+    const main = element('div', 'smain');
+    const titleLine = element('div', 'stitle');
+    titleLine.append(
+      renamableName(concept, 'sname'),
+      element('span', 'swholebadge', 'Whole deck · 1 lecture'),
+      element('span', 'sslides', describeRanges(concept.sections)),
+    );
+    main.appendChild(titleLine);
+    if (concept.summary) main.appendChild(element('div', 'ssections', concept.summary));
+    const labels = (concept.topics && concept.topics.length)
+      ? concept.topics
+      : concept.sections.map((section) => section.title).filter(Boolean);
+    if (labels.length) {
+      const chips = element('div', 'stopics');
+      labels.forEach((label) => chips.appendChild(element('span', 'stopic', label)));
+      main.appendChild(chips);
+    }
+    row.appendChild(main);
+    return row;
+  }
+
   const row = element('div', 'sconcept' + (concept.include && chapter.include ? '' : ' off'));
   const handle = element('span', 'shandle', '⠿');
   handle.title = 'Drag to reorder or to another chapter';
@@ -379,6 +527,14 @@ function splitBySection(chapter, index) {
 
 function addBack(index) {
   const [item] = review.plan.skipped.splice(index, 1);
+  if (review.mode === 'single' && review.plan.chapters[0] && review.plan.chapters[0].concepts[0]) {
+    const wholeLecture = review.plan.chapters[0].concepts[0];
+    wholeLecture.sections.push({ title: item.title, slides: item.slides });
+    if (wholeLecture.topics && !wholeLecture.topics.includes(item.title)) wholeLecture.topics.push(item.title);
+    changed();
+    bubble(`Included “${item.title}” in the big lecture~ ✿`, 4000, 'relaxed');
+    return;
+  }
   let chapter = review.plan.chapters[review.plan.chapters.length - 1];
   if (!chapter) {
     chapter = { key: newKey('c'), name: 'Other', include: true, concepts: [] };
@@ -447,6 +603,14 @@ $('sapprove').onclick = async () => {
 };
 
 /* ---------- choosing a file ---------- */
+$('sdropmode').addEventListener('click', (event) => {
+  const option = event.target.closest('.smode-opt');
+  if (option) setUploadMode(option.dataset.mode);
+});
+$('sreviewmode').addEventListener('click', (event) => {
+  const option = event.target.closest('.smode-opt');
+  if (option) setReviewMode(option.dataset.mode);
+});
 $('spick').onclick = () => $('sfile').click();
 $('sfile').onchange = () => {
   const file = $('sfile').files[0];

@@ -304,11 +304,21 @@ async function run(page) {
   // ---- Slides, Engines
   await page.goto(BASE + '#/slides', 1500);
   check('slides: drop zone shown', await visible('#sdrop'));
+  await click('#sdropmode button[data-mode=single]');
+  check('slides: drop zone mode toggle switches to one big lecture', (await text('#sdropstep3')).includes('one big lecture'));
+  await click('#sdropmode button[data-mode=split]');
   const deck = '<section><h1>Lecture 4: Entropy</h1></section><section><h2>4.1 Entropy</h2><p>Microstates.</p></section><section><h2>4.1 Second law</h2><p>ΔS ≥ 0.</p></section>';
   await page.evaluate(`(() => { const transfer = new DataTransfer();
     transfer.items.add(new File([${JSON.stringify(deck)}], 'entropy.html', { type: 'text/html' }));
     const input = document.getElementById('sfile'); input.files = transfer.files; input.dispatchEvent(new Event('change')); })()`);
   check('slides: Net-san plans the deck', await waitFor(`document.querySelectorAll('#splan .sconcept').length > 0`, 20000));
+  await click('#sreviewmode button[data-mode=single]');
+  await sleep(200);
+  check('slides: review toggle combines into one big lecture',
+    (await page.evaluate(`document.querySelectorAll('#splan .sconcept.swhole').length`)) === 1 &&
+    (await text('#sapprove')).includes('1 big lecture'));
+  await click('#sreviewmode button[data-mode=split]');
+  await sleep(200);
   await page.evaluate(`document.querySelector('#splan .sconcept .shandle').dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))`);
   const planDragged = await dragOnto(`document.querySelector('#splan .sconcept')`, `document.querySelector('#splan .schaphead')`);
   await sleep(400);

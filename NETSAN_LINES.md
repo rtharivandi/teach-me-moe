@@ -38,7 +38,7 @@ timed to the animation), and plain status/error messages ("I can read PDF or sav
 
 ## chat_hello
 > When: the chat page is empty (first message in her chat). Her first chat message. 2-4 lines.
-- [TEMP] (waving) Haiii~! No lesson, no quiz: just us. How are you feeling today?
+- [TEMP] (waving) Haiii~! How are you feeling today?
 
 ## chat_hello_proud
 > When: the chat page is empty and Net-san is in a Proud mood (after a study streak). 1-3 lines.

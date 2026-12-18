@@ -116,6 +116,12 @@
    ],
    "when": "apologizing: 'Gomen nasai!'"
   },
+  "dissapointed": {
+   "frames": [
+    "dissapointed"
+   ],
+   "when": "only in chat. when user says something extremely crude or offensive"
+  },
   "marking": {
    "frames": [
     "marking"
@@ -198,7 +204,7 @@
    "height": 85
   },
   "angry": {
-   "width": 675,
+   "width": 616,
    "height": 900
   },
   "apologizing": {
@@ -214,7 +220,7 @@
    "height": 900
   },
   "casual": {
-   "width": 675,
+   "width": 616,
    "height": 900
   },
   "chalk": {
@@ -222,6 +228,10 @@
    "height": 900
   },
   "concerned": {
+   "width": 616,
+   "height": 900
+  },
+  "curious": {
    "width": 616,
    "height": 900
   },
@@ -249,6 +259,10 @@
    "width": 675,
    "height": 900
   },
+  "dissapointed": {
+   "width": 616,
+   "height": 900
+  },
   "embarassed": {
    "width": 616,
    "height": 900
@@ -259,6 +273,10 @@
   },
   "happy": {
    "width": 616,
+   "height": 900
+  },
+  "listening": {
+   "width": 732,
    "height": 900
   },
   "marking": {
@@ -286,6 +304,14 @@
    "height": 900
   },
   "pouting_openmouth": {
+   "width": 616,
+   "height": 900
+  },
+  "reading_1": {
+   "width": 616,
+   "height": 900
+  },
+  "reading_2": {
    "width": 616,
    "height": 900
   },

@@ -23,7 +23,29 @@ def _plan_key(prefix: str, number: int) -> str:
     return f"{prefix}{number}"
 
 
-def _normalize_plan(raw: dict, slide_count: int, tree: dict) -> dict:
+def _collapse_to_single_lecture(chapters: list[dict], deck_title: str) -> list[dict]:
+    """Guarantees one chapter and one concept covering every section when single-lecture mode is chosen."""
+    first_chapter = chapters[0]
+    all_sections = []
+    summaries = []
+    for chapter in chapters:
+        for concept in chapter["concepts"]:
+            all_sections.extend(concept["sections"])
+            if concept.get("summary"):
+                summaries.append(concept["summary"])
+    single_concept = {
+        "key": _plan_key("k", 1),
+        "name": (first_chapter["concepts"][0]["name"] if len(chapters) == 1 and len(first_chapter["concepts"]) == 1
+                 else deck_title)[:80],
+        "summary": " · ".join(dict.fromkeys(summaries))[:200],
+        "include": True,
+        "whole_deck": True,
+        "sections": all_sections,
+    }
+    return [{"key": _plan_key("c", 1), "name": first_chapter["name"], "include": True, "concepts": [single_concept]}]
+
+
+def _normalize_plan(raw: dict, slide_count: int, tree: dict, single_lecture: bool = False) -> dict:
     """The model's plan made safe and complete for the review screen: every item gets a key and an
     `include` flag, slide numbers are clamped to the deck, and the subject suggestion is matched
     against the student's existing subjects."""
@@ -57,12 +79,16 @@ def _normalize_plan(raw: dict, slide_count: int, tree: dict) -> dict:
                 "reason": str(item.get("reason") or "")[:120]}
                for item in raw.get("skipped") or [] if isinstance(item, dict)]
 
+    deck_title = str(raw.get("deck_title") or "Lecture slides")[:80]
+    if single_lecture:
+        chapters = _collapse_to_single_lecture(chapters, deck_title)
+
     subject_value = raw.get("subject")
     suggested_name = str((subject_value.get("name") if isinstance(subject_value, dict) else subject_value) or "General")[:80]
     existing = next((subject for subject in tree["subjects"]
                      if library.safe_folder_name(subject["name"]).casefold() == library.safe_folder_name(suggested_name).casefold()),
                     None)
-    return {"deck_title": str(raw.get("deck_title") or "Lecture slides")[:80],
+    return {"deck_title": deck_title,
             "language": str(raw.get("language") or "")[:40],
             "subject": {"id": existing["id"] if existing else None, "name": existing["name"] if existing else suggested_name},
             "chapters": chapters, "skipped": skipped}
@@ -92,6 +118,7 @@ def get_slides_upload(upload_id: str):
 class PlanRequest(BaseModel):
     feedback: str = Field(default="", max_length=1000)
     plan: Optional[dict] = None   # the student's edited plan, for "redo with my feedback"
+    mode: str = Field(default="split", pattern="^(split|single)$")  # "single" = one large lecture for the whole deck
 
 
 @router.post("/api/slides/{upload_id}/plan")
@@ -100,10 +127,12 @@ def make_slides_plan(upload_id: str, request: PlanRequest):
     tree = library.load_library()
     slide_text = slides.format_slides(record["slides"], character_limit=MAX_PLAN_CHARACTERS)
     feedback = request.feedback.strip()
+    single_lecture = request.mode == "single"
     try:
         raw_plan = plan_slides(slide_text, record["filename"], len(record["slides"]), library.taxonomy(),
-                               feedback=feedback, previous_plan=request.plan if feedback else None)
-        record["plan"] = _normalize_plan(raw_plan, len(record["slides"]), tree)
+                               feedback=feedback, previous_plan=request.plan if feedback else None,
+                               single_lecture=single_lecture)
+        record["plan"] = _normalize_plan(raw_plan, len(record["slides"]), tree, single_lecture=single_lecture)
     except Exception as error:
         raise HTTPException(502, f"Net-san could not plan these slides: {error}")
     slides.save_upload(record)

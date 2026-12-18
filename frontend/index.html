@@ -157,7 +157,11 @@
         <div id="sdrop" class="card sdrop">
           <span class="ic" data-icon="slides"></span>
           <div class="sdroptext"><div class="yuruka">Bring your lecture slides!</div><small>Drop a PDF or a saved HTML deck (reveal.js, Marp…) here, up to about 60 slides. Net-san reads it and proposes lessons for you to check.</small></div>
-          <div class="sdropsteps"><span>① Drop your deck</span><span>② Check Net-san's plan</span><span>③ Learn it concept by concept</span></div>
+          <div class="sdropsteps"><span>① Drop your deck</span><span>② Check Net-san's plan</span><span id="sdropstep3">③ Learn it concept by concept</span></div>
+          <div class="smode-pick" id="sdropmode" role="radiogroup" aria-label="How to turn these slides into lessons">
+            <button type="button" class="smode-opt on" data-mode="split" role="radio" aria-checked="true">Split into concepts</button>
+            <button type="button" class="smode-opt" data-mode="single" role="radio" aria-checked="false">One big lecture</button>
+          </div>
           <button id="spick" type="button">Choose file</button><input id="sfile" type="file" accept=".pdf,.html,.htm" hidden>
         </div>
         <div id="sbusy" class="card sbusy" role="status" hidden><span class="spin">✿</span> <span id="sbusytext"></span></div>
@@ -167,7 +171,13 @@
             <div class="ssubject"><label for="ssubject">Subject</label><select id="ssubject"></select><input id="ssubjectnew" type="text" maxlength="80" placeholder="New subject name" aria-label="New subject name" hidden></div>
           </div>
           <div class="card splan">
-            <p class="splanhint">Net-san's plan: one lesson per concept. Double-click a name to rename · drag ⠿ to reorder · untick what you don't need.</p>
+            <div class="splanbar">
+              <p class="splanhint" id="splanhint">Net-san's plan: one lesson per concept. Double-click a name to rename · drag ⠿ to reorder · untick what you don't need.</p>
+              <div class="smode-pick smode-review" id="sreviewmode" role="radiogroup" aria-label="Lesson layout">
+                <button type="button" class="smode-opt on" data-mode="split" role="radio" aria-checked="true">Split into concepts</button>
+                <button type="button" class="smode-opt" data-mode="single" role="radio" aria-checked="false">One big lecture</button>
+              </div>
+            </div>
             <div id="splan"></div>
             <details id="sskipped"><summary></summary><div id="sskiplist"></div></details>
           </div>
