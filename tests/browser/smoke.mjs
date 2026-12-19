@@ -533,6 +533,17 @@ async function run(page) {
   check('clean: keeps ordinary links, SVG marker ids and animations', cleaning.drawingKept);
   check('clean: blocks DOM-clobbering app ids and external tracking images', cleaning.clobberBlocked);
   check('render: KaTeX renders in text nodes without breaking out of HTML attributes', cleaning.mathSafe);
+  const diagramOk = await page.evaluate(`(async () => {
+    const diagrams = await import('/js/diagrams.js');
+    const host = document.createElement('div');
+    diagrams.renderDiagram(host, 'packet', 'Version: 4 | Traffic Class: 8 | Flow Label: 20\\nPayload Length: 16 | Next Header: 8 | Hop Limit: 8');
+    const spans = [...host.querySelectorAll('.packet-cell')].map((cell) => cell.style.gridColumn);
+    const badHost = document.createElement('div');
+    diagrams.renderDiagram(badHost, 'vega-lite', '{broken json');
+    const hasFallback = !!badHost.querySelector('.diagram-fallback');
+    return spans.join(',') === 'span 4,span 8,span 20,span 16,span 8,span 8' && hasFallback;
+  })()`);
+  check('diagrams: packet renders exact bit spans and bad JSON falls back cleanly', diagramOk);
 }
 
 const server = await startServer();

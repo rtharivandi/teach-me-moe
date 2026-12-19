@@ -36,7 +36,9 @@ from visuals.picture_pass import add_pictures
 from lessons.lesson_review import review_lecture
 from lessons.session_store import pretty_name
 
-STEP_FORMATS = ("latex", "markdown", "svg", "engine", "image")
+STEP_FORMATS = ("latex", "markdown", "svg", "mermaid", "packet", "vega-lite", "plot", "engine", "image")
+JSON_DIAGRAM_FORMATS = ("vega-lite", "plot")
+TEXT_DIAGRAM_FORMATS = ("mermaid", "packet")
 ENGINE_BUILD_WORKERS = 3
 MAX_NEW_ENGINES_PER_LESSON = 2
 
@@ -73,20 +75,52 @@ def normalize_challenge(raw) -> Optional[dict]:
             "explanation": str(raw.get("explanation") or "")[:500]}
 
 
+def _strip_code_fence(text: str) -> str:
+    cleaned = (text or "").strip()
+    match = re.match(r"^```[A-Za-z0-9_-]*\s*\n([\s\S]*?)\n?```$", cleaned)
+    return match.group(1).strip() if match else cleaned
+
+
+def normalize_diagram_body(step_format: str, raw_body) -> Optional[str]:
+    """Cleans a mermaid/packet/vega-lite/plot step body; returns None when empty or invalid JSON."""
+    if step_format in JSON_DIAGRAM_FORMATS:
+        if isinstance(raw_body, dict):
+            return json.dumps(raw_body, ensure_ascii=False)
+        cleaned = _strip_code_fence(str(raw_body or ""))
+        if not cleaned:
+            return None
+        try:
+            parsed = json.loads(cleaned)
+        except ValueError:
+            return None
+        return json.dumps(parsed, ensure_ascii=False) if isinstance(parsed, dict) else None
+    cleaned = _strip_code_fence(str(raw_body or ""))
+    return cleaned or None
+
+
 def normalize_step(raw_step: dict) -> dict:
+    raw_body = raw_step.get("body")
+    step_format = raw_step.get("format") if raw_step.get("format") in STEP_FORMATS else "markdown"
     step = {
         "question": normalize_question(raw_step.get("question")) if raw_step.get("question") else None,
         "expression": str(raw_step.get("expression") or "casual"),
         "dialogue": str(raw_step.get("dialogue") or ""),
         "caption": raw_step.get("caption") or None,
         "action": "replace" if raw_step.get("action") == "replace" else "append",
-        "format": raw_step.get("format") if raw_step.get("format") in STEP_FORMATS else "markdown",
-        "body": "" if raw_step.get("body") is None else str(raw_step.get("body")),
+        "format": step_format,
+        "body": "" if raw_body is None else (json.dumps(raw_body, ensure_ascii=False) if isinstance(raw_body, dict) else str(raw_body)),
     }
     if step["format"] == "svg":
         cleaned_svg = svg_clean.sanitize_svg(step["body"])
         if cleaned_svg:
             step["body"] = cleaned_svg
+        else:
+            step["format"] = "markdown"
+            step["body"] = f"*{step['caption']}*" if step["caption"] else ""
+    elif step["format"] in TEXT_DIAGRAM_FORMATS or step["format"] in JSON_DIAGRAM_FORMATS:
+        cleaned_diagram = normalize_diagram_body(step["format"], raw_body)
+        if cleaned_diagram:
+            step["body"] = cleaned_diagram
         else:
             step["format"] = "markdown"
             step["body"] = f"*{step['caption']}*" if step["caption"] else ""

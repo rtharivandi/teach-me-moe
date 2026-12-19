@@ -73,7 +73,7 @@ def _step_text(step: dict) -> str:
         svg_labels = _extract_svg_text(body)
         if svg_labels:
             parts.append(svg_labels)
-    elif step_format in ("markdown", "latex") and body:
+    elif step_format in ("markdown", "latex", "mermaid", "packet") and body:
         parts.append(_clean_display(body))
     question = step.get("question")
     if isinstance(question, dict):

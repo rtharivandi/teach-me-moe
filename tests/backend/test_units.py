@@ -1305,3 +1305,71 @@ class PhaseOneSecurityGuards(unittest.TestCase):
             stored_goal = tools.student_profile()["goal"]["value"]
             self.assertNotIn("\n", stored_goal)
             self.assertNotIn(">>>", stored_goal)
+
+class DeclarativeDiagrams(unittest.TestCase):
+    """lesson_pipeline & illustrator support for mermaid, packet, vega-lite, and plot steps."""
+
+    def test_normalize_step_cleans_diagrams_and_falls_back_on_bad_json(self):
+        from lessons import lesson_pipeline
+
+        mermaid_step = lesson_pipeline.normalize_step({
+            "format": "mermaid",
+            "body": "```mermaid\nsequenceDiagram\nA->>B: SYN\n```",
+            "dialogue": "Handshake",
+        })
+        self.assertEqual(mermaid_step["format"], "mermaid")
+        self.assertEqual(mermaid_step["body"], "sequenceDiagram\nA->>B: SYN")
+
+        packet_step = lesson_pipeline.normalize_step({
+            "format": "packet",
+            "body": "Version: 4 | Traffic Class: 8 | Flow Label: 20",
+            "dialogue": "IPv6 header",
+        })
+        self.assertEqual(packet_step["format"], "packet")
+        self.assertIn("Flow Label: 20", packet_step["body"])
+
+        vega_dict_step = lesson_pipeline.normalize_step({
+            "format": "vega-lite",
+            "body": {"mark": "line", "data": {"values": [{"x": 1, "y": 2}]}},
+            "dialogue": "Curve",
+        })
+        self.assertEqual(vega_dict_step["format"], "vega-lite")
+        self.assertIn('"mark": "line"', vega_dict_step["body"])
+
+        bad_plot_step = lesson_pipeline.normalize_step({
+            "format": "plot",
+            "body": "{not valid json",
+            "caption": "Derivative curve",
+            "dialogue": "Broken spec",
+        })
+        self.assertEqual(bad_plot_step["format"], "markdown")
+        self.assertEqual(bad_plot_step["body"], "*Derivative curve*")
+
+    def test_illustrator_accepts_non_svg_formats_and_counts_them_as_pictures(self):
+        import json
+        from types import SimpleNamespace
+        from unittest import mock
+        from visuals import illustrator
+
+        lecture = {
+            "title": "IPv6 & TCP",
+            "pages": [{"page": 1, "title": "Headers", "steps": [
+                {"format": "markdown", "dialogue": "Here is the header.", "body": "IPv6 fields", "caption": None},
+                {"format": "mermaid", "dialogue": "Flow.", "body": "flowchart LR\nA-->B", "caption": None},
+            ]}],
+        }
+        reply = json.dumps({"drawings": [{
+            "index": 0,
+            "format": "packet",
+            "caption": "IPv6 header",
+            "body": "Version: 4 | Traffic Class: 8 | Flow Label: 20",
+        }]})
+        with mock.patch.object(illustrator, "llm_call", return_value=SimpleNamespace(content=reply)):
+            illustrator.add_illustrations(lecture)
+        first_step = lecture["pages"][0]["steps"][0]
+        self.assertEqual(first_step["format"], "packet")
+        self.assertIn("Flow Label: 20", first_step["body"])
+        self.assertEqual(first_step["caption"], "IPv6 header")
+
+
+

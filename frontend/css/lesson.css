@@ -1703,6 +1703,164 @@ body.preparing #dlgwrap,body.preparing #controls {
   background: rgba(255,255,255,.22);
 }
 
+/* Declarative chalkboard diagrams (diagrams.js: mermaid, packet, vega-lite, plot) */
+#board .diagram-item {
+  width: 100%;
+  margin: var(--space-2) 0;
+}
+
+#board .diagram-stage {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+#board .diagram-loading {
+  padding: var(--space-4);
+  font-size: var(--fs-sm);
+  color: rgba(247,247,239,.75);
+}
+
+#board .mermaid-stage {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+}
+
+#board .mermaid-stage svg {
+  width: 100%;
+  max-width: 780px;
+  height: auto;
+}
+
+#board .vega-stage {
+  width: 100%;
+  max-width: 780px;
+}
+
+#board .fplot-stage {
+  width: 100%;
+  max-width: 780px;
+}
+
+#board .fplot-stage svg text {
+  fill: #f7f7ef;
+  font-family: var(--chalk);
+  font-size: 13px;
+}
+
+#board .fplot-stage svg .axis path,
+#board .fplot-stage svg .axis line {
+  stroke: rgba(247,247,239,.55);
+}
+
+#board .fplot-stage svg .origin {
+  stroke: rgba(247,247,239,.75);
+  stroke-width: 1.5px;
+}
+
+#board .fplot-stage svg .tick line {
+  stroke: rgba(247,247,239,.14);
+}
+
+#board .fplot-stage svg .annotations line {
+  stroke: #ff9ebb;
+  stroke-dasharray: 5 4;
+  stroke-width: 1.8px;
+}
+
+#board .fplot-stage svg .annotations text {
+  fill: #ffd0df;
+  font-weight: 700;
+}
+
+#board .packet-stage {
+  width: 100%;
+  max-width: 760px;
+  margin: var(--space-1) auto;
+}
+
+#board .packet-ruler {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  padding: 0 var(--space-1) var(--space-1);
+  font-family: var(--font);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  color: rgba(247,247,239,.82);
+}
+
+#board .packet-grid {
+  display: grid;
+  border: 2px solid rgba(247,247,239,.75);
+  border-radius: 10px;
+  overflow: hidden;
+  background: rgba(0,0,0,.18);
+}
+
+#board .packet-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 52px;
+  padding: var(--space-2) var(--space-1);
+  border-right: 1.5px solid rgba(247,247,239,.45);
+  border-bottom: 1.5px solid rgba(247,247,239,.45);
+  text-align: center;
+  line-height: 1.2;
+}
+
+#board .packet-label {
+  font-family: var(--chalk);
+  font-size: .95rem;
+  font-weight: 600;
+  color: #f7f7ef;
+  word-break: break-word;
+}
+
+#board .packet-bits {
+  font-family: var(--font);
+  font-size: .72rem;
+  font-weight: 700;
+  color: rgba(247,247,239,.78);
+}
+
+#board .pkt-lav {
+  background: rgba(203,184,255,.22);
+}
+
+#board .pkt-butter {
+  background: rgba(255,229,138,.20);
+}
+
+#board .pkt-blush {
+  background: rgba(255,158,187,.22);
+}
+
+#board .pkt-mint {
+  background: rgba(155,232,202,.20);
+}
+
+#board .pkt-sky {
+  background: rgba(166,216,255,.20);
+}
+
+#board .diagram-fallback {
+  width: 100%;
+  text-align: left;
+}
+
+#board .diagram-fallback-note {
+  display: block;
+  margin-bottom: var(--space-1);
+  color: var(--butter);
+  font-size: var(--fs-xs);
+}
+
 #fres .fcard-row {
   display: flex;
   align-items: center;

@@ -1,6 +1,7 @@
 /* board.js — the blackboard of a lesson: one block per step (a formula, a drawing, Markdown or a live
    engine), built up step by step. Moving forward on the same page only appends, so engines already on
    the board keep running with the student's settings. */
+import { DIAGRAM_FORMATS, renderDiagram } from './diagrams.js';
 import { mountEngine } from './engines.js';
 import { engineOptions } from './questions.js';
 import { latexToHtml, markdownToFragment } from './render.js';
@@ -28,6 +29,11 @@ export function renderItem(step) {
   } else if (step.format === 'image' && step.image) {
     item.classList.add('photo-item');
     item.appendChild(pictureCard(step.image, 'photo'));
+  } else if (DIAGRAM_FORMATS.has(step.format) && step.body) {
+    item.classList.add('diagram-item', `diagram-${step.format}`);
+    const stage = element('div', 'diagram-stage');
+    item.appendChild(stage);
+    renderDiagram(stage, step.format, step.body);
   } else if (step.format === 'svg') {
     item.classList.add('svg-item');
     const stage = element('div', 'svg-stage');

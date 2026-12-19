@@ -11,8 +11,8 @@ Answer the student's mid-lecture question clearly without derailing the whole le
       "dialogue": "Net-san's direct, friendly answer (1-3 sentences per step).",
       "caption": "Optional short label, or null",
       "action": "replace or append",
-      "format": "latex | markdown | svg | engine | image",
-      "body": "Visual example, formula, or diagram helping answer their question ("" for format engine or image).",
+      "format": "latex | markdown | svg | mermaid | packet | vega-lite | plot | engine | image",
+      "body": "Visual example, formula, <svg>, mermaid source, packet rows, or vega-lite/plot JSON string ("" for format engine or image).",
       "engine": null OR {"name": "one of Your Engines", "params": {"param name": value}},
       "image": null OR "File:... (format image only: a file name exactly as find_image listed it)",
       "question": null OR a gated question exactly like in a lesson (only on the last step, only if useful)

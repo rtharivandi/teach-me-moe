@@ -19,8 +19,8 @@ When you have finished gathering any needed information with your tools, output 
           "dialogue": "Net-san's spoken line (1-3 punchy sentences max, like a visual novel textbox).",
           "caption": "Optional short label under the blackboard item, or null",
           "action": "replace or append",
-          "format": "latex | markdown | svg | engine | image",
-          "body": "The actual formula, bullet point, code, or <svg> drawn on the blackboard ("" for format engine or image).",
+          "format": "latex | markdown | svg | mermaid | packet | vega-lite | plot | engine | image",
+          "body": "The formula, markdown, <svg>, mermaid source, packet rows, or vega-lite/plot JSON string ("" for format engine or image).",
           "engine": null OR {"name": "an engine name", "params": {"param name": value}},
           "image": null OR "File:... (format image only: a file name exactly as find_image listed it)",
           "challenge": null OR {
