@@ -53,8 +53,8 @@ _budget = contextvars.ContextVar("note_budget", default=None)
 
 
 def tree_mode() -> bool:
-    """MEMORY_MODE=tree (environment or .env.secret) switches the profile on; anything else is the old way."""
-    return os.environ.get("MEMORY_MODE", "full").strip().lower() == "tree"
+    """Tree memory (condensed LEARNING_PROFILE.md + on-demand open_note) is the default; set MEMORY_MODE=full for the raw log."""
+    return os.environ.get("MEMORY_MODE", "tree").strip().lower() == "tree"
 
 
 # ---------------------------------------------------------------- the log

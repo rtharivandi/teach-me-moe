@@ -32,6 +32,8 @@ def _listing(steps: list) -> str:
     for index, step in enumerate(steps):
         if step["format"] == "svg":
             board = "(a drawing)"
+        elif step["format"] in ("mermaid", "packet", "vega-lite", "plot"):
+            board = "(a diagram)"
         elif step["format"] == "engine":
             board = "(an interactive picture)"
         elif step["format"] == "image":
@@ -92,33 +94,58 @@ def _choose(lecture: dict, spots: list) -> dict:
     return pictures
 
 
-def add_pictures(lecture: dict) -> int:
-    """Puts real pictures into the lesson where they help. Returns how many were added."""
+def find_pictures(lecture: dict) -> list[tuple[int, dict]]:
+    """Read-only picture planning, Wikimedia search, and selection. Safe to run in parallel with
+    review_lecture and build_new_engines; returns [(step_index, new_step_dict), ...] to insert later."""
     if not web_lookup.enabled():
-        return 0
+        return []
     try:
-        places = [(page, position) for page in lecture["pages"] for position in range(len(page["steps"]))]
-        steps = [page["steps"][position] for page, position in places]
+        steps = [step for page in lecture["pages"] for step in page["steps"]]
         spots = _plan(lecture, steps)
         if not spots:
-            return 0
+            return []
         with ThreadPoolExecutor(max_workers=PARALLEL_SEARCHES) as pool:
             for spot, candidates in zip(spots, pool.map(lambda spot: _search(spot["query"]), spots)):
                 spot["candidates"] = candidates
         spots = [spot for spot in spots if spot["candidates"]]
         if not spots:
-            return 0
+            return []
         pictures = _choose(lecture, spots)
     except Exception as error:
         print(f"Picture pass failed: {error}")
-        return 0
-    # from the last spot to the first, so the earlier positions stay valid while inserting
-    for number in sorted(pictures, key=lambda chosen: spots[chosen - 1]["index"], reverse=True):
+        return []
+    planned = []
+    for number, picture in pictures.items():
         spot = spots[number - 1]
-        page, position = places[spot["index"]]
-        page["steps"].insert(position + 1, {
-            "question": None, "expression": "pointing", "dialogue": spot["dialogue"] or spot["caption"],
-            "caption": spot["caption"] or None, "action": "append", "format": "image", "body": "",
-            "image": pictures[number]})
-    print(f"Picture pass: {len(pictures)} real pictures added ({len(spots)} spots searched)")
-    return len(pictures)
+        planned.append((spot["index"], {
+            "question": None,
+            "expression": "pointing",
+            "dialogue": spot["dialogue"] or spot["caption"],
+            "caption": spot["caption"] or None,
+            "action": "append",
+            "format": "image",
+            "body": "",
+            "image": picture,
+        }))
+    print(f"Picture pass: {len(planned)} real pictures added ({len(spots)} spots searched)")
+    return planned
+
+
+def apply_pictures(lecture: dict, planned: list[tuple[int, dict]]) -> int:
+    """Inserts the steps returned by find_pictures right after their target steps."""
+    if not planned:
+        return 0
+    places = [(page, position) for page in lecture["pages"] for position in range(len(page["steps"]))]
+    applied = 0
+    # From the last spot to the first, so earlier positions stay valid while inserting.
+    for target_index, new_step in sorted(planned, key=lambda item: item[0], reverse=True):
+        if 0 <= target_index < len(places):
+            page, position = places[target_index]
+            page["steps"].insert(position + 1, new_step)
+            applied += 1
+    return applied
+
+
+def add_pictures(lecture: dict) -> int:
+    """Puts real pictures into the lesson where they help. Returns how many were added."""
+    return apply_pictures(lecture, find_pictures(lecture))

@@ -32,7 +32,7 @@ from ai.agent import run_teacher_agent
 from visuals.engine_builder import build_engine, declare_missing_engine
 from visuals.figure_check import check_figures
 from visuals.illustrator import add_illustrations
-from visuals.picture_pass import add_pictures
+from visuals.picture_pass import apply_pictures, find_pictures
 from lessons.lesson_review import review_lecture
 from lessons.session_store import pretty_name
 
@@ -316,45 +316,47 @@ def generate_lecture(request_text: str, mode: str, tools: Optional[list] = None,
     )
     _report(on_progress, "reviewing", review_label, "marking")
 
-    # Batch 1: review_lecture reads `lecture` without mutating it; build_new_engines writes engine files only.
-    with ThreadPoolExecutor(max_workers=2) as pool:
+    # Batch 1: review_lecture, build_new_engines, and find_pictures all read `lecture` without mutating it,
+    # so picture planning and Wikimedia search overlap with review instead of blocking the illustrator later.
+    want_pictures = illustrate and mode != "slides"  # a lesson from slides sticks to the slides
+    with ThreadPoolExecutor(max_workers=3) as pool:
         review_future = pool.submit(review_lecture, lecture)
         engines_future = pool.submit(build_new_engines, raw_lecture, steps)
+        pictures_future = pool.submit(find_pictures, lecture) if want_pictures else None
         fixes = review_future.result()
         engines_future.result()
+        planned_pictures = pictures_future.result() if pictures_future else []
 
     print(f"Lesson review: {apply_review_fixes(lecture, fixes)} fixes applied ({len(fixes)} proposed)")
     resolve_engine_steps(steps)
+    apply_pictures(lecture, planned_pictures)
 
-    # Batch 2: initial SVGs already have their reviewed dialogue/caption; checking them overlaps with
-    # finding real pictures and illustrating the remaining text-only steps.
+    # Batch 2: initial SVGs already have their reviewed dialogue/caption; checking them overlaps directly
+    # with illustrating the remaining text-only steps (pictures are already inserted above).
     initial_svgs = [step for step in steps if step["format"] == "svg" and step.get("body")]
     initial_svg_ids = {id(step) for step in initial_svgs}
     reference_drawing = initial_svgs[0]["body"] if initial_svgs else ""
 
     if illustrate or initial_svgs:
         visuals_label = (
-            "Adding pictures & checking drawings on the board…"
+            "Adding diagrams & checking drawings on the board…"
             if illustrate
             else "Inspecting the blackboard figures…"
         )
         _report(on_progress, "visuals", visuals_label, "chalk")
 
-    def run_visual_passes() -> None:
-        if not illustrate:
-            return
-        if mode != "slides":  # a lesson from slides sticks to the slides
-            add_pictures(lecture)
-        add_illustrations(lecture, reference_drawing=reference_drawing)
+    def run_illustrations() -> None:
+        if illustrate:
+            add_illustrations(lecture, reference_drawing=reference_drawing)
 
     if initial_svgs and illustrate:
         with ThreadPoolExecutor(max_workers=2) as pool:
             check_future = pool.submit(check_figures, initial_svgs, lecture["title"])
-            visuals_future = pool.submit(run_visual_passes)
+            illustrations_future = pool.submit(run_illustrations)
             check_future.result()
-            visuals_future.result()
+            illustrations_future.result()
     else:
-        run_visual_passes()
+        run_illustrations()
         if initial_svgs:
             check_figures(initial_svgs, lecture["title"])
 

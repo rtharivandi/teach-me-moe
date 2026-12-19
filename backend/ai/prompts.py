@@ -251,17 +251,33 @@ def mood_hint_note(mood: dict | None) -> str:
     return f"\n(Current mood — {kind}{streak_note}: {hint})"
 
 
+def chat_library_summary() -> str:
+    """Compact subject-only summary for chat (full chapters/concepts stay pull-based via list_materials)."""
+    taxonomy = library.taxonomy()
+    if isinstance(taxonomy, dict):
+        subjects = [str(name) for name in taxonomy.keys() if name]
+    else:
+        subjects = [str(item.get("name") or "") for item in taxonomy if isinstance(item, dict) and item.get("name")]
+    if not subjects:
+        return "None yet."
+    return "Subjects: " + ", ".join(subjects) + " (call `list_materials` if they ask about specific chapters or notes)."
+
+
 def build_chat_prompt(history: list | None = None, mood: dict | None = None) -> str:
     """The system prompt of the Chat page (prompt_texts/chat.md). `history`: the conversation so far."""
     profile = student_profile()
     knows_name = "name" in profile or "prefers_no_name" in profile
     exam_eve_lines = netsan_lines.read_lines().get("exam_eve") or []
-    recent = recent_lesson_titles()
+    recent = recent_lesson_titles(count=4)
+    last_user = next(
+        (str(entry.get("content") or "") for entry in reversed(history or []) if entry.get("role") == "user"),
+        "",
+    )
     return prompt_text(
         "chat",
         identity=get_identity(),
         voice_rules=voice_rules(),
-        library=json.dumps(library.taxonomy(), ensure_ascii=False),
+        library=chat_library_summary(),
         exam_eve_rule=prompt_text("chat_exam_eve", lines=json.dumps(exam_eve_lines, ensure_ascii=False)) if exam_eve_lines else "",
         ask_name_rule="" if knows_name else prompt_text("chat_ask_name"),
         web_lookup=web_lookup_rules(),
@@ -269,7 +285,7 @@ def build_chat_prompt(history: list | None = None, mood: dict | None = None) -> 
         about_student=profile_context(),
         name_rest=name_rest_note(history or []),
         mood_hint=mood_hint_note(mood),
-        learning_notes=learning_notes(),
+        learning_notes=learning_notes(request_text=last_user, can_open=True),
         recent_lessons=json.dumps(recent, ensure_ascii=False) if recent else "None yet.",
         expressions=json.dumps(get_available_expressions()),
         expression_guide=expression_guide(),

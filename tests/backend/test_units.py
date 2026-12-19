@@ -892,7 +892,7 @@ class LessonPipelineGuards(unittest.TestCase):
         with mock.patch.object(lesson_pipeline, "run_teacher_agent", lambda *args, **kwargs: raw_lecture), \
              mock.patch.object(lesson_pipeline, "review_lecture", lambda lecture: []), \
              mock.patch.object(lesson_pipeline, "build_new_engines", lambda raw, steps: None), \
-             mock.patch.object(lesson_pipeline, "add_pictures", lambda lecture: 0), \
+             mock.patch.object(lesson_pipeline, "find_pictures", lambda lecture: []), \
              mock.patch.object(lesson_pipeline, "add_illustrations", fake_illustrate), \
              mock.patch.object(lesson_pipeline, "check_figures", fake_check):
             lesson_pipeline.generate_lecture("Carnot", mode="lecture")
@@ -912,7 +912,7 @@ class LessonPipelineGuards(unittest.TestCase):
         with mock.patch.object(lesson_pipeline, "run_teacher_agent", lambda *args, **kwargs: raw_lecture), \
              mock.patch.object(lesson_pipeline, "review_lecture", lambda lecture: []), \
              mock.patch.object(lesson_pipeline, "build_new_engines", lambda raw, steps: None), \
-             mock.patch.object(lesson_pipeline, "add_pictures", lambda lecture: 0), \
+             mock.patch.object(lesson_pipeline, "find_pictures", lambda lecture: []), \
              mock.patch.object(lesson_pipeline, "add_illustrations", lambda lecture, **kwargs: lecture), \
              mock.patch.object(lesson_pipeline, "check_figures", lambda steps, title: 0):
             lesson_pipeline.generate_lecture("Carnot", mode="lecture",
@@ -1370,6 +1370,65 @@ class DeclarativeDiagrams(unittest.TestCase):
         self.assertEqual(first_step["format"], "packet")
         self.assertIn("Flow Label: 20", first_step["body"])
         self.assertEqual(first_step["caption"], "IPv6 header")
+
+    def test_picture_pass_find_and_apply_does_not_mutate_and_summarizes_diagrams(self):
+        import json
+        from types import SimpleNamespace
+        from unittest import mock
+        from visuals import picture_pass
+
+        lecture = {
+            "title": "Heat Engines",
+            "subject": "Physics",
+            "pages": [{"page": 1, "title": "Cycle", "steps": [
+                {"format": "mermaid", "dialogue": "Carnot cycle flow.", "body": "flowchart LR\nA-->B"},
+                {"format": "markdown", "dialogue": "Sadi Carnot discovered this.", "body": "1824"},
+            ]}],
+        }
+        listing = picture_pass._listing(lecture["pages"][0]["steps"])
+        self.assertIn("(a diagram)", listing)
+        self.assertNotIn("flowchart LR", listing)
+
+        fake_picture = {
+            "file": "File:Carnot.jpg", "url": "https://example.org/c.jpg", "page": "https://example.org/p",
+            "width": 400, "height": 500, "description": "Portrait", "author": "Artist", "license": "PD",
+        }
+        plan_reply = json.dumps({"pictures": [{"index": 1, "query": "Carnot", "caption": "Sadi Carnot", "dialogue": "Meet Carnot!"}]})
+        choose_reply = json.dumps({"chosen": [{"spot": 1, "file": "File:Carnot.jpg"}]})
+        replies = iter([SimpleNamespace(content=plan_reply), SimpleNamespace(content=choose_reply)])
+        with mock.patch.object(picture_pass.web_lookup, "enabled", return_value=True), \
+             mock.patch.object(picture_pass, "llm_call", side_effect=lambda **kwargs: next(replies)), \
+             mock.patch.object(picture_pass.web_images, "search_images", return_value=[fake_picture]):
+            planned = picture_pass.find_pictures(lecture)
+
+        # find_pictures is read-only so it can safely overlap with review_lecture in Batch 1
+        self.assertEqual(len(lecture["pages"][0]["steps"]), 2)
+        self.assertEqual(len(planned), 1)
+        self.assertEqual(picture_pass.apply_pictures(lecture, planned), 1)
+        self.assertEqual(len(lecture["pages"][0]["steps"]), 3)
+        self.assertEqual(lecture["pages"][0]["steps"][2]["format"], "image")
+
+    def test_tree_mode_is_default_and_chat_library_summary_is_compact(self):
+        import os
+        from unittest import mock
+        from ai import prompts, student_memory
+
+        with mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("MEMORY_MODE", None)
+            self.assertTrue(student_memory.tree_mode())
+        with mock.patch.dict(os.environ, {"MEMORY_MODE": "full"}):
+            self.assertFalse(student_memory.tree_mode())
+
+        fake_taxonomy = {
+            "Computer Networking": {"Transport": ["TCP", "UDP"]},
+            "Physics": {"Thermodynamics": ["Carnot"]},
+        }
+        with mock.patch.object(prompts.library, "taxonomy", return_value=fake_taxonomy):
+            summary = prompts.chat_library_summary()
+        self.assertIn("Computer Networking, Physics", summary)
+        self.assertIn("list_materials", summary)
+        self.assertNotIn("Thermodynamics", summary)
+
 
 
 
