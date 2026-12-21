@@ -1,0 +1,769 @@
+/* dark.css — Evening Pastel-Plum dark theme activated by html[data-theme="dark"].
+   Overrides design tokens and light-only card/control surfaces across every view while keeping
+   Light Mode completely untouched. Loaded right before responsive.css. */
+
+:root[data-theme="dark"] {
+  --pink: #3f2f52;
+  --pink2: #5a4373;
+  --rose: #f06d9f;
+  --rose-d: #ff9bc0;
+  --ink: #f6edf7;
+  --ink-2: #cbb7d6;
+  --cream: #2b2036;
+  --butter: #4a3d24;
+  --mint-d: #8fe5c9;
+  --sh-btn: 0 3px 0 #9f2d59;
+  --sh-btn-ghost: 0 3px 0 #17101f;
+  --sh-card: 0 4px 0 #17101f,0 10px 26px rgba(0,0,0,.3);
+  --focus-ring: 0 0 0 3px rgba(240,109,159,.28);
+}
+
+:root[data-theme="dark"] body {
+  background: radial-gradient(circle at 15% 10%,#352447 0,transparent 42%),radial-gradient(circle at 88% 90%,#3b233d 0,transparent 48%),#21182b;
+  color: var(--ink);
+}
+
+:root[data-theme="dark"] body::before {
+  background-image: repeating-linear-gradient(45deg,rgba(255,220,245,.045) 0 2px,transparent 2px 52px),repeating-linear-gradient(-45deg,rgba(201,182,255,.035) 0 1px,transparent 1px 84px);
+}
+
+:root[data-theme="dark"] .spark {
+  color: #f6d4ff;
+  opacity: .38;
+  text-shadow: 0 0 8px rgba(240,109,159,.45);
+}
+
+/* ---------- Header, nav, theme toggle & pomodoro ---------- */
+:root[data-theme="dark"] .logo h1 {
+  color: #ff8ab5;
+  text-shadow: 2px 2px 0 #17101f,3px 3px 0 #4a2845;
+}
+
+:root[data-theme="dark"] .logo .mark {
+  border-color: #463559;
+  box-shadow: 0 2px 0 #17101f;
+}
+
+:root[data-theme="dark"] nav,
+:root[data-theme="dark"] .theme-toggle {
+  background: rgba(46,34,58,.92);
+  border-color: #4c395f;
+  box-shadow: 0 3px 0 #17101f;
+}
+
+:root[data-theme="dark"] nav button {
+  color: var(--ink-2);
+}
+
+:root[data-theme="dark"] nav button:hover:not(:disabled) {
+  background: rgba(240,109,159,.16);
+  color: var(--ink);
+}
+
+:root[data-theme="dark"] nav button.on {
+  background: #eb5e94;
+  color: #fff;
+  box-shadow: 0 2px 0 #a32e5b;
+}
+
+:root[data-theme="dark"] .theme-toggle:hover:not(:disabled) {
+  background: rgba(58,43,74,.96);
+}
+
+:root[data-theme="dark"] .theme-sun {
+  opacity: .8;
+}
+
+:root[data-theme="dark"] .theme-sun svg path,
+:root[data-theme="dark"] .theme-sun svg circle {
+  stroke: #ffe58a;
+}
+
+:root[data-theme="dark"] #pgo {
+  background: #372846;
+  color: #ff9bc0;
+  border: 1.5px solid #543e69;
+  box-shadow: 0 2px 0 #17101f;
+}
+
+:root[data-theme="dark"] #pomo.running #pgo {
+  background: #eb5e94;
+  color: #fff;
+  border-color: #eb5e94;
+  box-shadow: 0 2px 0 #9f2d59;
+}
+
+/* ---------- Shared surfaces, controls & dialogs ---------- */
+:root[data-theme="dark"] .card {
+  background: rgba(46,34,58,.94);
+  border-color: #4c395f;
+}
+
+:root[data-theme="dark"] button.ghost {
+  background: #372846;
+  color: #ff9bc0;
+  border: 1.5px solid #543e69;
+  box-shadow: 0 2px 0 #17101f;
+}
+
+:root[data-theme="dark"] button.ghost:hover:not(:disabled) {
+  background: #433156;
+}
+
+:root[data-theme="dark"] input[type=text],
+:root[data-theme="dark"] input[type=number],
+:root[data-theme="dark"] input[type=password],
+:root[data-theme="dark"] input:not([type]),
+:root[data-theme="dark"] textarea,
+:root[data-theme="dark"] select {
+  background: #23192e;
+  color: var(--ink);
+  border-color: #5a4373;
+}
+
+:root[data-theme="dark"] input::placeholder,
+:root[data-theme="dark"] textarea::placeholder {
+  color: #9e87b0;
+}
+
+:root[data-theme="dark"] dialog {
+  background: #2e223a;
+  color: var(--ink);
+  border-color: #5a4373;
+  box-shadow: 0 18px 48px rgba(0,0,0,.55);
+}
+
+:root[data-theme="dark"] dialog::backdrop {
+  background: rgba(12,7,18,.68);
+}
+
+:root[data-theme="dark"] .bubble,
+:root[data-theme="dark"] .sbox>.bubble {
+  background: #372847;
+  color: #fff3fa;
+  border-color: #6b4d82;
+  box-shadow: 0 4px 14px rgba(0,0,0,.32);
+}
+
+:root[data-theme="dark"] .bubble::after {
+  background: #372847;
+  border-color: #6b4d82;
+}
+
+:root[data-theme="dark"] .icon-picker {
+  background: rgba(43,32,54,.98);
+  border-color: #5c4373;
+  box-shadow: 0 6px 0 #17101f,0 14px 30px rgba(0,0,0,.45);
+}
+
+:root[data-theme="dark"] .icon-picker-opt {
+  background: #342642;
+  color: var(--ink);
+  border-color: #4d3a61;
+}
+
+:root[data-theme="dark"] .icon-picker-opt:hover {
+  background: #402f52;
+  border-color: #7c5c99;
+}
+
+:root[data-theme="dark"] .icon-picker-opt.selected {
+  background: rgba(240,109,159,.2);
+  border-color: #f06d9f;
+}
+
+/* ---------- Slim Library Rail & In-Flow Chapter Drawer ---------- */
+:root[data-theme="dark"] aside {
+  background: rgba(43,32,54,.92);
+  border-color: #48365b;
+  box-shadow: 0 8px 24px rgba(0,0,0,.28);
+}
+
+:root[data-theme="dark"] #libsorttoggle,
+:root[data-theme="dark"] #libcollapse,
+:root[data-theme="dark"] #railhide,
+:root[data-theme="dark"] .railtoggle,
+:root[data-theme="dark"] .drawer-close {
+  background: #372846;
+  color: var(--ink-2);
+  border-color: #543e69;
+}
+
+:root[data-theme="dark"] #libsorttoggle.active {
+  background: rgba(255,229,138,.2);
+  border-color: #e6cb6c;
+  color: #ffe58a;
+}
+
+:root[data-theme="dark"] .subj-pill {
+  background: #342642;
+  border-color: #4d3a61;
+  color: var(--ink-2);
+}
+
+:root[data-theme="dark"] .subj-pill:hover {
+  background: #402f52;
+  border-color: #f06d9f;
+}
+
+:root[data-theme="dark"] .subj-pill.active {
+  background: #eb5e94;
+  border-color: #eb5e94;
+  color: #fff;
+  box-shadow: 0 2px 0 #9f2d59;
+}
+
+:root[data-theme="dark"] .chap-nav-item {
+  background: #332541;
+  border-color: #4a375e;
+  color: var(--ink);
+}
+
+:root[data-theme="dark"] .chap-nav-item:hover {
+  background: #3d2c4d;
+  border-color: #6b4d82;
+}
+
+:root[data-theme="dark"] .chap-nav-item.active {
+  background: #442b4f;
+  border-color: #f06d9f;
+  box-shadow: 0 2px 0 rgba(240,109,159,.28);
+}
+
+:root[data-theme="dark"] .chap-nav-bar {
+  background: #21182b;
+}
+
+:root[data-theme="dark"] .chap-nav-item.studies-nav {
+  background: #33284b;
+  border-color: #5b4880;
+}
+
+:root[data-theme="dark"] .chap-nav-item.studies-nav .chap-nav-name {
+  color: #d7c7ff;
+}
+
+:root[data-theme="dark"] .chap-nav-add,
+:root[data-theme="dark"] .drawer-add-group {
+  background: rgba(51,37,65,.65);
+  border-color: #6b4b7e;
+  color: #ff9bc0;
+}
+
+:root[data-theme="dark"] .chap-nav-add:hover,
+:root[data-theme="dark"] .drawer-add-group:hover {
+  background: rgba(240,109,159,.18);
+  border-color: #f06d9f;
+}
+
+:root[data-theme="dark"] .chapter-drawer {
+  background: rgba(45,33,57,.97);
+  border-color: #5a4373;
+  box-shadow: 0 10px 30px rgba(0,0,0,.38);
+}
+
+:root[data-theme="dark"] .drawer-action-btn {
+  background: #372847;
+  border-color: #5b4375;
+  color: #ff9bc0;
+}
+
+:root[data-theme="dark"] .drawer-action-btn:hover {
+  background: #453259;
+}
+
+:root[data-theme="dark"] .drawer-action-btn.notes,
+:root[data-theme="dark"] .drawer-mini-notes {
+  background: rgba(255,229,138,.16);
+  border-color: rgba(255,229,138,.4);
+  color: #ffe58a;
+}
+
+:root[data-theme="dark"] .drawer-action-btn.notes:hover,
+:root[data-theme="dark"] .drawer-mini-notes:hover {
+  background: rgba(255,229,138,.26);
+}
+
+:root[data-theme="dark"] .lecture-card {
+  background: #261c31;
+  border-color: #4a375e;
+}
+
+:root[data-theme="dark"] .lecture-card:hover,
+:root[data-theme="dark"] .lecture-card.active {
+  border-color: #f06d9f;
+  box-shadow: 0 4px 14px rgba(240,109,159,.18);
+}
+
+:root[data-theme="dark"] .lecture-card.unbuilt {
+  background: #231a2d;
+  border-color: #5a4373;
+}
+
+:root[data-theme="dark"] .lecture-card-menu {
+  background: rgba(46,34,58,.92);
+  color: var(--ink-2);
+}
+
+:root[data-theme="dark"] .lecture-card-menu:hover {
+  background: #442b4f;
+  color: #ff9bc0;
+}
+
+:root[data-theme="dark"] .lecture-card-strip {
+  background: #2f223d;
+  border-top-color: #4a375e;
+}
+
+:root[data-theme="dark"] .lecture-card.active .lecture-card-strip {
+  background: #3c2647;
+  border-top-color: #6f4270;
+}
+
+:root[data-theme="dark"] .lecture-card.unbuilt .lecture-card-strip {
+  background: rgba(255,229,138,.09);
+  border-top-color: rgba(255,229,138,.25);
+}
+
+:root[data-theme="dark"] .lecture-card.unbuilt .lecture-card-cta {
+  color: #ffe58a;
+}
+
+:root[data-theme="dark"] #hist .drop-into,
+:root[data-theme="dark"] #chapter-drawer .drop-into {
+  background: rgba(255,229,138,.16)!important;
+  outline-color: #ffe58a;
+}
+
+/* ---------- Home view ---------- */
+:root[data-theme="dark"] .hero {
+  background: linear-gradient(120deg,rgba(48,36,61,.96) 0%,rgba(56,39,66,.96) 65%,rgba(74,44,74,.94) 100%);
+  border-color: #543e69;
+  box-shadow: 0 5px 0 #17101f,0 14px 32px rgba(0,0,0,.32);
+}
+
+:root[data-theme="dark"] .hero h2 {
+  color: #ff8ab5;
+  text-shadow: 2px 2px 0 #17101f;
+}
+
+:root[data-theme="dark"] .hcomposer {
+  background: #23192e;
+  border-color: #5c4373;
+  box-shadow: 0 3px 0 rgba(0,0,0,.28);
+}
+
+:root[data-theme="dark"] .hslides-btn {
+  background: #3b2d54;
+  color: #d9c4ff;
+}
+
+:root[data-theme="dark"] .hslides-btn:hover:not(:disabled) {
+  background: #493866;
+}
+
+:root[data-theme="dark"] .chips button {
+  background: #342642;
+  color: var(--ink);
+  border-color: #4f3b63;
+}
+
+:root[data-theme="dark"] .chips button:hover:not(:disabled) {
+  background: #423054;
+  border-color: #f06d9f;
+}
+
+:root[data-theme="dark"] .hresume {
+  background: linear-gradient(135deg,#3b2e34,#443429);
+  border-color: rgba(255,229,138,.4);
+}
+
+:root[data-theme="dark"] .hshelf {
+  background: rgba(46,34,58,.93);
+  border-color: #4c395f;
+}
+
+:root[data-theme="dark"] .htab {
+  background: transparent;
+  color: var(--ink-2);
+}
+
+:root[data-theme="dark"] .htab.on {
+  background: rgba(255,229,138,.18);
+  color: #ffe58a;
+  border-color: rgba(255,229,138,.45);
+}
+
+:root[data-theme="dark"] .rlist button,
+:root[data-theme="dark"] .revisit-card {
+  background: #261c31;
+  border-color: #463559;
+  color: var(--ink);
+}
+
+:root[data-theme="dark"] .rlist button:hover,
+:root[data-theme="dark"] .revisit-card:hover {
+  background: #312340;
+  border-color: #f06d9f;
+}
+
+:root[data-theme="dark"] .htab:hover:not(.on) {
+  background: rgba(240,109,159,.16);
+  color: var(--ink);
+}
+
+:root[data-theme="dark"] .revisit-badge.low {
+  background: rgba(255,107,139,.2);
+  color: #ffb2c8;
+}
+
+:root[data-theme="dark"] .revisit-badge.untested,
+:root[data-theme="dark"] .revisit-badge.recent-score {
+  background: rgba(255,229,138,.18);
+  color: #ffe58a;
+}
+
+:root[data-theme="dark"] .revisit-badge.rusty {
+  background: rgba(201,182,255,.18);
+  color: #d9c4ff;
+}
+
+/* ---------- Lesson view (chalkboard stays classic dark green!) ---------- */
+:root[data-theme="dark"] #msg {
+  background: rgba(46,34,58,.96);
+  color: var(--ink);
+  border-color: #6b4d82;
+}
+
+:root[data-theme="dark"] #crumb,
+:root[data-theme="dark"] #sources summary {
+  background: #372847;
+  color: #d9c4ff;
+  border-color: #5b4375;
+}
+
+:root[data-theme="dark"] #dlg {
+  background: rgba(46,34,58,.95);
+  color: var(--ink);
+  border-color: #543e69;
+}
+
+:root[data-theme="dark"] #qcard,
+:root[data-theme="dark"] #fcard,
+:root[data-theme="dark"] #tcard,
+:root[data-theme="dark"] #kwcard {
+  background: rgba(44,32,56,.97);
+  color: var(--ink);
+  border-color: #5a4373;
+}
+
+:root[data-theme="dark"] #qopts button {
+  background: #352745;
+  color: var(--ink);
+  border-color: #543e69;
+}
+
+:root[data-theme="dark"] #qopts button:hover:not(:disabled) {
+  background: #433156;
+  border-color: #f06d9f;
+}
+
+:root[data-theme="dark"] #fhistory .fentry,
+:root[data-theme="dark"] #fres {
+  background: #251b30;
+  border-color: #4c395f;
+}
+
+/* ---------- Chat view ---------- */
+:root[data-theme="dark"] #clog {
+  background: rgba(29,20,39,.72);
+  border: 1.5px solid #463559;
+}
+
+:root[data-theme="dark"] .msg .av {
+  background: #352645;
+  border-color: #543e69;
+  box-shadow: 0 2px 0 #17101f;
+}
+
+:root[data-theme="dark"] .msg .tx {
+  background: #352645;
+  color: var(--ink);
+  border: 1.5px solid #543e69;
+  box-shadow: 0 2px 0 #17101f;
+}
+
+:root[data-theme="dark"] .msg.user .tx {
+  background: #eb5e94;
+  color: #fff;
+  border-color: #eb5e94;
+  box-shadow: 0 2px 0 #9f2d59;
+}
+
+:root[data-theme="dark"] .cchips button {
+  background: #352645;
+  color: #ff9bc0;
+  border: 1.5px solid #543e69;
+  box-shadow: 0 2px 0 #17101f;
+}
+
+:root[data-theme="dark"] .cchips button:hover:not(:disabled) {
+  background: #433156;
+  border-color: #f06d9f;
+}
+
+:root[data-theme="dark"] .chat-card,
+:root[data-theme="dark"] #v-chat .card {
+  background: rgba(46,34,58,.94);
+  border-color: #4c395f;
+}
+
+/* ---------- Tutor view ---------- */
+:root[data-theme="dark"] .tutor-hero,
+:root[data-theme="dark"] .tutor-launch-card,
+:root[data-theme="dark"] .tutor-chat-panel,
+:root[data-theme="dark"] .tutor-card {
+  background: rgba(46,34,58,.94);
+  border-color: #4c395f;
+  color: var(--ink);
+}
+
+:root[data-theme="dark"] .tutor-resume {
+  background: linear-gradient(135deg,#3b2e34,#443429);
+  border-color: rgba(255,229,138,.4);
+}
+
+:root[data-theme="dark"] .tutor-acc.open,
+:root[data-theme="dark"] .tutor-skill-pill.active,
+:root[data-theme="dark"] .tutor-complete-row,
+:root[data-theme="dark"] .tutor-msg.netsan,
+:root[data-theme="dark"] .tutor-topic-row,
+:root[data-theme="dark"] .tutor-session-item {
+  background: #332541;
+  border-color: #5a4373;
+  color: var(--ink);
+}
+
+:root[data-theme="dark"] #tutor-topic-input,
+:root[data-theme="dark"] .tutor-scratchpad {
+  background: #23192e;
+  color: var(--ink);
+  border-color: #5a4373;
+}
+
+:root[data-theme="dark"] .tutor-pill.butter {
+  background: rgba(255,229,138,.18);
+  border-color: rgba(255,229,138,.45);
+  color: #ffe58a;
+}
+
+:root[data-theme="dark"] .tutor-pill.mint,
+:root[data-theme="dark"] .tutor-skill-pill.mastered {
+  background: rgba(143,229,201,.16);
+  border-color: rgba(143,229,201,.45);
+  color: #8fe5c9;
+}
+
+:root[data-theme="dark"] .tutor-pill.lav {
+  background: rgba(201,182,255,.18);
+  border-color: rgba(201,182,255,.45);
+  color: #d9c4ff;
+}
+
+:root[data-theme="dark"] .tutor-complete-box {
+  background: linear-gradient(135deg,#2a2636,#223331);
+  border-color: rgba(143,229,201,.45);
+}
+
+/* ---------- Cards (Anki decks & study index cards) ---------- */
+:root[data-theme="dark"] .kset,
+:root[data-theme="dark"] .kdk,
+:root[data-theme="dark"] .kstack::before,
+:root[data-theme="dark"] .kstack::after,
+:root[data-theme="dark"] .cface,
+:root[data-theme="dark"] .deckcard,
+:root[data-theme="dark"] .cbox {
+  background: #2e223a;
+  color: var(--ink);
+  border-color: #543e69;
+  box-shadow: 0 4px 0 #17101f,0 10px 24px rgba(0,0,0,.28);
+}
+
+:root[data-theme="dark"] .kdrop.over {
+  background: rgba(255,229,138,.16);
+  border-color: #f06d9f;
+}
+
+:root[data-theme="dark"] .kchips span {
+  background: rgba(240,109,159,.2);
+  color: #ffb2cf;
+}
+
+:root[data-theme="dark"] .kchips .due {
+  background: rgba(255,229,138,.2);
+  color: #ffe58a;
+}
+
+:root[data-theme="dark"] .kchips .new {
+  background: rgba(143,229,201,.18);
+  color: #8fe5c9;
+}
+
+:root[data-theme="dark"] .kprog {
+  background: #22182c;
+  border-color: #4c395f;
+}
+
+:root[data-theme="dark"] .kface,
+:root[data-theme="dark"] .cface {
+  background-color: #2c2038;
+  background-image: repeating-linear-gradient(transparent 0 33px,rgba(201,182,255,.14) 33px 34px);
+  border-color: #5a4373;
+  color: var(--ink);
+  box-shadow: 0 5px 0 #17101f,0 14px 28px rgba(0,0,0,.35);
+}
+
+:root[data-theme="dark"] .kbackf {
+  background-color: #233033;
+}
+
+:root[data-theme="dark"] .kface::after {
+  background: rgba(255,229,138,.35);
+}
+
+:root[data-theme="dark"] .kbackf::after {
+  background: rgba(143,229,201,.35);
+}
+
+/* ---------- Notes, Slides, Settings & Engines ---------- */
+:root[data-theme="dark"] .notebook,
+:root[data-theme="dark"] .npaper {
+  background-color: #291e35;
+  background-image: linear-gradient(90deg,transparent 46px,rgba(240,109,159,.35) 46px,rgba(240,109,159,.35) 48px,transparent 48px),repeating-linear-gradient(#291e35 0 calc(var(--rule) - 1px),rgba(201,182,255,.14) calc(var(--rule) - 1px) var(--rule));
+  color: var(--ink);
+  border-color: #543e69;
+  box-shadow: 0 1px 0 rgba(255,255,255,.06) inset,0 6px 0 #17101f,0 14px 28px rgba(0,0,0,.35);
+}
+
+:root[data-theme="dark"] .notebook .tape {
+  background: repeating-linear-gradient(45deg,rgba(240,109,159,.45) 0 8px,rgba(201,182,255,.35) 8px 16px);
+}
+
+:root[data-theme="dark"] .nmd h2,
+:root[data-theme="dark"] .nmd h3,
+:root[data-theme="dark"] .nmd h4 {
+  background: linear-gradient(transparent 55%,rgba(255,229,138,.22) 55%);
+  color: #ffe58a;
+}
+
+:root[data-theme="dark"] .nmd strong {
+  background: linear-gradient(transparent 60%,rgba(143,229,201,.26) 60%);
+  color: #aef2da;
+}
+
+:root[data-theme="dark"] .nmd code,
+:root[data-theme="dark"] .nmd pre,
+:root[data-theme="dark"] .nmd table {
+  background: #21172b;
+  color: var(--ink);
+}
+
+:root[data-theme="dark"] .ncardsmsg {
+  background: rgba(143,229,201,.16);
+  border-color: rgba(143,229,201,.4);
+  color: #8fe5c9;
+}
+
+:root[data-theme="dark"] .ncardsmsg.err {
+  background: rgba(255,107,139,.18);
+  border-color: rgba(255,107,139,.45);
+  color: #ffb2c8;
+}
+
+:root[data-theme="dark"] .nchip,
+:root[data-theme="dark"] .sdrop,
+:root[data-theme="dark"] .splan,
+:root[data-theme="dark"] .schap,
+:root[data-theme="dark"] .sconcept,
+:root[data-theme="dark"] .sdropsteps span,
+:root[data-theme="dark"] .set,
+:root[data-theme="dark"] .ecard {
+  background: #2e223a;
+  color: var(--ink);
+  border-color: #543e69;
+}
+
+:root[data-theme="dark"] .sdrop {
+  background: repeating-linear-gradient(#291e35 0 29px,rgba(201,182,255,.12) 29px 30px);
+}
+
+:root[data-theme="dark"] .smode-pick {
+  background: rgba(35,25,46,.94);
+  border-color: #543e69;
+  box-shadow: 0 3px 0 #17101f;
+}
+
+:root[data-theme="dark"] .smode-opt:hover:not(:disabled) {
+  background: rgba(240,109,159,.18);
+  color: var(--ink);
+}
+
+:root[data-theme="dark"] .swhole {
+  background: linear-gradient(135deg,#2e223a,#352645);
+  border-color: #543e69;
+  box-shadow: 0 3px 0 #17101f;
+}
+
+:root[data-theme="dark"] .swhole-tag {
+  color: #ffe58a;
+}
+
+:root[data-theme="dark"] .sconcept,
+:root[data-theme="dark"] .sconcept.off {
+  background: #251b30;
+}
+
+:root[data-theme="dark"] .nchip:has(input:checked),
+:root[data-theme="dark"] .nchip.on,
+:root[data-theme="dark"] .set .pill.on {
+  background: rgba(240,109,159,.24);
+  border-color: #f06d9f;
+  color: #fff;
+}
+
+:root[data-theme="dark"] .ptabs button {
+  background: #352645;
+  color: #ff9bc0;
+  border: 1.5px solid #543e69;
+  box-shadow: 0 2px 0 #17101f;
+}
+
+:root[data-theme="dark"] .ptabs button:hover:not(:disabled) {
+  background: #433156;
+}
+
+:root[data-theme="dark"] .ptabs button[aria-selected="true"] {
+  background: #eb5e94;
+  color: #fff;
+  border-color: #eb5e94;
+  box-shadow: 0 2px 0 #9f2d59;
+}
+
+:root[data-theme="dark"] .ustat {
+  background: #261c31;
+  border-color: #463559;
+}
+
+:root[data-theme="dark"] input[type="checkbox"] {
+  accent-color: #f06d9f;
+  color-scheme: dark;
+}
+
+:root[data-theme="dark"] .pomo-ring-bg,
+:root[data-theme="dark"] #ring .bg {
+  stroke: #463559;
+}
+
+:root[data-theme="dark"] #ring text {
+  fill: var(--ink);
+}

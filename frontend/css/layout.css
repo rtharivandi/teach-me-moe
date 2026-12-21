@@ -18,8 +18,62 @@ header>nav {
   justify-self: center;
 }
 
-header>#pomo {
+header>.header-right {
   justify-self: end;
+  display: flex;
+  align-items: center;
+  gap: var(--gap-inline);
+}
+
+.theme-toggle {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--r-pill);
+  background: rgba(255,255,255,.78);
+  border: 2px solid #fff;
+  box-shadow: 0 3px 0 rgba(255,173,201,.65);
+  color: var(--ink);
+}
+
+.theme-toggle:hover:not(:disabled) {
+  filter: none;
+  transform: translateY(-1px);
+  background: rgba(255,255,255,.94);
+}
+
+.theme-toggle:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 rgba(255,173,201,.65);
+}
+
+.theme-opt {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  opacity: .55;
+  transition: background .15s,opacity .15s,box-shadow .15s;
+}
+
+.theme-opt .ico {
+  width: 15px;
+  height: 15px;
+}
+
+:root:not([data-theme="dark"]) .theme-sun {
+  opacity: 1;
+  background: #fff3c4;
+  box-shadow: inset 0 0 0 1.5px #ebd07b;
+}
+
+:root[data-theme="dark"] .theme-moon {
+  opacity: 1;
+  background: #463559;
+  box-shadow: inset 0 0 0 1.5px #c9a6ff;
 }
 
 .logo {

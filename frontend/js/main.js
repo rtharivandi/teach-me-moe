@@ -38,7 +38,34 @@ function greetAfterDaysAway() {
   if (days >= DAYS_AWAY_FOR_GREETING) setTimeout(() => bubbleLine('back_after_days', 6000, 'waving', { days }), 1500);
 }
 
+function applyTheme(theme, save = false) {
+  const isDark = theme === 'dark';
+  if (isDark) {
+    document.documentElement.dataset.theme = 'dark';
+  } else {
+    delete document.documentElement.dataset.theme;
+  }
+  const toggleButton = document.getElementById('themetoggle');
+  if (toggleButton) {
+    toggleButton.setAttribute('aria-pressed', String(isDark));
+    toggleButton.title = isDark ? 'Switch to Daylight mode' : 'Switch to Evening mode';
+  }
+  if (save) store.set('theme', isDark ? 'dark' : 'light');
+}
+
+function initThemeToggle() {
+  const savedTheme = store.get('theme', 'light');
+  applyTheme(savedTheme, false);
+  const toggleButton = document.getElementById('themetoggle');
+  if (!toggleButton) return;
+  toggleButton.addEventListener('click', () => {
+    const isDark = document.documentElement.dataset.theme === 'dark';
+    applyTheme(isDark ? 'light' : 'dark', true);
+  });
+}
+
 async function start() {
+  initThemeToggle();
   hydrateIcons();
   addSparkles();
   try {

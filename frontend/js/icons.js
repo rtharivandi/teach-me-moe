@@ -104,6 +104,10 @@ const ICON_MARKUP = {
     '<path d="M18.4 15.2A7.2 7.2 0 0 1 9.2 5.4A7.6 7.6 0 1 0 18.4 15.2Z" fill="#c9b6ff" stroke="#5b2745" stroke-width="2" stroke-linejoin="round"/>' +
     '<circle cx="17.2" cy="7.2" r="1.6" fill="#ffe58a" stroke="#5b2745" stroke-width="1.4"/>',
 
+  sun:
+    '<circle cx="12" cy="12" r="4.6" fill="#ffe58a" stroke="#5b2745" stroke-width="2"/>' +
+    '<path d="M12 3.2V5.3M12 18.7V20.8M3.2 12H5.3M18.7 12H20.8M5.8 5.8L7.3 7.3M16.7 16.7L18.2 18.2M18.2 5.8L16.7 7.3M7.3 16.7L5.8 18.2" stroke="#5b2745" stroke-width="2" stroke-linecap="round"/>',
+
   trash:
     '<path d="M6.2 8.2H17.8L16.8 19.2C16.7 20.2 15.9 21 14.9 21H9.1C8.1 21 7.3 20.2 7.2 19.2L6.2 8.2Z" fill="#f3edff" stroke="#5b2745" stroke-width="2" stroke-linejoin="round"/>' +
     '<path d="M4.5 7.5H19.5M9.5 4.2H14.5C15.1 4.2 15.5 4.6 15.5 5.2V7.5H8.5V5.2C8.5 4.6 8.9 4.2 9.5 4.2Z" fill="#ffadc9" stroke="#5b2745" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>' +

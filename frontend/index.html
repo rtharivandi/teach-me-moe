@@ -15,7 +15,7 @@
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/marked/9.1.6/marked.min.js"></script>
 <link rel="stylesheet" href="/css/tokens.css?v=5">
 <link rel="stylesheet" href="/css/base.css?v=6">
-<link rel="stylesheet" href="/css/layout.css?v=8">
+<link rel="stylesheet" href="/css/layout.css?v=9">
 <link rel="stylesheet" href="/css/components.css?v=6">
 <link rel="stylesheet" href="/css/home.css?v=7">
 <link rel="stylesheet" href="/css/chat.css?v=4">
@@ -26,7 +26,9 @@
 <link rel="stylesheet" href="/css/slides.css?v=5">
 <link rel="stylesheet" href="/css/engines.css?v=4">
 <link rel="stylesheet" href="/css/fih.css?v=4">
+<link rel="stylesheet" href="/css/dark.css?v=5">
 <link rel="stylesheet" href="/css/responsive.css?v=6">
+<script>try{if(localStorage.getItem('theme')==='"dark"')document.documentElement.dataset.theme='dark';}catch(e){}</script>
 </head><body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
   <filter id="chalk" filterUnits="userSpaceOnUse" x="-100" y="-100" width="1400" height="1000">
@@ -51,12 +53,14 @@
 <header>
   <a class="logo" href="#/home" title="Home"><div class="mark">✿</div><div><h1>teachme.moe</h1><small>LEARN WITH NET-SAN</small></div></a>
   <nav aria-label="Main"><button class="ghost" data-nav="#/home" type="button" title="Home"><span class="ni" data-icon="home" aria-hidden="true"></span><span class="nl">Home</span></button><button class="ghost" data-nav="#/chat" type="button" title="Chat"><span class="ni" data-icon="chat" aria-hidden="true"></span><span class="nl">Chat</span></button><button class="ghost" data-nav="#/cards" type="button" title="Cards"><span class="ni" data-icon="cards" aria-hidden="true"></span><span class="nl">Cards</span></button><button class="ghost" data-nav="#/engines" type="button" title="Engines"><span class="ni" data-icon="engines" aria-hidden="true"></span><span class="nl">Engines</span></button><button class="ghost" data-nav="#/settings" type="button" title="Settings"><span class="ni" data-icon="settings" aria-hidden="true"></span><span class="nl">Settings</span></button></nav>
-  <div id="pomo" class="card" role="timer" aria-label="Pomodoro timer">
-    <span id="pnote" role="status" aria-live="polite"></span>
-    <svg id="ring" viewBox="0 0 60 60"><circle class="bg" cx="30" cy="30" r="25"/><circle class="fg" cx="30" cy="30" r="25" stroke-dasharray="157.1" stroke-dashoffset="0"/><text id="pnum" x="30" y="31" text-anchor="middle" dominant-baseline="middle">1</text></svg>
-    <div id="ptext"><span id="pmode">Focus</span><span id="ptime">25:00</span></div>
-    <button id="pgo" type="button">Start</button><button id="preset" class="ghost" type="button" title="Reset">↺</button>
-
+  <div class="header-right">
+    <button id="themetoggle" class="theme-toggle" type="button" title="Switch to Evening mode" aria-label="Toggle dark mode" aria-pressed="false"><span class="theme-opt theme-sun" data-icon="sun" aria-hidden="true"></span><span class="theme-opt theme-moon" data-icon="focus" aria-hidden="true"></span></button>
+    <div id="pomo" class="card" role="timer" aria-label="Pomodoro timer">
+      <span id="pnote" role="status" aria-live="polite"></span>
+      <svg id="ring" viewBox="0 0 60 60"><circle class="bg" cx="30" cy="30" r="25"/><circle class="fg" cx="30" cy="30" r="25" stroke-dasharray="157.1" stroke-dashoffset="0"/><text id="pnum" x="30" y="31" text-anchor="middle" dominant-baseline="middle">1</text></svg>
+      <div id="ptext"><span id="pmode">Focus</span><span id="ptime">25:00</span></div>
+      <button id="pgo" type="button">Start</button><button id="preset" class="ghost" type="button" title="Reset">↺</button>
+    </div>
   </div>
 </header>
 <main>
@@ -287,7 +291,7 @@
     </div>
   </section>
 </main>
-<script type="module" src="/js/main.js?v=12"></script>
+<script type="module" src="/js/main.js?v=13"></script>
 <dialog id="enginedlg" aria-label="Interactive picture, bigger"><button class="close" type="button" id="engineclose">✕ Close</button><div id="enginebig"></div></dialog>
 <dialog id="formdlg" aria-labelledby="formt">
   <form method="dialog">
