@@ -18,24 +18,10 @@ body {
   overflow: clip;
   display: flex;
   flex-direction: column;
-  background: radial-gradient(circle at 15% 10%,#ffe9f1 0,transparent 40%),radial-gradient(circle at 90% 90%,#f3dcff 0,transparent 45%),var(--pink);
+  /* Checkered gingham wall ported from canary's Study Paper room */
+  background: repeating-linear-gradient(0deg,#fff4 0 20px,transparent 20px 40px),repeating-linear-gradient(90deg,#f4d1e1 0 20px,#f9e3ee 20px 40px);
+  background-color: #f9e3ee;
   position: relative;
-}
-
-body::before {
-  content: "";
-  position: fixed;
-  inset: -50%;
-  pointer-events: none;
-  z-index: 0;
-  background-image: repeating-linear-gradient(45deg,rgba(255,255,255,.4) 0 2px,transparent 2px 52px),repeating-linear-gradient(-45deg,rgba(255,255,255,.22) 0 1px,transparent 1px 84px);
-  animation: drift 50s linear infinite;
-}
-
-@keyframes drift {
-  to {
-    transform: translate(104px,52px);
-  }
 }
 
 /* View-entry motion, shared by home.css / settings.css. Same idea as the `pop`
@@ -71,7 +57,7 @@ body::before {
 }
 
 @media(prefers-reduced-motion:reduce) {
-  body::before,.spark,.nsprite,.bob,.mood-emblem {
+  .spark,.nsprite,.bob,.mood-emblem {
     animation: none!important;
   }
 }

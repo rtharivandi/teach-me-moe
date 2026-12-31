@@ -19,12 +19,10 @@
 }
 
 :root[data-theme="dark"] body {
-  background: radial-gradient(circle at 15% 10%,#352447 0,transparent 42%),radial-gradient(circle at 88% 90%,#3b233d 0,transparent 48%),#21182b;
+  /* Evening pastel-plum gingham matched to dark card surfaces */
+  background: repeating-linear-gradient(0deg,rgba(255,235,250,.055) 0 20px,transparent 20px 40px),repeating-linear-gradient(90deg,#1d1527 0 20px,#251b31 20px 40px);
+  background-color: #1d1527;
   color: var(--ink);
-}
-
-:root[data-theme="dark"] body::before {
-  background-image: repeating-linear-gradient(45deg,rgba(255,220,245,.045) 0 2px,transparent 2px 52px),repeating-linear-gradient(-45deg,rgba(201,182,255,.035) 0 1px,transparent 1px 84px);
 }
 
 :root[data-theme="dark"] .spark {

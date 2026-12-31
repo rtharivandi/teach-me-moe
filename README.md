@@ -2,9 +2,9 @@
 
 # teach-me.moe: Learn with Net-san!
 
-[Watch the showcase video (0:48)](teachme-moe-showcase.mp4) · [Changelog](CHANGELOG.md)
+[![Watch the teachme.moe 720p showcase (1:02)](docs/showcase-poster.webp)](https://cdn.jsdelivr.net/gh/rtharivandi/teach-me-moe@main/teachme-moe-showcase.mp4)
 
-![display](display.png)
+[Watch in browser (720p, 1:02)](https://cdn.jsdelivr.net/gh/rtharivandi/teach-me-moe@main/teachme-moe-showcase.mp4) · [Download MP4 (7.1 MB)](teachme-moe-showcase.mp4) · [Changelog](CHANGELOG.md)
 
 ## What the heck is this?
 This code provides a harness + front end for an LLM with the main purpose of explaining topics in a very digestable (and/or highly technical!) way in the style of a visual novel. 
