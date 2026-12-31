@@ -654,6 +654,112 @@ body.portrait #spritebox .bubble {
   flex-shrink: 0;
 }
 
+/* Floating spinning activity indicator centered above Net-san's head when she uses a tool or the web */
+.tool-badge {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 4px);
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px 5px 6px;
+  border-radius: var(--r-pill);
+  background: rgba(255,255,255,.96);
+  border: 2px solid #fff;
+  box-shadow: 0 3px 0 var(--pink2),0 8px 18px rgba(190,70,120,.16);
+  font-size: var(--fs-xs);
+  font-weight: 800;
+  color: var(--ink);
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateX(-50%) translateY(8px) scale(.88);
+  transition: opacity .2s ease,transform .24s cubic-bezier(.22,1.25,.36,1);
+}
+
+.tool-badge.show {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0) scale(1);
+}
+
+.chatgrid .sbox > .tool-badge {
+  bottom: min(440px, 60vh);
+}
+
+.hero .sbox > .tool-badge,
+.tutor-landing-sprite > .tool-badge {
+  bottom: 318px;
+}
+
+body.portrait #spritebox > .tool-badge {
+  bottom: calc(100% + 2px);
+}
+
+.tool-spinner {
+  position: relative;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.tool-spinner::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  opacity: .55;
+  animation: sp 1s linear infinite;
+}
+
+.tool-spinner svg {
+  width: 13px;
+  height: 13px;
+  display: block;
+}
+
+.tool-badge.kind-web {
+  background: #edf9ff;
+  color: #0e6c8c;
+  border-color: #cdeeff;
+  box-shadow: 0 3px 0 #9fd8f5,0 8px 16px rgba(14,108,140,.14);
+}
+
+.tool-badge.kind-image {
+  background: #fff2f8;
+  color: #b6235e;
+  border-color: #ffd3e6;
+  box-shadow: 0 3px 0 #f4a9cb,0 8px 16px rgba(182,35,94,.14);
+}
+
+.tool-badge.kind-calc {
+  background: #fffbeb;
+  color: #7c5200;
+  border-color: #f8e39c;
+  box-shadow: 0 3px 0 #e6c656,0 8px 16px rgba(124,82,0,.14);
+}
+
+.tool-badge.kind-notes,
+.tool-badge.kind-memory {
+  background: #f6f2ff;
+  color: #523594;
+  border-color: #dfd2ff;
+  box-shadow: 0 3px 0 #bda8f5,0 8px 16px rgba(82,53,148,.14);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tool-spinner::before {
+    animation: none;
+    border-right-color: currentColor;
+    opacity: .35;
+  }
+}
+
 .nsprite.hop {
   animation: hop .7s ease-out 1!important;
 }
@@ -1724,6 +1830,9 @@ body.preparing #dlgwrap,body.preparing #controls {
 
 #board .mermaid-stage {
   width: 100%;
+  padding: var(--space-1);
+  font-size: 16px;
+  line-height: 1.4;
   display: flex;
   justify-content: center;
 }
@@ -1732,6 +1841,29 @@ body.preparing #dlgwrap,body.preparing #controls {
   width: 100%;
   max-width: 780px;
   height: auto;
+  overflow: visible;
+}
+
+/* Declarative diagrams (Mermaid handDrawn, Vega-Lite, Function Plot) draw their own clean or
+   Rough.js strokes and use local negative coordinates (e.g. x = -130), which would be clipped
+   by the global #chalk filter's x="-100" userSpaceOnUse bounds. Keep #chalk for SVG steps only. */
+#board .diagram-stage svg :is(path,line,rect,circle,ellipse,polyline,polygon,text) {
+  filter: none;
+}
+
+#board .mermaid-stage svg foreignObject {
+  overflow: visible;
+}
+
+#board .mermaid-stage svg foreignObject p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.35;
+}
+
+#board .mermaid-stage svg text,
+#board .mermaid-stage svg tspan {
+  font-family: "Klee One", cursive;
 }
 
 #board .vega-stage {
@@ -1930,4 +2062,189 @@ body.preparing #dlgwrap,body.preparing #controls {
 
 .side #qopts button {
   padding: .45rem .75rem;
+}
+
+/* Each drawing keeps its own line, including when a later step adds a second drawing. */
+#board .item {
+  padding: var(--pad-nested);
+  border: 2px dashed transparent;
+  border-radius: var(--space-4);
+}
+
+#board .latest-chalk {
+  border-color: #ffe2a1;
+}
+
+.chalk-tools {
+  display: flex;
+  gap: var(--gap-inline);
+  align-items: center;
+  margin-bottom: var(--gap-inline);
+  color: #ffe2a1;
+  font-family: var(--yuruka);
+}
+
+.chalk-tools span {
+  margin-right: auto;
+}
+
+.chalk-tools button {
+  position: static;
+  background: #193f38;
+  border: 1px solid #ffffff66;
+  padding: var(--space-1) var(--pad-control);
+  font-size: var(--fs-sm);
+  box-shadow: none;
+  opacity: 1;
+  color: white;
+}
+
+.chalk-tools button:hover,
+.chalk-tools button[aria-pressed=true],
+#boardjump,
+#questionreturn {
+  background: #ffe5a0;
+  color: var(--ink);
+}
+
+#boardjump {
+  position: absolute;
+  bottom: var(--space-6);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 3;
+}
+
+:is(.final,.testresult) :is(#boardjump,#linenumber,#qabadge) {
+  display: none;
+}
+
+#linepreview,
+#questionlist {
+  margin: auto;
+  width: min(460px,90vw);
+  max-height: 72vh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  padding: var(--pad-card-lg);
+  background: #fffaf1;
+  color: var(--ink);
+  border: 2px solid white;
+  box-shadow: 0 5px #daa8bb;
+}
+
+:is(#linepreview,#questionlist)::backdrop {
+  background: #39192942;
+}
+
+:is(#linepreview,#questionlist) form {
+  float: right;
+}
+
+:is(#linepreview,#questionlist) h3 {
+  font-family: var(--yuruka);
+  color: var(--rose-d);
+  margin: var(--space-1) 0 var(--gap-region);
+}
+
+#questionrows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-inline);
+}
+
+#questionrows h4 {
+  border-top: 1px dashed var(--pink2);
+  margin: var(--gap-inline) 0 0;
+  padding-top: var(--pad-control);
+}
+
+#questionrows button {
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  height: auto;
+  border-radius: var(--space-3);
+  padding: var(--pad-nested);
+  background: #fff;
+  color: var(--ink);
+  box-shadow: 0 2px var(--pink);
+}
+
+#questionrows button:is([aria-current],:hover) {
+  background: #eae2ff;
+  color: #533581;
+}
+
+#questionrows small {
+  display: block;
+}
+
+#questionreturn {
+  width: 100%;
+  margin-top: var(--gap-region);
+  white-space: normal;
+  height: auto;
+  padding: var(--pad-nested);
+}
+
+#draftstatus {
+  color: var(--ink-2);
+  padding: var(--pad-control);
+}
+
+#fres .try-point {
+  float: right;
+  font-size: var(--fs-sm);
+  margin-left: var(--gap-inline);
+}
+
+#fres .point {
+  display: flow-root;
+}
+
+.practice-slip {
+  clear: both;
+  margin-top: var(--gap-inline);
+  background: #fffaf1;
+  border: 2px dashed #df9db7;
+  border-radius: var(--space-3);
+  padding: var(--pad-nested);
+  color: var(--ink);
+  font-size: 1rem;
+}
+
+.practice-slip textarea {
+  display: block;
+  width: 100%;
+  margin: var(--gap-inline) 0;
+  padding: var(--pad-control);
+}
+
+.practice-slip button {
+  margin-right: var(--gap-inline);
+  margin-bottom: var(--gap-micro);
+}
+
+.attempt-log {
+  padding: var(--pad-control);
+  overflow-wrap: anywhere;
+  color: var(--ink);
+}
+
+.attempt-log summary {
+  cursor: pointer;
+  color: var(--rose-d);
+}
+
+.attempt-log strong {
+  display: block;
+  margin-top: var(--gap-group);
+}
+
+.practice-slip textarea {
+  border-radius: var(--space-3);
+  border: 1px solid var(--pink2);
+  font: inherit;
+  resize: vertical;
 }

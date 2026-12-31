@@ -31,6 +31,12 @@ class Normalizer:
             self.ids[number] = len(self.ids) + 1
         return f"{match.group(1)}<id {self.ids[number]}>"
 
+    def _tutor_id(self, match) -> str:
+        token = match.group(1)
+        if token not in self.ids:
+            self.ids[token] = len(self.ids) + 1
+        return f"t<id {self.ids[token]}>"
+
     def text(self, value: str) -> str:
         value = value.replace(self.memory_dir, "<memory>")
         value = ID_PATTERN.sub(self._id, value)
@@ -41,7 +47,7 @@ class Normalizer:
             return {self.text(key): self(item) for key, item in value.items()}
         if isinstance(value, list):
             return [self(item) for item in value]
-        if isinstance(value, float) and value > 1e9:
+        if isinstance(value, (int, float)) and not isinstance(value, bool) and value > 1e9:
             return "<time>"
         if isinstance(value, str):
             return self.text(value)
@@ -101,8 +107,14 @@ def run() -> list:
                                                       "question": "Why can't it reach 100%?", "context": "Page 1"})
         call("keyword card", "POST", "/api/keyword", {"term": "Carnot efficiency", "subject": "Physics", "sentence": "The best possible score."})
         call("keyword card again (cached)", "POST", "/api/keyword", {"term": "Carnot efficiency", "subject": "Physics", "sentence": "x"})
-        call("final question", "POST", f"/api/sessions/{session_id}/final", {})
-        call("grade answer", "POST", f"/api/sessions/{session_id}/final/grade", {"answer": "The Carnot limit is 1 - 300/600."})
+        question = call("final question", "POST", f"/api/sessions/{session_id}/final", {})
+        call("grade answer", "POST", f"/api/sessions/{session_id}/final/grade", {"question_id": question["id"], "latest_id": question["latest_id"],
+                                                                                 "answer": "The Carnot limit is 1 - 300/600."})
+        call("check one point", "POST", f"/api/sessions/{session_id}/final/practice", {
+            "question_id": question["id"], "latest_id": question["id"], "point_index": 2,
+            "answer": "60% exceeds the 50% limit.",
+        })
+        call("practice shelf", "GET", "/api/sessions")
         call("another final question", "POST", f"/api/sessions/{session_id}/final", {"fresh": True})
         call("lesson with detour and finals", "GET", f"/api/sessions/{session_id}")
 
@@ -157,6 +169,7 @@ def run() -> list:
         call("repair engine", "POST", "/api/engines/carnot-limit/repair", {"error": "TypeError: x is undefined"})
         call("delete engine", "DELETE", "/api/engines/pv-diagram")
 
+
         # ---- settings and clean-up
         call("test connection", "POST", "/api/config/test")
         call("delete test session", "DELETE", f"/api/sessions/{test['id']}")
@@ -164,6 +177,15 @@ def run() -> list:
         empty = call("new empty concept", "POST", "/api/library/concepts", {"name": "Scratch", "chapter_id": cooling_chapter["id"]})
         call("delete empty concept", "DELETE", f"/api/library/concepts/{empty['concept_id']}")
         call("final library", "GET", "/api/library")
+
+        # ---- the organiser creates a subject and its first chapter in one request
+        call("notebook subject", "POST", "/api/library/concepts", {
+            "subject_name": "Astronomy", "chapter_name": "Stars", "name": "Stars",
+        })
+        call("notebook subject list", "GET", "/api/library")
+
+        # A normal, completed non-streaming request leaves no recovery prompt.
+        call("pending lesson generation", "GET", "/api/generations")
 
         # ---- errors
         call("missing session", "GET", "/api/sessions/1999999999999")

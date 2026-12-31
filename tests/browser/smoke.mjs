@@ -72,8 +72,14 @@ async function run(page) {
   // ---- Home (the first load also waits for the app to finish starting)
   await page.goto(BASE + '#/home', 500);
   check('app starts', await waitFor(`document.querySelectorAll('#hrecent > *').length > 0 && document.getElementById('hgreet').textContent.includes('Mika')`));
+  check('home: interrupted preparation shows the next stage',
+    await waitFor("document.querySelector('#saved-generations')?.textContent.includes('Add diagrams')"));
   check('home: greets the student by name', (await text('#hgreet')).includes('Mika'), await text('#hgreet'));
   check('home: recent lessons listed', (await page.evaluate(`document.querySelectorAll('#hrecent > *').length`)) > 0);
+  await click('.review-more');
+  check('home: see all reveals a second missed point', await visible('.review-slip:nth-child(2)'));
+  await click('.review-more');
+  check('home: missed point links to practice', (await text('.review-slip')).includes('Computes 50%'));
   check('home: revisit card highlights <=3 star lesson', await visible('#hrevisit'));
   await click('#htab-recent');
   check('home: recent lessons tab shows recent cards', await visible('#hrecentwrap'));
@@ -116,16 +122,27 @@ async function run(page) {
   check('sleepy: rests calmly on sleepy.webp during night/break', sleepyCheck.breakIsSleepy && sleepyCheck.restedOnSleepy);
   check('sleepy: silent fidget plays rubbing-eyes or yawning with no bubble', sleepyCheck.fidgetStarted && sleepyCheck.fidgetFrameOk && sleepyCheck.fidgetSilent);
   check('library rail: subject shown', (await text('aside')).includes('Physics'));
-  check('library rail: subject starts with auto-picked atom icon', (await page.evaluate(`document.querySelector('.subj > summary .dot')?.dataset.subjectIcon`)) === 'atom');
-  await click('.subj > summary .dot');
+  check('library rail: subject starts with auto-picked atom icon', (await page.evaluate(`document.querySelector('.subj-pill .dot')?.dataset.subjectIcon`)) === 'atom');
+  await click('.subj-pill .dot');
   check('library rail: clicking subject badge opens 12-icon picker', (await page.evaluate(`document.querySelectorAll('.icon-picker .icon-picker-opt').length`)) === 12);
   await click('.icon-picker .icon-picker-opt[data-subject-icon="computer"]');
-  check('library rail: choosing a subject icon saves and updates the badge', await waitFor(`document.querySelector('.subj > summary .dot')?.dataset.subjectIcon === 'computer' && !document.querySelector('.icon-picker')`, 4000));
-  await click('.subj > summary .dot');
+  check('library rail: choosing a subject icon saves and updates the badge', await waitFor(`document.querySelector('.subj-pill .dot')?.dataset.subjectIcon === 'computer' && !document.querySelector('.icon-picker')`, 4000));
+  await click('.subj-pill .dot');
   await click('.icon-picker .icon-picker-opt[data-subject-icon="atom"]');
-  await waitFor(`document.querySelector('.subj > summary .dot')?.dataset.subjectIcon === 'atom'`, 4000);
+  await waitFor(`document.querySelector('.subj-pill .dot')?.dataset.subjectIcon === 'atom'`, 4000);
   await click('#railhide');
   check('library rail: desktop sidebar collapses to slim strip', await waitFor(`document.body.classList.contains('rail-collapsed') && document.querySelector('main > aside').getBoundingClientRect().width < 70`, 2000));
+  check('library: collapsed subject has a name and a colour', await page.evaluate(`(() => {
+    const tab = document.querySelector('#subject-tabs button');
+    return tab.getAttribute('aria-label') === 'Physics' && !!tab.style.backgroundColor;
+  })()`));
+  await click('#quick-organise');
+  check('library: organiser opens from the narrow strip', await visible('#library-book .drawer-scroll'));
+  await click('#book-close');
+  await waitFor("document.querySelector('aside #hist')");
+  await click('#subject-tabs button');
+  check('library: subject shortcut expands to its chapters', await visible('aside .chap-nav-item'));
+  await click('#railhide');
   await click('#railtoggle');
   check('library rail: desktop sidebar expands back', await waitFor(`!document.body.classList.contains('rail-collapsed') && document.querySelector('main > aside').getBoundingClientRect().width > 200`, 2000));
   await click('#libsorttoggle');
@@ -133,42 +150,76 @@ async function run(page) {
   check('library rail: sort selector updates hint', (await text('#libhint')).includes('Lowest score first'));
   await page.evaluate(`(() => { const select = document.getElementById('libsort'); select.value = 'custom'; select.dispatchEvent(new Event('change')); })()`);
   await click('#libsorttoggle');
-  await page.evaluate(`document.querySelectorAll('#hist details').forEach((node) => { node.open = true; })`);
-  const singleLineHeight = await page.evaluate(`document.querySelector('#hist .hist .t-title')?.getBoundingClientRect().height || 0`);
-  check('library rail: lesson title stays on one line', singleLineHeight > 0 && singleLineHeight < 24, `height=${singleLineHeight}`);
+  await click('#hist .subj-pill');
+  check('library: subject index has a creation action', (await text('#hist .chap-nav-add')).includes('New subject'));
+  await click('#hist .subj-pill');
+  const classroomWidth = await page.evaluate("document.querySelector('#v-home').clientWidth");
+  await click('#hist .chap-nav-item');
+  check('library: lessons replace the chapter list in place', await visible('aside .compact-lesson') && !(await visible('#hist')));
+  check('library: no width change on Home', classroomWidth === await page.evaluate("document.querySelector('#v-home').clientWidth"));
+  // Force overflow even with the tiny sandbox chapter.
   await page.evaluate(`(() => {
-    const button = document.querySelector('#hist .hist .t');
-    button.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true }));
+    const styles = document.createElement('style');
+    styles.id = 'scroll-test';
+    styles.textContent = 'aside .drawer-scroll {max-height: 48px} aside .compact-lesson {min-height: 240px}';
+    document.head.append(styles);
+    document.querySelector('aside .drawer-scroll').scrollTop = 80;
   })()`);
-  check('library rail: double-clicking lesson title opens inline editor', await waitFor(`!!document.querySelector('#hist .hist .rename-input')`, 2000));
+  await click('#organise');
+  check('notebook: chapters and lessons together with flags and notes',
+    await visible('#library-book .chap-nav-item') && await visible('#library-book .lecture-flag svg') && await visible('#library-book .drawer-mini-notes'));
+  await click('#book-close');
+  check('notebook: closes to the same chapter', await waitFor("document.querySelector('aside .compact-lesson')"));
+  check('notebook: restores the sidebar scroll position',
+    await page.evaluate("document.querySelector('aside .drawer-scroll').scrollTop === 80"));
+  await page.evaluate("document.getElementById('scroll-test').remove()");
   await page.evaluate(`(() => {
-    const input = document.querySelector('#hist .hist .rename-input');
+    const title = document.querySelector('#chapter-drawer .lecture-card-title');
+    title.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true }));
+  })()`);
+  check('library drawer: double-clicking lesson title opens inline editor', await waitFor(`!!document.querySelector('#chapter-drawer .lecture-card .rename-input')`, 2000));
+  await page.evaluate(`(() => {
+    const input = document.querySelector('#chapter-drawer .lecture-card .rename-input');
     input.value = 'Heat Engines: Hot & Cold Reservoirs';
     input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
   })()`);
-  check('library rail: renaming lesson persists new title', await waitFor(`document.querySelector('#hist .hist .t-title')?.textContent === 'Heat Engines: Hot & Cold Reservoirs'`, 4000));
+  // The drawer updates optimistically. Wait for the saved list before opening another inline editor.
+  const savedTitle = (title) => waitFor(`import('/js/state.js').then(({state}) =>
+    state.sessions.some((session) => session.title === ${JSON.stringify(title)}))`, 4000);
+  check('library drawer: renaming lesson persists new title', await savedTitle('Heat Engines: Hot & Cold Reservoirs'));
   await page.evaluate(`(() => {
-    const button = document.querySelector('#hist .hist .t');
-    button.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true }));
+    const title = document.querySelector('#chapter-drawer .lecture-card-title');
+    title.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true }));
   })()`);
-  await waitFor(`!!document.querySelector('#hist .hist .rename-input')`, 2000);
+  await waitFor(`!!document.querySelector('#chapter-drawer .lecture-card .rename-input')`, 2000);
   await page.evaluate(`(() => {
-    const input = document.querySelector('#hist .hist .rename-input');
+    const input = document.querySelector('#chapter-drawer .lecture-card .rename-input');
     input.value = 'Hot Reservoir, Cold Reservoir';
     input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
   })()`);
-  await waitFor(`document.querySelector('#hist .hist .t-title')?.textContent === 'Hot Reservoir, Cold Reservoir'`, 4000);
+  await savedTitle('Hot Reservoir, Cold Reservoir');
+  await click('#chapter-drawer .drawer-close');
   await page.evaluate(`(() => { const input = document.getElementById('libfilter'); input.value = 'Aiko steam'; input.dispatchEvent(new Event('input')); })()`);
-  check('library rail: deep search finds text inside a lesson body', await waitFor(`document.querySelectorAll('#hist .matchsnip mark').length > 0`, 4000));
+  check('library drawer: deep search finds text inside a lesson body', await waitFor(`document.querySelectorAll('#chapter-drawer .matchsnip mark').length > 0`, 4000));
   await click('#libfilterclear');
+  check('library: clearing deep search restores chapter list', await visible('#hist .chap-nav-item'));
   await sleep(200);
   await shot('home');
   pageErrors('home');
 
+  await click('.review-slip');
+  check('home: focused practice opens', await waitFor("document.querySelector('.practice-slip:not([hidden]) textarea')"));
+  await click('#fback');
+  await page.goto(BASE + '#/home', 500);
   // ---- Lesson
   const lessonId = await page.evaluate(`fetch('/api/sessions').then((r) => r.json()).then((list) => list.find((s) => s.kind === 'lesson').id)`);
   await page.goto(BASE + '#/lesson/' + lessonId, 3000);
   check('lesson: board has content', (await page.evaluate(`document.getElementById('board').children.length`)) > 0);
+  await click('#board .pin-step');
+  check('lesson: chalk number matches the line', (await text('#linenumber')).includes('01'));
+  await click('#board .read-line');
+  check('lesson: line preview keeps board in place', (await text('#linetext')).includes('Aiko') && await state('state.stepIndex === 0'));
+  await click('#linepreview button');
   check('lesson: dialogue typed', (await text('#dlg')).length > 0);
   check('lesson: the pages she looked up are listed', await waitFor(`!document.getElementById('sources').hidden && document.querySelectorAll('#sources a').length > 0`));
   await click('#sources summary');
@@ -180,6 +231,16 @@ async function run(page) {
   await sleep(300);
   check('lesson: a real picture is pinned on the board', (await page.evaluate(`(document.querySelector('#board .photo img') || {}).src || ''`)).startsWith('https://upload.wikimedia.org/'));
   check('lesson: its author and licence are credited', (await text('#board .photo figcaption')).includes('Public domain'), await text('#board .photo figcaption'));
+  // Simulate a late picture resize after scrolling up to reread the earlier line.
+  await page.evaluate("document.querySelector('#board .photo img').style.cssText = 'min-height:1300px'");
+  await sleep(250);
+  await page.evaluate("document.querySelector('#board').scrollTop = 0");
+  await sleep(250);
+  await page.evaluate("document.querySelector('#board .photo img').style.minHeight = '1500px'");
+  await sleep(250);
+  check('board: late picture keeps the reading position', await visible('#boardjump') && await page.evaluate("document.querySelector('#board').scrollTop === 0"));
+  await click('#boardjump');
+  check('board: jump returns to latest chalk', await page.evaluate("document.querySelector('#board').scrollTop > 0"));
   const svgStep = await state(`state.steps.findIndex((step) => step.format === 'svg')`);
   await page.evaluate(`(async () => { const L = await import('/js/lesson.js'); L.show(${svgStep}, false); })()`);
   await sleep(250);
@@ -223,6 +284,14 @@ async function run(page) {
     (await page.evaluate(`document.querySelectorAll('#board > .item').length`)) === (await state(boardItemsOfThisAnswer)));
   /* the first answer has one step, already seen: Back continues the lesson after it */
   check('raise hand: Back names where it goes', (await text('#rejoin')).includes('the lesson'), await text('#rejoin'));
+  await click('#qabadge');
+  check('questions: nested question is marked', (await text('#questionrows [aria-current]')).includes('And why is it hot?'));
+  await click('#questionlist form button');
+  await page.goto(BASE + '#/home', 500);
+  check('home: resume names the question', (await text('#tcont')).includes('And why is it hot?'));
+  await click('#tcont');
+  await sleep(900);
+  check('home: bookmark opens the nested answer', await state('state.steps[state.stepIndex]._depth === 2'));
   await shot('lesson-nested');
   await click('#rejoin');
   await sleep(400);
@@ -249,15 +318,27 @@ async function run(page) {
   await page.evaluate(`(async () => { const F = await import('/js/final-question.js'); await F.openFinal(true); })()`);
   await sleep(1200);
   check('final: a new question is not answered yet', !(await page.evaluate(`(async () => (await import('/js/final-question.js')).finalAnswered())()`)));
+  await page.evaluate(`document.querySelector('#fin').value = 'My unfinished answer';
+    document.querySelector('#fin').dispatchEvent(new Event('input'))`);
   await page.evaluate(`document.getElementById('q').value = 'What counts as a reservoir?'; document.getElementById('askf').requestSubmit()`);
   await sleep(2500);
   check('final: a question asked from it leads back to it', (await text('#rejoin')).includes('final question'), await text('#rejoin'));
+  await page.evaluate(`document.getElementById('q').value = 'And what if it cools?';
+    document.getElementById('askf').requestSubmit()`);
+  check('final: a nested detour remembers its destination', await waitFor("document.querySelector('#questionrows') && document.querySelector('#q').value === '' && document.querySelector('#rejoin').textContent.includes('final question')"));
   await click('#rejoin');
   check('final: back at the final question', await waitFor(`document.getElementById('fcard').classList.contains('show') && !document.getElementById('fin').disabled`, 5000));
+  check('final: draft survives the detour', await page.evaluate("document.querySelector('#fin').value === 'My unfinished answer'"));
   await page.evaluate(`document.getElementById('fin').value = 'The Carnot limit is 50%, so 60% is impossible.'`);
   await click('#fsubmit');
   await sleep(2500);
   check('final: answer graded', (await text('#fres')).length > 0, (await text('#fres')).slice(0, 80));
+  const scoreBeforePractice = await state('state.bestScore');
+  await click('#fres .try-point');
+  await page.evaluate(`document.querySelector('.practice-slip:not([hidden]) textarea').value = 'Half means 50 percent.'`);
+  await click('.practice-slip:not([hidden]) .check-point');
+  check('final: one-point practice leaves score intact',
+    await waitFor("document.querySelector('.practice-status').textContent.includes('Got it')") && await state('state.bestScore') === scoreBeforePractice);
   await click('#fres .fcard-btn');
   check('final: missed points can be turned into flashcards', await waitFor(`document.querySelector('#fres .fcard-msg').textContent.includes('Added') || document.querySelector('#fres .fcard-msg').textContent.includes('Already saved')`, 5000));
   await shot('final');
@@ -266,7 +347,7 @@ async function run(page) {
   check('final: clicking a subway dot closes final question and jumps to lesson', !(await visible('#fcard')) && !(await state(`state.finalOpen`)) && (await state(`state.stepIndex === 0`)));
   pageErrors('final');
 
-  // ---- Library: drag a lesson onto another concept
+  // ---- Library: drag a lesson onto another concept in the two-page organiser
   await page.evaluate(`(async () => {
     const tree = await fetch('/api/library').then((r) => r.json());
     await fetch('/api/library/concepts', { method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -274,15 +355,22 @@ async function run(page) {
     (await import('/js/library.js')).loadLibrary();
   })()`);
   await sleep(1200);
-  await page.evaluate(`document.querySelectorAll('#hist details').forEach((folder) => (folder.open = true))`);
+  if (!(await page.evaluate(`document.body.classList.contains('drawer-open')`))) {
+    await click('#hist .chap-nav-item');
+    await sleep(300);
+  }
+  await click('#organise');
+  check('notebook: organiser keeps lesson step', await state('state.stepIndex === 0') && await visible('#book-tabs button'));
   const dragged = await dragOnto(
-    `document.querySelector('#hist .hist[draggable=true]')`,
-    `[...document.querySelectorAll('#hist summary')].find((summary) => summary.textContent.includes('Cooling'))`,
+    `document.querySelector('#chapter-drawer .lecture-card[draggable=true]')`,
+    `[...document.querySelectorAll('#chapter-drawer .drawer-concept-head')].find((head) => head.textContent.includes('Cooling'))`,
   );
   await sleep(1500);
   const movedLesson = await page.evaluate(`fetch('/api/library').then((r) => r.json()).then((tree) =>
     tree.subjects[0].chapters[0].concepts.find((concept) => concept.name === 'Cooling').lessons.length)`);
   check('library: dragging a lesson onto a concept moves it', dragged && movedLesson === 1, `dragged=${dragged}, lessons in Cooling=${movedLesson}`);
+  await click('#book-close');
+  await waitFor("document.querySelector('aside #hist')");
   pageErrors('library drag and drop');
 
   // ---- Notes
@@ -291,6 +379,7 @@ async function run(page) {
     conceptId: tree.subjects[0].chapters[0].concepts[0].id,
   }))`);
   await page.goto(BASE + '#/notes/' + firstChapter.chapterId + '/' + firstChapter.conceptId, 2500);
+  check('notes: pin survives leaving the lesson', await visible('.note-pin'));
   check('notes: notes rendered', (await text('#v-notes')).includes('The big idea'));
   check('notes: jumping to a concept keeps header pinned at top of viewport', await page.evaluate(`(() => {
     const header = document.querySelector('header');
@@ -299,6 +388,10 @@ async function run(page) {
   await click('#ncards');
   check('notes: Make cards adds flashcards from chapters', await waitFor(`!document.getElementById('ncardsmsg').hidden`, 5000));
   await shot('notes');
+  await click('.note-pin');
+  await sleep(1000);
+  check('notes: pin opens the saved board and line', await state("state.view === 'lesson' && state.stepIndex === 0"));
+  await page.goto(BASE + '#/notes/' + firstChapter.chapterId + '/' + firstChapter.conceptId, 800);
   pageErrors('notes');
 
   // ---- Slides, Engines
@@ -347,6 +440,7 @@ async function run(page) {
   await shot('engines');
   pageErrors('engines');
 
+
   // ---- Chat
   await page.goto(BASE + '#/chat', 1500);
   const messagesBefore = await page.evaluate(`document.querySelectorAll('#clog .msg').length`);
@@ -389,13 +483,18 @@ async function run(page) {
   // ---- Settings and the pomodoro
   await page.goto(BASE + '#/settings', 1500);
   check('settings: name field filled', (await page.evaluate(`document.getElementById('sname').value`)) === 'Mika');
+  const navLeftBefore = await page.evaluate(`document.querySelector('header nav').getBoundingClientRect().left`);
   await click('#pgo');
   await sleep(600);
+  const navLeftAfter = await page.evaluate(`document.querySelector('header nav').getBoundingClientRect().left`);
   check('pomodoro: starts and shows a note', (await page.evaluate(`document.getElementById('pomo').classList.contains('running')`)) && (await text('#pnote')).length > 0);
+  check('pomodoro: expanding note does not shift header nav pill', Math.abs(navLeftAfter - navLeftBefore) < 0.5, `before=${navLeftBefore}, after=${navLeftAfter}`);
   await click('#pgo');
   await sleep(300);
   check('pomodoro: pauses', !(await page.evaluate(`document.getElementById('pomo').classList.contains('running')`)));
-  check('settings: provider tabs shown', (await page.evaluate(`document.querySelectorAll('#ptabs button').length`)) === 5);
+  check('settings: provider tabs shown', (await page.evaluate(`document.querySelectorAll('#ptabs button').length`)) === 6);
+  await page.evaluate(`[...document.querySelectorAll('#ptabs button')].find((tab) => tab.textContent.startsWith('Gemini')).click()`);
+  check("settings: Gemini models are listed", await waitFor(`[...document.querySelectorAll('#cmodel option')].some((option) => option.value === 'gemini-test-model')`));
   await page.evaluate(`[...document.querySelectorAll('#ptabs button')].find((tab) => tab.textContent.startsWith('Anthropic')).click()`);
   check("settings: a provider's models are listed", await waitFor(`[...document.querySelectorAll('#cmodel option')].some((option) => option.value === 'anthropic-test-model')`));
   await click('#csave');
@@ -416,6 +515,27 @@ async function run(page) {
   const bellStrikes = [await loudest('drawBell', 2.6, 0, 0.03), await loudest('drawBell', 2.6, 0.34, 0.37), await loudest('drawBell', 2.6, 0.68, 0.71)];
   check('sounds: the pomodoro bell goes CLING-CLING-CLING', bellStrikes.every((peak) => peak > 0.05) && (await loudest('drawBell', 2.6, 2.3, 2.6)) < 0.01, bellStrikes.join(', '));
   check('settings: button clicks can be turned off', await page.evaluate(`document.getElementById('pclicks').checked`));
+  check('sounds: voice barks play when enabled and mute when turned off', await page.evaluate(`(async () => {
+    const sounds = await import('/js/sounds.js');
+    await sounds.loadVoices();
+    const playedOn = sounds.playVoice('happy', { force: true });
+    const toggle = document.getElementById('pvoice');
+    toggle.checked = false;
+    toggle.dispatchEvent(new Event('change'));
+    const playedOff = sounds.playVoice('happy', { force: true });
+    toggle.checked = true;
+    toggle.dispatchEvent(new Event('change'));
+    const cueChecks =
+      sounds.matchVoiceCue('Gets better by the second steep, ne~') === 'ne' &&
+      sounds.matchVoiceCue('Much scarier, desho?') === 'desho' &&
+      sounds.matchVoiceCue('Yokatta~! You got it!') === 'yokatta' &&
+      sounds.matchVoiceCue('Neon (Ne) heads NE on the map.') === '' &&
+      sounds.startupGreetingNames(new Date(2026, 0, 1, 8, 0))[0] === 'ohayo' &&
+      sounds.startupGreetingNames(new Date(2026, 0, 1, 14, 0))[0] === 'konnichiwa' &&
+      sounds.startupGreetingNames(new Date(2026, 0, 1, 22, 0))[0] === 'konbanwa' &&
+      sounds.startupGreetingNames(new Date(2026, 0, 1, 2, 0))[0] === 'konbanwa';
+    return playedOn === true && playedOff === false && sounds.voiceOn() === true && cueChecks;
+  })()`));
   check('settings: study usage readout loads', await waitFor(`!document.getElementById('usagesummary').textContent.includes('Loading')`, 5000));
   await shot('settings');
   pageErrors('settings');
@@ -544,6 +664,15 @@ async function run(page) {
     return spans.join(',') === 'span 4,span 8,span 20,span 16,span 8,span 8' && hasFallback;
   })()`);
   check('diagrams: packet renders exact bit spans and bad JSON falls back cleanly', diagramOk);
+
+  await page.goto(BASE + '#/home', 500);
+  await waitFor("document.querySelector('#saved-generations button')?.textContent === 'Resume'");
+  await click('#saved-generations button');
+  check('home: resume opens the finished lesson',
+    await waitFor("location.hash.startsWith('#/lesson/') && !document.body.classList.contains('busy')"));
+  check('home: successful recovery clears the checkpoint',
+    await waitFor("fetch('/api/generations').then(response => response.json()).then(jobs => jobs.length === 0)"));
+  pageErrors('recovery');
 }
 
 const server = await startServer();

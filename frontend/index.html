@@ -15,19 +15,20 @@
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/marked/9.1.6/marked.min.js"></script>
 <link rel="stylesheet" href="/css/tokens.css?v=5">
 <link rel="stylesheet" href="/css/base.css?v=6">
-<link rel="stylesheet" href="/css/layout.css?v=9">
+<link rel="stylesheet" href="/css/layout.css?v=11">
 <link rel="stylesheet" href="/css/components.css?v=6">
-<link rel="stylesheet" href="/css/home.css?v=7">
-<link rel="stylesheet" href="/css/chat.css?v=4">
+<link rel="stylesheet" href="/css/home.css?v=8">
+<link rel="stylesheet" href="/css/chat.css?v=5">
 <link rel="stylesheet" href="/css/settings.css?v=5">
 <link rel="stylesheet" href="/css/cards.css?v=4">
-<link rel="stylesheet" href="/css/lesson.css?v=9">
+<link rel="stylesheet" href="/css/lesson.css?v=11">
 <link rel="stylesheet" href="/css/notes.css?v=4">
 <link rel="stylesheet" href="/css/slides.css?v=5">
 <link rel="stylesheet" href="/css/engines.css?v=4">
 <link rel="stylesheet" href="/css/fih.css?v=4">
-<link rel="stylesheet" href="/css/dark.css?v=5">
-<link rel="stylesheet" href="/css/responsive.css?v=6">
+<link rel="stylesheet" href="/css/dark.css?v=9">
+<link rel="stylesheet" href="/css/library.css">
+<link rel="stylesheet" href="/css/responsive.css?v=7">
 <script>try{if(localStorage.getItem('theme')==='"dark"')document.documentElement.dataset.theme='dark';}catch(e){}</script>
 </head><body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
@@ -64,18 +65,55 @@
   </div>
 </header>
 <main>
-  <aside class="card"><button id="railtoggle" class="railtoggle" type="button" title="My Library" aria-label="Open My Library" aria-expanded="false" data-icon="library"></button><div class="libhead"><h2><span data-icon="library"></span> My Library</h2><div class="libhead-actions"><button id="libsorttoggle" class="ghost" type="button" title="Sort library" aria-label="Sort library" aria-expanded="false" hidden>⇅</button><button id="libcollapse" class="ghost" type="button" title="Collapse or expand all folders" aria-label="Collapse or expand all folders" hidden>⊟</button><button id="railhide" class="ghost" type="button" title="Collapse sidebar" aria-label="Collapse sidebar">«</button></div></div><div class="libfilterwrap" id="libfilterwrap" hidden><input id="libfilter" type="text" placeholder="Search lessons, notes, slides…" aria-label="Search library" autocomplete="off"><button id="libfilterclear" type="button" title="Clear search" aria-label="Clear search" hidden>✕</button></div><div class="libsortwrap" id="libsortwrap" hidden><label for="libsort">Sort</label><select id="libsort" aria-label="Sort library"><option value="custom">Custom order</option><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="alpha">Name (A–Z)</option><option value="score-asc">Lowest score first</option><option value="score-desc">Highest score first</option></select></div><div id="hist"></div><small class="libhint" id="libhint">Drag to move · double-click to rename · <span data-icon="notes"></span> notes</small><div id="railresize" class="railresize" role="separator" aria-orientation="vertical" aria-label="Resize library sidebar" title="Drag to resize sidebar · double-click to reset"></div></aside>
+  <aside class="card" aria-label="My Library">
+    <button id="railtoggle" class="railtoggle" type="button" title="My Library" aria-label="Open My Library" aria-expanded="false" data-icon="library"></button>
+    <div id="library-shortcuts">
+      <button id="quick-search" type="button" aria-label="Search library" title="Search library" data-icon="search"></button>
+      <div id="subject-tabs"></div>
+      <button id="quick-notes" type="button" aria-label="Chapter notes" title="Chapter notes" data-icon="notes"></button>
+      <button id="quick-organise" type="button" aria-label="Organise library" title="Organise library" data-icon="box"></button>
+    </div>
+    <div id="library-pages">
+      <div class="library-index">
+        <div class="libhead"><h2><span data-icon="library"></span> My Library</h2><div class="libhead-actions"><button id="libsorttoggle" class="ghost" type="button" title="Sort library" aria-label="Sort library" aria-expanded="false" hidden>⇅</button><button id="libcollapse" class="ghost" type="button" title="Collapse or expand all folders" aria-label="Collapse or expand all folders" hidden>⊟</button><button id="railhide" class="ghost" type="button" title="Collapse sidebar" aria-label="Collapse sidebar">«</button></div></div>
+        <div class="libfilterwrap" id="libfilterwrap" hidden><input id="libfilter" type="text" placeholder="Search all subjects…" aria-label="Search library" title="Search lessons, notes and slides (⌘ K or Ctrl K)" autocomplete="off"><button id="libfilterclear" type="button" title="Clear search" aria-label="Clear search" hidden>✕</button></div>
+        <div class="libsortwrap" id="libsortwrap" hidden><label for="libsort">Sort</label><select id="libsort" aria-label="Sort library"><option value="custom">Custom order</option><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="alpha">Name (A–Z)</option><option value="score-asc">Lowest score first</option><option value="score-desc">Highest score first</option></select></div>
+        <div id="hist"></div>
+        <small class="libhint" id="libhint"></small>
+      </div>
+      <div id="chapter-drawer" class="chapter-drawer" role="region" aria-label="Chapter lessons" hidden></div>
+    </div>
+    <button type="button" id="organise" aria-haspopup="dialog"><span data-icon="box"></span> Organise library <span>•••</span></button>
+    <div id="railresize" class="railresize" role="separator" aria-orientation="vertical" aria-label="Resize library sidebar" title="Drag to resize sidebar · double-click to reset"></div>
+  </aside>
+  <dialog id="library-book" aria-label="Organise library">
+    <button type="button" id="book-close" aria-label="Close notebook" autofocus>✕</button>
+    <div id="book-tabs"></div>
+    <div id="book-message" role="status"></div>
+  </dialog>
+  <div id="tab-label" hidden></div>
   <section class="col view" id="v-lesson">
     <form id="start" class="card"><input id="topic" type="text" maxlength="500" placeholder="What shall we learn today? ✿  e.g. How does TCP detect packet loss?" aria-label="Topic" required>
       <button id="go" type="submit">Teach me! ✨</button></form>
-    <div class="ribbon"><a id="crumb"></a><span id="qabadge" hidden>✋ Your question</span><details id="sources" hidden><summary title="Pages Net-san checked for this lesson"><span data-icon="search"></span> Looked up</summary></details><span id="ptitle"></span><button id="newlesson" class="ghost" type="button" title="Start a new lesson">＋ New lesson</button></div>
+    <div class="ribbon"><a id="crumb"></a><button id="qabadge" type="button" aria-haspopup="dialog" hidden>✋ Questions</button><details id="sources" hidden><summary title="Pages Net-san checked for this lesson"><span data-icon="search"></span> Looked up</summary></details><span id="ptitle"></span><button id="newlesson" class="ghost" type="button" title="Start a new lesson">＋ New lesson</button></div>
     <div class="stage">
       <div class="boardwrap"><div id="board" aria-label="Blackboard"></div><div class="tray"></div>
+        <button id="boardjump" type="button" hidden></button>
+        <dialog id="questionlist" class="card" aria-labelledby="questionsheading">
+          <form method="dialog"><button class="ghost" aria-label="Close questions">×</button></form>
+          <h3 id="questionsheading">My questions</h3>
+          <div id="questionrows"></div>
+          <button type="button" id="questionreturn"></button>
+        </dialog>
+        <dialog aria-labelledby="lineheading" id="linepreview" class="card"><form method="dialog"><button class="ghost">Close ×</button></form>
+          <h3 id="lineheading"></h3><p id="linetext"></p>
+        </dialog>
         <div id="msg" role="status" aria-live="polite"></div>
         <div id="fcard" class="card" aria-live="polite">
           <div id="fhistory"></div>
           <span id="ftag">✎ Final question</span><div id="fprompt"></div>
           <textarea id="fin" rows="5" maxlength="4000" placeholder="Type your answer in your own words… (Ctrl+Enter to submit)" aria-label="Your answer"></textarea>
+          <div id="draftstatus" hidden><span></span> <button class="ghost" type="button">Discard</button></div>
           <div id="fres"></div>
           <div class="fact"><button id="fsubmit" type="button">Submit answer ✎</button><button id="fnew" class="ghost" type="button">Different question</button><button id="fback" class="ghost" type="button">◀ Back to lesson</button><button id="ffinish" class="ghost" type="button" hidden>Finish ✿</button><span id="fmsg" role="status"></span></div>
         </div>
@@ -90,7 +128,7 @@
         <div class="preptext"><div class="yuruka" id="preptitle">Net-san is preparing your lesson</div><div id="preptopic"></div><div id="prepstep"></div><div id="preptime"></div></div>
       </div>
     </div>
-    <div id="dlgwrap"><div id="name">Net-san</div><div id="dlg" class="card" tabindex="0" title="Click to skip typing / continue"></div><div id="kwcard" class="card" hidden></div></div>
+    <div id="dlgwrap"><div id="name">Net-san<span id="linenumber"></span></div><div id="dlg" class="card" tabindex="0" title="Click to skip typing / continue"></div><div id="kwcard" class="card" hidden></div></div>
     <div id="controls">
       <button id="first" class="ghost" disabled type="button" title="First page">⏮</button>
       <button id="back" class="ghost" disabled type="button">◀ Back</button>
@@ -114,6 +152,7 @@
             <button id="tslides" class="hslides-btn" type="button" title="Drop or choose a PDF / HTML lecture deck"><span data-icon="slides"></span> Slides</button>
             <button class="hgo" type="submit">Teach me!</button>
           </form>
+          <div id="saved-generations" aria-label="Lesson preparation" hidden></div>
           <div class="chips" id="hchips"></div>
           <div class="hresume" id="tcont" role="button" tabindex="0" hidden></div>
         </div>
@@ -203,7 +242,7 @@
   <section class="view" id="v-chat">
     <div class="chatgrid">
       <div class="chatbox card">
-        <div class="chathead"><span>Chat with Net-san ♡</span><button id="cclear" class="ghost" type="button">Clear chat</button></div>
+        <div class="chathead"><span>Chat with Net-san!</span><button id="cclear" class="ghost" type="button">Clear chat</button></div>
         <p class="chatintro">She's pretty good at conversations, too, ya'know?</p>
         <div id="clog" aria-live="polite"></div>
         <div id="cmsg" role="status"></div>
@@ -253,10 +292,10 @@
         <div class="srow"><label for="cmodel">Model</label><span class="modelpick"><select id="cmodel"></select><button id="crefresh" class="ghost" type="button" title="Ask the provider for its models again">↻</button></span><small id="cmodelnote"></small></div>
         <div class="srow" id="cotherrow" hidden><label for="cother">Model name</label><input id="cother" type="text" placeholder="exactly as the provider spells it" autocomplete="off"></div>
         <p class="sethint">Net-san visually checks her blackboard drawings on models that support images; text-only models skip this check.</p>
-        <div class="srow"><label for="cmax">Max output tokens</label><input id="cmax" type="number" min="256" max="64000" step="256"><small>Long illustrated lectures need a lot of room (Claude gets at least 32000 on lessons, 16000 on helpers; DeepSeek with thinking gets at least 32000).</small></div>
+        <div class="srow"><label for="cmax">Max output tokens</label><input id="cmax" type="number" min="256" max="64000" step="256"><small>Long illustrated lectures need a lot of room (Claude and thinking Gemini/DeepSeek models get at least 32000 on lessons; helpers stay smaller).</small></div>
         <details><summary style="cursor:pointer;font-weight:700;margin:.5rem 0">Advanced</summary>
-          <div class="srow"><label for="ceff">Reasoning effort</label><input id="ceff" type="text" placeholder="(blank = the model's default) low / medium / high" autocomplete="off"><small>For Claude: low, medium, high, xhigh or max (helper passes use low).</small></div>
-          <div class="srow"><label for="cthink">Thinking mode</label><input id="cthink" type="checkbox"><small>DeepSeek: unticked sends <code>thinking: disabled</code>; helper passes stay off. Other OpenAI-compatible APIs: sends <code>thinking: enabled</code> when ticked. Claude always thinks.</small></div></details>
+          <div class="srow"><label for="ceff">Reasoning effort</label><input id="ceff" type="text" placeholder="(blank = the model's default) low / medium / high" autocomplete="off"><small>For Claude: low, medium, high, xhigh or max. For Gemini 3/4: minimal, low, medium, high or xhigh (helper passes use low).</small></div>
+          <div class="srow"><label for="cthink">Thinking mode</label><input id="cthink" type="checkbox"><small>DeepSeek &amp; Gemini 2.5 Flash: unticked turns thinking off; helper passes stay off. Other OpenAI-compatible APIs: sends <code>thinking: enabled</code> when ticked. Claude and Gemini 3/4 always think.</small></div></details>
         <div class="sact"><button id="csave" type="button">Save &amp; use ✿</button><button id="ctest" class="ghost" type="button">Test connection</button><span id="smsg" role="status"></span></div>
         <small style="display:block;margin-top:.6rem;opacity:.7">Saved in <code>.env.secret</code> on this computer; each provider keeps its own key and model. A key is never shown again after saving.</small></div>
       <div class="set card"><h3><span data-icon="fish"></span> FIH mode</h3>
@@ -270,11 +309,12 @@
       </div>
     </div>
     <div class="setcol">
-      <div class="set card"><h3><span data-icon="timer"></span> Pomodoro timer</h3>
+      <div class="set card"><h3><span data-icon="timer"></span> Pomodoro &amp; sounds</h3>
         <div class="srow"><label for="pwork">Focus (minutes)</label><input id="pwork" type="number" min="1" max="180" value="25"></div>
         <div class="srow"><label for="pbrk">Break (minutes)</label><input id="pbrk" type="number" min="1" max="60" value="5"></div>
         <div class="srow"><label for="psound">Chime when done</label><input id="psound" type="checkbox" checked><small>A little bell rings when a session or a break ends.</small></div>
         <div class="srow"><label for="pclicks">Button clicks</label><input id="pclicks" type="checkbox" checked><small>A soft click on the buttons at the top.</small></div>
+        <div class="srow"><label for="pvoice">Net-san's voice</label><input id="pvoice" type="checkbox" checked><small>Short little voice reactions when she teaches or reacts.</small></div>
         <div class="srow"><label for="pquiet">Let me focus</label><input id="pquiet" type="checkbox"><small>"Net-san~ Trying to focus here…": no skits or idle chatter. She still reacts when you do something.</small></div>
         <div class="srow"><label>Session counter</label><button id="pcount" class="ghost" type="button">↺ Reset to Session #1</button><small id="pcounthint"></small></div>
         <small>Timer changes are saved automatically.</small></div>

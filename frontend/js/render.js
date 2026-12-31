@@ -61,6 +61,28 @@ function injectFormulasIntoTextNodes(fragment, tokenPrefix, formulas) {
   }
 }
 
+/* Plain text with inline $maths$ / \(...\) -> safe DocumentFragment (all non-math text stays text nodes). */
+export function inlineMathToFragment(text) {
+  const fragment = document.createDocumentFragment();
+  const source = String(text || '');
+  MATH_PATTERN.lastIndex = 0;
+  let cursor = 0;
+  for (const match of source.matchAll(MATH_PATTERN)) {
+    if (match.index > cursor) {
+      fragment.appendChild(document.createTextNode(source.slice(cursor, match.index)));
+    }
+    const formulaSource = match[1] ?? match[2] ?? match[3] ?? match[4] ?? '';
+    const formulaTemplate = document.createElement('template');
+    formulaTemplate.innerHTML = renderFormula(formulaSource, false);
+    fragment.appendChild(formulaTemplate.content);
+    cursor = match.index + match[0].length;
+  }
+  if (cursor < source.length) {
+    fragment.appendChild(document.createTextNode(source.slice(cursor)));
+  }
+  return fragment;
+}
+
 /* Markdown with $maths$ -> sanitized live DocumentFragment. */
 export function markdownToFragment(markdown) {
   const formulas = [];

@@ -41,6 +41,7 @@ the student deletes those explicitly.
 from __future__ import annotations
 
 import json
+import logging
 import re
 import shutil
 import threading
@@ -48,7 +49,7 @@ import time
 from pathlib import Path
 from typing import Optional
 
-from core import paths
+from core import files, paths
 
 LIBRARY_VERSION = 2
 LEGACY_NOTES_FILENAME = "TLDR.md"  # version 1 kept one notes file per chapter folder
@@ -177,8 +178,7 @@ def read_session(session_id: str) -> Optional[dict]:
 
 
 def write_session(record: dict) -> None:
-    paths.SESSIONS_DIR.mkdir(parents=True, exist_ok=True)
-    session_path(record["id"]).write_text(json.dumps(record, indent=2, ensure_ascii=False), encoding="utf-8")
+    files.write_json(session_path(record["id"]), record)
 
 
 def update_session(session_id: str, change) -> dict:
@@ -287,9 +287,7 @@ def _read_manifest() -> tuple[dict, bool]:
 def save_library(library: dict) -> None:
     paths.MATERIALS_DIR.mkdir(parents=True, exist_ok=True)
     library["version"] = LIBRARY_VERSION
-    temporary = library_file().with_suffix(".tmp")
-    temporary.write_text(json.dumps(library, indent=2, ensure_ascii=False), encoding="utf-8")
-    temporary.replace(library_file())
+    files.write_json(library_file(), library)
 
 
 def _all_concepts(library: dict):
@@ -308,13 +306,18 @@ def _filed_session_ids(library: dict) -> set[str]:
     return filed
 
 
-def _reconcile(library: dict) -> bool:
+def _reconcile(library: dict, rebuilding: bool = False) -> bool:
     """Drop entries whose session file is gone; file sessions the manifest does not know yet
     (lessons made before the manifest existed, or files copied in by hand). Returns True if changed."""
     on_disk = set(saved_session_ids())
     changed = False
 
+    filed_studies = set()
     for subject in library["subjects"]:
+        for identifier in subject["studies"]:
+            if identifier in filed_studies:
+                logging.warning("Study %s is filed more than once", identifier)
+            filed_studies.add(identifier)
         kept_studies = [session_id for session_id in subject["studies"] if session_id in on_disk]
         changed |= kept_studies != subject["studies"]
         subject["studies"] = kept_studies
@@ -334,12 +337,25 @@ def _reconcile(library: dict) -> bool:
     for session_id in sorted(on_disk - _filed_session_ids(library)):
         try:
             record = read_session(session_id) or {}
-        except (OSError, json.JSONDecodeError):
+        except (OSError, ValueError):
+            logging.warning("Cannot reconcile lesson %s", session_id)
             continue
         lecture = record.get("lecture") or {}
         subject_name = str(lecture.get("subject") or "General").strip()
         if record.get("kind") in STUDY_KINDS:
-            _find_or_add_subject(library, subject_name)["studies"].append(session_id)
+            subject_id = (record.get("scope") or {}).get("subject_id")
+            if subject_id:
+                try:
+                    destination = find_subject(library, subject_id)
+                except LibraryError:
+                    if not rebuilding:
+                        logging.warning("Study %s has a missing subject", session_id)
+                        continue
+                    # Rebuilding a lost manifest creates new IDs for every subject.
+                    destination = _find_or_add_subject(library, subject_name)
+            else:
+                destination = _find_or_add_subject(library, subject_name)
+            destination["studies"].append(session_id)
         else:
             chapter_name = lecture_chapter(lecture) or "Miscellaneous"
             concept_name = lecture_concept(lecture) or chapter_name
@@ -355,7 +371,7 @@ def _reconcile(library: dict) -> bool:
 def load_library() -> dict:
     with LIBRARY_LOCK:
         library, needs_saving = _read_manifest()
-        if _reconcile(library) or needs_saving:
+        if _reconcile(library, rebuilding=needs_saving) or needs_saving:
             save_library(library)
         return library
 
@@ -496,12 +512,14 @@ def file_lesson(session_id: str, subject_name: str, chapter_name: str, concept_n
                 "subject": subject["name"], "chapter": chapter["name"], "concept": concept["name"]}
 
 
-def file_study(session_id: str, subject_id: str) -> None:
+def save_study(record: dict) -> None:
+    """Resolve the destination after generation, before reconciliation can see the new file."""
     with LIBRARY_LOCK:
         library = load_library()
-        subject = find_subject(library, subject_id)
-        if session_id not in subject["studies"]:
-            subject["studies"].append(session_id)
+        subject = find_subject(library, record["scope"]["subject_id"])
+        record["lecture"]["subject"] = subject["name"]
+        write_session(record)
+        subject["studies"].append(record["id"])
         save_library(library)
 
 

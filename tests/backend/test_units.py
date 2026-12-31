@@ -36,6 +36,20 @@ class Finals(unittest.TestCase):
         finals.record_attempt(record, "practice", {"score": 5})
         self.assertEqual(finals.best_score(record), 2)
 
+    def test_practice_only_retires_the_point_that_was_checked(self):
+        record = {"finals": [{"id": "f1", "prompt": "Explain", "attempts": []}]}
+        missed = [{"point": "Ratio", "verdict": "partly"}, {"point": "Verdict", "verdict": "not"}]
+        first = finals.record_attempt(record, "First try", {"score": 3, "points": missed})
+        checked = first["time"] + 1
+        question = finals.current_final(record)
+        question["practice"] = [{"index": 1, "verdict": "met", "time": checked}]
+        points = finals.practice_summary(record)["points"]
+        self.assertEqual([point["success"] for point in points], [0, checked])
+        self.assertEqual(len(question["attempts"]), 1)
+        retry = finals.record_attempt(record, "Full explanation", {"score": 5, "points": []})
+        self.assertEqual(finals.practice_summary(record), {"points": [], "success": retry["time"]})
+        self.assertEqual(finals.best_score(record), 3)
+
     def test_answers_stay_hidden(self):
         final = {"id": "f1", "prompt": "Why?", "answer": "secret", "scheme": [{"point": "p", "marks": 1}], "attempts": []}
         public = finals.public_final(final)
@@ -570,6 +584,75 @@ class NameInChat(unittest.TestCase):
         self.assertEqual(self.note(["Hi!"], name=None), "")
 
 
+class ChatBursts(unittest.TestCase):
+    """Multi-bubble chat parsing and consecutive-role history merging (ai/agent.py)."""
+
+    def test_merge_consecutive_roles_joins_adjacent_same_speaker_turns(self):
+        from ai.agent import _merge_consecutive_roles
+        raw = [
+            {"role": "user", "content": "how much better does tea taste >:)"},
+            {"role": "assistant", "content": "what?"},
+            {"role": "assistant", "content": "of course it'd taste much much better"},
+            {"role": "assistant", "content": "are you teasing me right now"},
+            {"role": "user", "content": "maybe~"},
+        ]
+        self.assertEqual(_merge_consecutive_roles(raw), [
+            {"role": "user", "content": "how much better does tea taste >:)"},
+            {"role": "assistant", "content": "what?\nof course it'd taste much much better\nare you teasing me right now"},
+            {"role": "user", "content": "maybe~"},
+        ])
+
+    def test_parse_chat_bubbles_supports_multi_message_cap_and_legacy_reply(self):
+        from ai.agent import _parse_chat_bubbles
+        burst = _parse_chat_bubbles({
+            "messages": [
+                {"text": "what?", "expression": "flustered"},
+                {"text": "of course it'd taste much much better", "expression": "determined"},
+                {"text": "are you teasing me right now", "expression": "pouting"},
+                {"text": "fourth bubble should be dropped", "expression": "angry"},
+            ]
+        })
+        self.assertEqual(burst, [
+            {"text": "what?", "expression": "flustered"},
+            {"text": "of course it'd taste much much better", "expression": "determined"},
+            {"text": "are you teasing me right now", "expression": "pouting"},
+        ])
+        legacy = _parse_chat_bubbles({"reply": "Nice to meet you!", "expression": "waving"})
+        self.assertEqual(legacy, [{"text": "Nice to meet you!", "expression": "waving"}])
+
+
+class ToolActivityTracking(unittest.TestCase):
+    """Live tool/internet activity tracker (ai/activity.py) and GET /api/activity."""
+
+    def tearDown(self):
+        from ai import activity
+        activity.clear_activity()
+
+    def test_track_tool_reports_active_and_holds_briefly_after_completion(self):
+        from ai import activity
+        activity.clear_activity()
+        self.assertIsNone(activity.current_activity())
+        with activity.track_tool("web_search"):
+            running = activity.current_activity()
+            self.assertEqual(running["kind"], "web")
+            self.assertEqual(running["label"], "Looking it up…")
+        held = activity.current_activity()
+        self.assertIsNotNone(held)
+        self.assertEqual(held["kind"], "web")
+
+    def test_api_activity_endpoint_returns_active_state(self):
+        from fastapi.testclient import TestClient
+        from ai import activity
+        import server
+        activity.clear_activity()
+        client = TestClient(server.app, base_url="http://127.0.0.1:8000")
+        self.assertEqual(client.get("/api/activity").json(), {"active": None})
+        with activity.track_tool("calculate"):
+            response = client.get("/api/activity")
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.json()["active"]["kind"], "calc")
+
+
 class FactsOverTime(unittest.TestCase):
     """A fact saved with "tomorrow" is shown with the date it meant, and whether that is past (prompts.meant_day)."""
 
@@ -989,6 +1072,33 @@ class StudyFeatureEndpoints(unittest.TestCase):
         self._patch_render.stop()
         sandbox.stop(self.memory_dir)
 
+    def test_question_changes_during_grading(self):
+        from unittest.mock import patch
+        from routes import final_questions
+        from lessons import finals
+
+        legacy = {"final": {"prompt": "Older question"}}
+        self.assertEqual(finals.current_final(legacy.copy())["id"], finals.current_final(legacy.copy())["id"])
+        lesson = self.client.post("/api/lecture", json={"topic": "Heat engines"}).json()
+        endpoint = f"/api/sessions/{lesson['id']}/final"
+        original = self.client.post(endpoint, json={}).json()
+        submission = {"question_id": original["id"], "latest_id": original["id"], "answer": "My first answer"}
+        grade = final_questions.grade_answer
+
+        def change_question(*arguments):
+            self.client.post(endpoint, json={"fresh": True}).raise_for_status()
+            return grade(*arguments)
+
+        with patch.object(final_questions, "grade_answer", side_effect=change_question):
+            self.assertEqual(self.client.post(endpoint + "/grade", json=submission).status_code, 409)
+        self.assertEqual(self.client.post(endpoint + "/grade", json=submission).status_code, 409)
+        reopened = self.client.post(endpoint, json={"question_id": original["id"]}).json()
+        submission["latest_id"] = reopened["latest_id"]
+        self.assertTrue(self.client.post(endpoint + "/grade", json=submission).json()["scored"])
+        latest = self.client.post(endpoint, json={}).json()
+        self.assertEqual(latest["attempts"], [])
+        self.assertEqual(latest["history"][0]["attempts"][0]["answer"], submission["answer"])
+
     def test_card_maker_deduplicates_and_routes_work(self):
         from materials import card_maker
         first = card_maker.save_generated_cards("Physics", "Heat", [
@@ -1015,8 +1125,9 @@ class StudyFeatureEndpoints(unittest.TestCase):
         self.assertEqual(from_chapters.status_code, 200)
         self.assertGreaterEqual(from_chapters.json()["added"], 1)
 
-        self.client.post(f"/api/sessions/{session_id}/final", json={"fresh": False})
-        self.client.post(f"/api/sessions/{session_id}/final/grade", json={"answer": "The Carnot limit is 50%."})
+        question = self.client.post(f"/api/sessions/{session_id}/final", json={"fresh": False}).json()
+        self.client.post(f"/api/sessions/{session_id}/final/grade", json={"question_id": question["id"], "latest_id": question["latest_id"],
+                                                                          "answer": "The Carnot limit is 50%."})
         from_final = self.client.post("/api/anki/from-final", json={"session_id": session_id})
         self.assertEqual(from_final.status_code, 200)
         self.assertIn("name", from_final.json())
@@ -1203,6 +1314,20 @@ class StudyFeatureEndpoints(unittest.TestCase):
                                               ["7.1 RIP"], "slide text", whole_deck=False)
         self.assertNotIn("ONE comprehensive lecture", normal_prompt)
 
+    def test_voices_endpoint_lists_and_serves_barks(self):
+        response = self.client.get("/api/voices")
+        self.assertEqual(response.status_code, 200)
+        voices = response.json()
+        for expression in ("concerned", "flustered", "happy", "pointing", "pouting", "relaxed", "smug", "thinking",
+                           "casual", "chalk", "determined", "waving", "ohayo", "konnichiwa", "konbanwa", "net_san_desu",
+                           "ne", "desho", "yokatta"):
+            self.assertIn(expression, voices)
+            self.assertTrue(voices[expression])
+        first_clip = voices["happy"][0]
+        audio_response = self.client.get(f"/voices/{first_clip}")
+        self.assertEqual(audio_response.status_code, 200)
+        self.assertGreater(len(audio_response.content), 100)
+
     def test_chat_retries_on_whitespace_json_mode_response(self):
         from types import SimpleNamespace
         from unittest import mock
@@ -1305,6 +1430,297 @@ class PhaseOneSecurityGuards(unittest.TestCase):
             stored_goal = tools.student_profile()["goal"]["value"]
             self.assertNotIn("\n", stored_goal)
             self.assertNotIn(">>>", stored_goal)
+
+
+class GeminiTranslation(unittest.TestCase):
+    """gemini_messages.py: OpenAI-format conversation <-> Google Gemini v1beta REST API (offline)."""
+
+    def setUp(self):
+        from ai import gemini_messages
+        self.translator = gemini_messages
+
+    def test_conversation_preserves_thought_signature_and_maps_tool_responses(self):
+        thought_part = {"thought": True, "text": "Checking arithmetic first."}
+        signed_call = {
+            "thoughtSignature": "opaque-sig-123==",
+            "functionCall": {"id": "fc_99", "name": "calculate", "args": {"lines": ["2 + 2"]}},
+        }
+        messages = [
+            {"role": "system", "content": "You are Net-san."},
+            {"role": "user", "content": "What is 2+2?"},
+            {
+                "role": "assistant",
+                "content": "",
+                "provider_blocks": [thought_part, signed_call],
+                "tool_calls": [
+                    {"id": "fc_99", "type": "function", "function": {"name": "calculate", "arguments": '{"lines": ["2 + 2"]}'}},
+                ],
+            },
+            {"role": "tool", "tool_call_id": "fc_99", "content": "2 + 2 = 4"},
+            {"role": "assistant", "content": "It is 4!"},
+            {"role": "user", "content": [
+                {"type": "text", "text": "Look at this board"},
+                {"type": "image_url", "image_url": {"url": "data:image/png;base64,iVBORw0KGgo="}},
+            ]},
+        ]
+        system_text, contents = self.translator.convert_messages(messages)
+        self.assertEqual(system_text, "You are Net-san.")
+        self.assertEqual([turn["role"] for turn in contents], ["user", "model", "user", "model", "user"])
+        self.assertEqual(contents[1]["parts"], [thought_part, signed_call])
+        self.assertEqual(
+            contents[2]["parts"],
+            [{"functionResponse": {"name": "calculate", "id": "fc_99", "response": {"result": "2 + 2 = 4"}}}],
+        )
+        self.assertEqual(
+            contents[4]["parts"],
+            [{"text": "Look at this board"}, {"inlineData": {"mimeType": "image/png", "data": "iVBORw0KGgo="}}],
+        )
+
+    def test_parallel_tool_results_merge_into_one_user_turn(self):
+        messages = [
+            {"role": "user", "content": "Check both"},
+            {
+                "role": "assistant",
+                "content": "",
+                "tool_calls": [
+                    {"id": "call_a", "type": "function", "function": {"name": "calculate", "arguments": '{"lines": ["1+1"]}'}},
+                    {"id": "call_b", "type": "function", "function": {"name": "list_materials", "arguments": "{}"}},
+                ],
+            },
+            {"role": "tool", "tool_call_id": "call_a", "content": "1+1 = 2"},
+            {"role": "tool", "tool_call_id": "call_b", "content": "No files."},
+        ]
+        _, contents = self.translator.convert_messages(messages)
+        self.assertEqual(len(contents), 3)
+        self.assertEqual(contents[2]["role"], "user")
+        self.assertEqual(
+            [part["functionResponse"]["name"] for part in contents[2]["parts"]],
+            ["calculate", "list_materials"],
+        )
+        self.assertNotIn("id", contents[2]["parts"][0]["functionResponse"])
+
+    def test_convert_tools_sanitizes_schemas_and_omits_empty_parameters(self):
+        from ai import tools
+        converted = self.translator.convert_tools(tools.TOOLS)
+        declarations = {item["name"]: item for item in converted[0]["functionDeclarations"]}
+        self.assertNotIn("parameters", declarations["list_materials"])
+        self.assertIn("parameters", declarations["calculate"])
+        self.assertEqual(declarations["calculate"]["parameters"]["required"], ["lines"])
+
+        noisy_tool = [{
+            "type": "function",
+            "function": {
+                "name": "custom_fn",
+                "description": "Test schema cleanup",
+                "parameters": {
+                    "$schema": "http://json-schema.org/draft-07/schema#",
+                    "type": "object",
+                    "additionalProperties": False,
+                    "properties": {
+                        "note": {"type": ["string", "null"], "default": "", "title": "Note"},
+                    },
+                    "required": [],
+                },
+            },
+        }]
+        cleaned = self.translator.convert_tools(noisy_tool)[0]["functionDeclarations"][0]["parameters"]
+        self.assertNotIn("additionalProperties", cleaned)
+        self.assertNotIn("$schema", cleaned)
+        self.assertNotIn("required", cleaned)
+        self.assertEqual(cleaned["properties"]["note"], {"type": "string", "nullable": True})
+
+    def test_thinking_config_and_json_mode_across_gemini_generations(self):
+        from ai import tools
+        user_only = [{"role": "user", "content": "Reply with just: ok"}]
+
+        gemini4 = {"model": "gemini-4-hydrogen", "max_tokens": 8192, "reasoning_effort": "high", "thinking": False}
+        helper_req = self.translator.build_request(gemini4, user_only, None, json_mode=True, max_tokens=16, thinking=False)
+        self.assertEqual(helper_req["generationConfig"]["thinkingConfig"], {"thinkingLevel": "low"})
+        self.assertEqual(helper_req["generationConfig"]["maxOutputTokens"], self.translator.MIN_HELPER_THINKING_TOKENS)
+        self.assertEqual(helper_req["generationConfig"]["responseMimeType"], "application/json")
+
+        lesson_req = self.translator.build_request(gemini4, user_only, tools.CALCULATOR_ONLY, json_mode=True, max_tokens=None)
+        self.assertEqual(lesson_req["generationConfig"]["thinkingConfig"], {"thinkingLevel": "high"})
+        self.assertEqual(lesson_req["generationConfig"]["maxOutputTokens"], self.translator.THINKING_MIN_MAX_TOKENS)
+        self.assertNotIn("responseMimeType", lesson_req["generationConfig"])  # never mixed with tools
+
+        flash25_off = {"model": "gemini-2.5-flash", "max_tokens": 8192, "reasoning_effort": "", "thinking": False}
+        flash_req = self.translator.build_request(flash25_off, user_only, None, max_tokens=100)
+        self.assertEqual(flash_req["generationConfig"]["thinkingConfig"], {"thinkingBudget": 0})
+        self.assertEqual(flash_req["generationConfig"]["maxOutputTokens"], 100)
+
+        pro25 = {"model": "gemini-2.5-pro", "max_tokens": 8192, "reasoning_effort": "", "thinking": False}
+        pro_helper = self.translator.build_request(pro25, user_only, None, max_tokens=16, thinking=False)
+        self.assertEqual(pro_helper["generationConfig"]["thinkingConfig"], {"thinkingBudget": self.translator.GEMINI_25_PRO_MIN_BUDGET})
+        self.assertEqual(pro_helper["generationConfig"]["maxOutputTokens"], self.translator.MIN_HELPER_THINKING_TOKENS)
+
+        legacy20 = {"model": "gemini-2.0-flash", "max_tokens": 4096, "reasoning_effort": "high", "thinking": True}
+        legacy_req = self.translator.build_request(legacy20, user_only, None)
+        self.assertNotIn("thinkingConfig", legacy_req["generationConfig"])
+        self.assertEqual(legacy_req["generationConfig"]["maxOutputTokens"], 4096)
+
+    def test_call_parses_thoughts_tool_calls_usage_and_errors(self):
+        import importlib.util
+        import json
+        import tempfile
+        from pathlib import Path
+        from unittest import mock
+        from ai import usage_log
+        from core import paths
+
+        # Fresh copy: test_scenario's FakeModel replaces gemini_messages.call in the same process.
+        spec = importlib.util.spec_from_file_location("gemini_messages_unpatched", self.translator.__file__)
+        unpatched = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(unpatched)
+
+        class FakeResponse:
+            def __init__(self, status_code: int, payload: dict):
+                self.status_code = status_code
+                self._payload = payload
+                self.text = json.dumps(payload)
+
+            def json(self):
+                return self._payload
+
+        captured = {}
+
+        class FakeClient:
+            def post(self, url, json=None):
+                captured["url"] = url
+                captured["body"] = json
+                return FakeResponse(200, {
+                    "candidates": [{
+                        "finishReason": "STOP",
+                        "content": {
+                            "role": "model",
+                            "parts": [
+                                {"thought": True, "text": "Internal reasoning"},
+                                {"thoughtSignature": "sig-xyz", "functionCall": {"name": "calculate", "args": {"lines": ["3*3"]}}},
+                                {"text": "Let me calculate that."},
+                            ],
+                        },
+                    }],
+                    "usageMetadata": {
+                        "promptTokenCount": 1200,
+                        "cachedContentTokenCount": 400,
+                        "candidatesTokenCount": 60,
+                        "thoughtsTokenCount": 240,
+                    },
+                })
+
+        temp_dir = Path(tempfile.mkdtemp(prefix="teachme-gemini-usage-"))
+        usage_file = temp_dir / "usage.jsonl"
+        settings = {"api_key": "AIzaSecretTestKey", "model": "models/gemini-4-hydrogen", "max_tokens": 8192, "reasoning_effort": "", "thinking": False}
+        with mock.patch.object(unpatched, "make_client", return_value=FakeClient()), \
+             mock.patch.object(paths, "USAGE_FILE", usage_file):
+            message, finish_reason = unpatched.call(settings, [{"role": "user", "content": "3*3?"}], None)
+
+        self.assertEqual(captured["url"], "https://generativelanguage.googleapis.com/v1beta/models/gemini-4-hydrogen:generateContent")
+        self.assertNotIn("AIzaSecretTestKey", captured["url"])
+        self.assertEqual(finish_reason, "tool_calls")
+        self.assertEqual(message.content, "Let me calculate that.")
+        self.assertEqual(len(message.tool_calls), 1)
+        self.assertEqual(message.tool_calls[0].function.name, "calculate")
+        self.assertEqual(message.provider_blocks[1]["thoughtSignature"], "sig-xyz")
+
+        logged = json.loads(usage_file.read_text(encoding="utf-8").splitlines()[0])
+        self.assertEqual(logged["provider"], "gemini")
+        self.assertEqual(logged["model"], "gemini-4-hydrogen")
+        self.assertEqual(logged["input"], 1200)
+        self.assertEqual(logged["output"], 300)  # 60 candidates + 240 thoughts
+        self.assertEqual(logged["cache_hit"], 400)
+        self.assertEqual(logged["reasoning"], 240)
+        with mock.patch.object(paths, "USAGE_FILE", usage_file):
+            summary = usage_log.summarize_usage(days=7)
+        self.assertIsNotNone(summary["all_time"]["estimated_usd"])
+
+        class ErrorClient:
+            def post(self, url, json=None):
+                return FakeResponse(400, {"error": {"message": "Image input not supported for this model"}})
+
+        with mock.patch.object(unpatched, "make_client", return_value=ErrorClient()):
+            with self.assertRaises(unpatched.GeminiAPIError) as context:
+                unpatched.call(settings, [{"role": "user", "content": "hi"}], None)
+        self.assertEqual(context.exception.status_code, 400)
+        self.assertIn("Image input not supported", str(context.exception))
+
+    def test_list_models_filters_and_paginates(self):
+        from unittest import mock
+
+        class FakeResponse:
+            def __init__(self, payload: dict):
+                self.status_code = 200
+                self._payload = payload
+                self.text = ""
+
+            def json(self):
+                return self._payload
+
+        pages = [
+            FakeResponse({
+                "models": [
+                    {"name": "models/gemini-4-hydrogen", "displayName": "Gemini 4 Hydrogen", "supportedGenerationMethods": ["generateContent"]},
+                    {"name": "models/gemini-embedding-001", "displayName": "Embedding", "supportedGenerationMethods": ["embedContent"]},
+                    {"name": "models/gemini-2.5-flash-preview-tts", "displayName": "TTS", "supportedGenerationMethods": ["generateContent"]},
+                ],
+                "nextPageToken": "page-2",
+            }),
+            FakeResponse({
+                "models": [
+                    {"name": "models/gemini-2.5-flash", "displayName": "Gemini 2.5 Flash", "supportedGenerationMethods": ["generateContent"]},
+                    {"name": "models/gemini-4-live", "displayName": "Gemini 4 Live", "supportedGenerationMethods": ["generateContent"]},
+                ],
+            }),
+        ]
+
+        class FakeHttpxClient:
+            def __init__(self, **kwargs):
+                self.headers = kwargs.get("headers") or {}
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, exc_type, exc_val, exc_tb):
+                return False
+
+            def get(self, url, params=None):
+                return pages.pop(0)
+
+        with mock.patch.object(self.translator.httpx, "Client", FakeHttpxClient):
+            models = self.translator.list_models("AIza-test-key")
+        self.assertEqual(
+            models,
+            [
+                {"id": "gemini-2.5-flash", "name": "Gemini 2.5 Flash"},
+                {"id": "gemini-4-hydrogen", "name": "Gemini 4 Hydrogen"},
+            ],
+        )
+
+    def test_save_config_and_public_config_for_gemini(self):
+        import importlib.util
+        import os
+        import tempfile
+        from pathlib import Path
+        from unittest import mock
+        from ai import llm as installed_llm
+        from core import paths
+
+        # Fresh copy: test_scenario's FakeModel replaces llm.current/key_for/model_for in this process.
+        spec = importlib.util.spec_from_file_location("llm_unpatched", installed_llm.__file__)
+        unpatched_llm = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(unpatched_llm)
+
+        temp_dir = Path(tempfile.mkdtemp(prefix="teachme-gemini-cfg-"))
+        env_file = temp_dir / ".env.secret"
+        with mock.patch.object(paths, "ENV_FILE", env_file), mock.patch.dict(os.environ, {}, clear=False):
+            unpatched_llm.save_config("gemini", api_key="AIzaTestKey123456", model="gemini-4-hydrogen")
+            config = unpatched_llm.public_config()
+            self.assertEqual(config["provider"], "gemini")
+            self.assertEqual(config["model"], "gemini-4-hydrogen")
+            gemini_entry = next(item for item in config["providers"] if item["id"] == "gemini")
+            self.assertEqual(gemini_entry["key_hint"], "…3456")
+            self.assertEqual(gemini_entry["model"], "gemini-4-hydrogen")
+
 
 class DeclarativeDiagrams(unittest.TestCase):
     """lesson_pipeline & illustrator support for mermaid, packet, vega-lite, and plot steps."""

@@ -49,6 +49,16 @@
   .hero .sbox {
     display: none;
   }
+  .tutor-launch {
+    grid-template-columns: 1fr;
+  }
+  .tutor-landing-sprite {
+    display: none;
+  }
+  .tutor-split {
+    grid-template-columns: 1fr;
+    overflow-y: auto;
+  }
 }
 
 @media(max-width:760px) {

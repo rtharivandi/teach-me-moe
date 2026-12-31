@@ -6,6 +6,7 @@ import { hydrateIcons } from './icons.js';
 import { refreshHistory, updateNav } from './lesson.js';
 import { loadLines } from './lines.js';
 import { route } from './router.js';
+import { loadVoices, playStartupGreeting } from './sounds.js';
 import { state, store } from './state.js';
 import { bubbleLine, preloadDrawings, say, setSprite } from './ui.js';
 import { api } from './util.js';
@@ -65,7 +66,10 @@ function initThemeToggle() {
 }
 
 async function start() {
+  /* start the greeting immediately on load (no wait behind /api/voices, sprites, or lines) */
   initThemeToggle();
+  playStartupGreeting();
+  loadVoices();
   hydrateIcons();
   addSparkles();
   try {
@@ -79,6 +83,12 @@ async function start() {
   welcome();
   updateNav();
   await refreshHistory();
+  if (location.hash === '#/lesson') {
+    const pending = await api('/api/generations').catch(() => []);
+    if (pending.length && location.hash === '#/lesson' && !state.loading) {
+      history.replaceState(null, '', '#/home');
+    }
+  }
   await route();
   greetAfterDaysAway();
   /* fetch every expression's first drawing in the background, so switching never flashes */

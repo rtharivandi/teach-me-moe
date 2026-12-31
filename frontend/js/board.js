@@ -1,6 +1,7 @@
 /* board.js — the blackboard of a lesson: one block per step (a formula, a drawing, Markdown or a live
    engine), built up step by step. Moving forward on the same page only appends, so engines already on
    the board keep running with the student's settings. */
+import { attachBoardTools, highlightBoard, resetBoardTools } from './board-tools.js';
 import { DIAGRAM_FORMATS, renderDiagram } from './diagrams.js';
 import { mountEngine } from './engines.js';
 import { engineOptions } from './questions.js';
@@ -157,28 +158,22 @@ export function paintBoard(lastIndex, animateLast) {
     boardStepIds.every((stepId, position) => wantedIds[position] === stepId) &&
     board.querySelectorAll(':scope > .item').length === boardStepIds.length;
   if (!onlyAppending) {
+    resetBoardTools();
     board.innerHTML = '';
     boardStepIds = [];
   }
   wantedIndexes.slice(boardStepIds.length).forEach((index) => {
     const item = renderItem(state.steps[index]);
     if (!(animateLast && index === lastIndex)) item.style.animation = 'none';
-    const image = item.querySelector('img');
-    if (image && !image.complete) {
-      image.addEventListener('load', () => {
-        board.scrollTop = board.scrollHeight;
-      });
-    }
+    attachBoardTools(item, state.steps[index]);
     board.appendChild(item);
   });
   boardStepIds = wantedIds;
-  board.scrollTop = board.scrollHeight;
-  requestAnimationFrame(() => {
-    board.scrollTop = board.scrollHeight;
-  });
+  highlightBoard(state.steps[lastIndex]);
 }
 
 /* Step ids repeat across lessons ("1.0"...), so a new lesson must never append to the old board. */
 export function clearBoardMemory() {
+  resetBoardTools();
   boardStepIds = [];
 }

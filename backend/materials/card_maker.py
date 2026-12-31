@@ -14,7 +14,7 @@ from typing import Optional
 
 from ai import llm
 from ai.agent import parse_json
-from core import paths
+from core import files, paths
 from core.prompt_text import prompt_text
 
 MAX_SOURCE_CHARACTERS = 9000
@@ -105,7 +105,7 @@ def save_generated_cards(subject: str, deck_label: str, cards: list[dict]) -> di
         existing_path, record = _find_subject_deck(subject_name)
         now_ms = int(time.time() * 1000)
         if record is None:
-            set_id = str(now_ms)
+            set_id = files.new_identifier(paths.ANKI_DIR)
             existing_path = paths.ANKI_DIR / f"{set_id}.json"
             record = {
                 "id": set_id,

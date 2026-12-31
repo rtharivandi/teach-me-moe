@@ -4,7 +4,7 @@
 import { icon, setLabelWithIcon } from './icons.js';
 import { generateSession } from './lesson.js';
 import { applyLibrary, buildConceptLesson, chapterPicker, complain, loadLibrary, makeRenamable } from './library.js';
-import { state } from './state.js';
+import { state, store } from './state.js';
 import { ask, bubble, formDialog } from './ui.js';
 import { markdownToFragment } from './render.js';
 import { $, api, element, nav, post } from './util.js';
@@ -160,6 +160,13 @@ function lessonLinks(concept) {
     link.href = '#/lesson/' + lesson.id;
     if (lesson.best) link.appendChild(element('span', 'bst', ' ★' + lesson.best));
     links.appendChild(link);
+    const seen = new Set(store.get('seen:' + lesson.id, []));
+    for (const [stepId, label] of Object.entries(store.get('pins:' + lesson.id, {}))) {
+      if (!seen.has(stepId)) continue;
+      const pin = element('a', 'note-pin', '★ ' + label);
+      pin.href = link.href + '/step/' + encodeURIComponent(stepId);
+      links.append(pin);
+    }
   });
   return links;
 }

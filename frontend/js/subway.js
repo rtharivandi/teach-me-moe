@@ -65,6 +65,7 @@ export function renderSubway(container, steps, currentIndex, isVisited, onJump) 
     listed.add(answer);
     const anchorIndex = indexOfId.get(step._after);
     if (anchorIndex === undefined || !columnOf.has(anchorIndex)) return;
+    if (!isVisited(anchorIndex) && !isVisited(index)) return;
     if (!foldedAt.has(anchorIndex)) foldedAt.set(anchorIndex, []);
     foldedAt.get(anchorIndex).push({ index, title: step._pageTitle });
   });

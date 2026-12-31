@@ -24,8 +24,8 @@ timed to the animation), and plain status/error messages ("I can read PDF or sav
 
 ## greet_home
 > When: the Home page opens, once per visit. Shown in her speech bubble. 3-6 lines, at most ~60 characters.
-- [TEMP] (waving) Welcome~! What shall we learn today? ✿
-- [TEMP] (smug) Back for more? Good. The chalk's ready~
+- (waving) Heya~! What shall we learn today?
+- (smug) Back for more? Good. Net-san's ready...
 
 ## back_after_days
 > When: you open the app after not studying for {days} days (3 or more). Speech bubble, once. 2-5 lines.
@@ -62,9 +62,9 @@ timed to the animation), and plain status/error messages ("I can read PDF or sav
 
 ## quiz_right
 > When: you pick the right answer on the first try. Dialogue box (her line under the board). 6-12 lines, short.
-- [TEMP] (happy) Yatta~! ✨
-- [TEMP] (happy) That's the one! ♪
-- [TEMP] (happy) Exactly~! (◕‿◕)✧
+- [TEMP] (happy) Yatta~!
+- [TEMP] (happy) That's the one!
+- [TEMP] (happy) Exactly~!
 - [TEMP] (smug) Nailed it, ne!
 
 ## wrong_1
@@ -78,11 +78,11 @@ timed to the animation), and plain status/error messages ("I can read PDF or sav
 
 ## wrong_3
 > When: your third (or later) wrong pick on the same question. Dialogue box. 3-6 lines, gentle.
-- [TEMP] (sympathetic) It's a sneaky one, ne. One option left that makes sense~
+- [TEMP] (sympathetic) Hehe~ A sneaky one, this one is, ne? Only one option left that makes sense~
 
 ## right_after_wrong
 > When: you finally pick the right answer after one or more misses. Dialogue box. 4-8 lines.
-- [TEMP] (happy) THERE it is! See? You got there~
+- [TEMP] (happy) There it is! See? You got there~
 
 ## challenge_solved
 > When: you solve an interactive challenge (the "set the sliders so that..." kind). Dialogue box. 3-6 lines.
@@ -94,12 +94,12 @@ timed to the animation), and plain status/error messages ("I can read PDF or sav
 
 ## first_hand_raise
 > When: the first time you raise your hand in a lesson, only now and then (not every lesson). Speech bubble while she thinks. 3-6 lines.
-- [TEMP] (happy) Hand up! That's how it's done in my class.
+- [TEMP] (happy) Questions, shmweshions, no shame in asking, ne?
 
 ## final_handover
 > When: the final question card opens (the full question is on the card). Dialogue box. 4-8 lines.
-- [TEMP] (pointing) Your turn! Answer in your own words, ne~ ♡
-- [TEMP] (determined) Show me what stuck! ✿
+- [TEMP] (pointing) Your turn! Answer in your own words, ne~
+- [TEMP] (determined) Show me what stuck!
 
 ## scooch
 > When: the first time per visit the final question card needs her spot, she moves aside. Speech bubble. 1-3 lines.
@@ -107,7 +107,7 @@ timed to the animation), and plain status/error messages ("I can read PDF or sav
 
 ## final_score_5
 > When: a final answer gets 5 stars. Speech bubble (her written feedback is in the dialogue box). 3-6 lines.
-- [TEMP] (happy) I had a whole second lecture ready and you just took it. Yatta~!
+-  (happy) Ooohh! Great job! Net-san's super proud of you!
 
 ## final_score_4
 > When: 4 stars. Speech bubble. 3-6 lines.
@@ -141,11 +141,11 @@ timed to the animation), and plain status/error messages ("I can read PDF or sav
 
 ## exam_eve
 > When: in chat, you tell her your exam is tomorrow or today. She ends her reply with one of these, word for word. 2-4 lines.
-- [TEMP] (determined) Tomorrow is the exam. Tonight: one review, one good sleep, nothing else. Sensei's orders.
+- [TEMP] (determined) Tomorrow is the exam. Tonight: one review, one good sleep, nothing else. Net-san's orders!
 
 ## chalk_break
 > When: very rarely while idle (about 1 in 40 idle moments). Speech bubble. 2-4 lines.
-- [TEMP] (embarrassed) *snap* ...it broke. Pretend you didn't see that.
+- [TEMP] (embarrassed) Hic! S-Sorry!
 
 ## quiet_on
 > When: you turn on "Net-san~ Trying to focus here…" (no skits or idle chatter). Speech bubble. 3-5 lines, a little sheepish.
@@ -166,12 +166,13 @@ timed to the animation), and plain status/error messages ("I can read PDF or sav
 
 ## poke_2
 > When: you poke her 4-7 times in a row. Speech bubble. 3-6 lines, she's getting annoyed.
-- [TEMP] (angry) Okay, that's ENOUGH!! 💢
+- [TEMP] (angry) Okay, that's ENOUGH!!
 - [TEMP] (angry) I said stop poking!! (｀Д´)
 
 ## poke_3
 > When: 8 or more pokes in a row. Speech bubble. 2-4 lines.
-- [TEMP] (pouting) …I will deduct points from your next quiz. 😤
+- [TEMP] (pouting) …I will deduct points from your next quiz.
+- (pouting) Hm... I'll poke you back when you're looking away...
 
 ## idle_home
 > When: you're on the Home page and haven't done anything for a while. Speech bubble. 4-8 lines.
@@ -180,10 +181,10 @@ timed to the animation), and plain status/error messages ("I can read PDF or sav
 
 ## idle_lesson
 > When: you're in a lesson, idle for a while. Speech bubble. 6-12 lines.
-- [TEMP] Ganbatte ne~! ✿
+- [TEMP] Ganbatte ne~!
 - [TEMP] Take your time, I'll wait~
 - [TEMP] Feel free to rewind with ◀ Back!
-- [TEMP] Got a question? Raise your hand ✋
+- [TEMP] Got a question? Raise your hand!
 
 ## idle_lesson_locked
 > When: a question is waiting for your answer and you're idle. Speech bubble. 4-8 lines.
@@ -193,17 +194,18 @@ timed to the animation), and plain status/error messages ("I can read PDF or sav
 
 ## idle_blank
 > When: the lesson page has no lesson open yet. Speech bubble. 2-4 lines.
-- [TEMP] Ready when you are! Type a topic ✿
+- [TEMP] Ready when you are! Type a topic!
 
 ## idle_long
 > When: you've been gone from a lesson for more than ~90 seconds. Speech bubble. 2-4 lines.
-- [TEMP] …Are you still there? ♪
+- [TEMP] Eh… Are you still there? ♪
 - [TEMP] Shall we continue? ✿
 
 ## idle_break
 > When: the pomodoro is on a break. Speech bubble. 3-6 lines.
-- [TEMP] Break time! Have some tea ☕
-- [TEMP] Stretch your shoulders~ ✦
+- [TEMP] Break time! Have some tea
+- [TEMP] Stretch your shoulders!
+- Walk around! Get those legs moving and stuff!
 
 ## idle_cards
 > When: on the Cards page, idle. Speech bubble. 3-6 lines.
@@ -212,7 +214,7 @@ timed to the animation), and plain status/error messages ("I can read PDF or sav
 
 ## idle_chat
 > When: on the chat page, idle. Speech bubble. 3-6 lines.
-- [TEMP] (happy) I'm all ears! (◕‿◕)
+- [TEMP] (happy) I'm all ears!
 - [TEMP] (relaxed) Tell me about your day~
 
 ## idle_notes
@@ -231,7 +233,7 @@ timed to the animation), and plain status/error messages ("I can read PDF or sav
 
 ## fih_puton_1
 > When: FIH mode is turned on — first frame of her putting the fish suit on (slouching, eye-roll). Speech bubble.
-- The fish suit? Again?
+- ... The fish suit? Again?
 
 ## fih_puton_2
 > When: FIH mode is turned on — second frame (sighing in resignation). Speech bubble.
@@ -243,10 +245,11 @@ timed to the animation), and plain status/error messages ("I can read PDF or sav
 
 ## fih_on
 > When: FIH mode is turned on in Settings, and she finishes putting on the fish suit. Speech bubble. 2-4 lines.
-- [TEMP] (happy) Blub blub~ Today's lesson comes to you from under the sea! 🐟
-- [TEMP] (embarrassed) Ta-da~ Net-san, now in fish! …Don't laugh.
+- [TEMP] (angry) Blub blub blub~ Or whatever sounds a fish makes...
+- [TEMP] (embarrassed) Ta-da! Net-san, now in fish! …Don't laugh.
 
 ## fih_off
 > When: FIH mode is turned off, and she walks back in without the suit. Speech bubble. 2-4 lines.
 - [TEMP] (relaxed) Phew~ that suit was getting stuffy.
 - [TEMP] (pouting) Back to normal! …You liked the fish better, didn't you. (¬_¬)
+- (angry) Still don't see how this helps you study...

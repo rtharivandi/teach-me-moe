@@ -22,7 +22,9 @@ export async function api(url, options) {
   if (!response.ok) {
     const detail = data && data.detail;
     const message = typeof detail === 'string' ? detail : JSON.stringify(detail);
-    throw new Error(message || response.statusText);
+    const error = new Error(message || response.statusText);
+    error.status = response.status;
+    throw error;
   }
   return data;
 }
@@ -83,6 +85,7 @@ export async function postStream(url, body, onProgress) {
       onProgress(payload);
     } else if (payload.type === 'done') {
       finalRecord = payload.record;
+      if (payload.generation) finalRecord.generationId = payload.generation;
     } else if (payload.type === 'error') {
       streamError = new Error(payload.message || 'Generation failed.');
     }

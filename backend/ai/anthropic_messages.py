@@ -34,6 +34,7 @@ from types import SimpleNamespace
 
 import anthropic
 
+from ai import activity
 from ai import usage_log
 from internet import web_lookup
 
@@ -242,13 +243,34 @@ def call(settings: dict, messages: list, tools: list | None, max_tokens: int | N
     return _reply(blocks, response.stop_reason, getattr(response, "stop_details", None))
 
 
+def _consume_stream(stream):
+    """Drains an Anthropic stream while reporting server-side web_search / web_fetch tool activity."""
+    active_token = None
+    try:
+        for event in stream:
+            event_type = getattr(event, "type", "")
+            if event_type == "content_block_start":
+                block = getattr(event, "content_block", None)
+                if getattr(block, "type", "") == "server_tool_use":
+                    tool_name = str(getattr(block, "name", "") or "web_search")
+                    kind, label = activity.TOOL_ACTIVITIES.get(tool_name, ("web", "Looking it up…"))
+                    activity.end_activity(active_token)
+                    active_token = activity.start_activity(kind, label, tool=tool_name)
+            elif event_type == "content_block_stop" and active_token is not None:
+                activity.end_activity(active_token)
+                active_token = None
+        return stream.get_final_message()
+    finally:
+        activity.end_activity(active_token)
+
+
 def _stream(client, request: dict, model: str):
     """One streamed request (streamed, so long lessons never run into the HTTP timeout)."""
     if model in MODELS_WITH_FALLBACKS:
         with client.beta.messages.stream(**request, betas=[FALLBACK_BETA], fallbacks="default") as stream:
-            return stream.get_final_message()
+            return _consume_stream(stream)
     with client.messages.stream(**request) as stream:
-        return stream.get_final_message()
+        return _consume_stream(stream)
 
 
 def list_models(api_key: str) -> list:

@@ -429,6 +429,56 @@
 }
 
 /* ---------- Lesson view (chalkboard stays classic dark green!) ---------- */
+:root[data-theme="dark"] #board {
+  /* Restore bright chalk yellow inside the green chalkboard so headings, bullets, code pills,
+     table headers, and engine-fixing messages stay high-contrast against dark green. */
+  --butter: #ffe58a;
+}
+
+:root[data-theme="dark"] #ptitle {
+  text-shadow: 0 2px 0 #17101f;
+}
+
+:root[data-theme="dark"] #subway .pagegap {
+  stroke: rgba(246,237,247,.38);
+}
+
+:root[data-theme="dark"] #subway .dot {
+  fill: #2e223a;
+  stroke: #9b7bb8;
+}
+
+:root[data-theme="dark"] #subway .dot.done {
+  fill: var(--rose);
+  stroke: var(--rose);
+}
+
+:root[data-theme="dark"] #subway .dot.here {
+  fill: #ffe58a;
+}
+
+:root[data-theme="dark"] #prepare {
+  background: radial-gradient(circle at 32% 46%,rgba(78,56,102,.76) 0,rgba(46,34,58,.48) 48%,transparent 76%);
+}
+
+:root[data-theme="dark"] .prepsprite {
+  filter: drop-shadow(0 10px 22px rgba(10,6,18,.48));
+}
+
+:root[data-theme="dark"] #preptitle {
+  color: #ff9bc0;
+  text-shadow: 0 2px 0 #17101f;
+}
+
+:root[data-theme="dark"] #preptopic {
+  color: var(--ink);
+}
+
+:root[data-theme="dark"] #prepstep,
+:root[data-theme="dark"] #preptime {
+  color: #d7c4e3;
+}
+
 :root[data-theme="dark"] #msg {
   background: rgba(46,34,58,.96);
   color: var(--ink);
@@ -455,6 +505,7 @@
   background: rgba(44,32,56,.97);
   color: var(--ink);
   border-color: #5a4373;
+  box-shadow: var(--sh-card);
 }
 
 :root[data-theme="dark"] #qopts button {
@@ -468,10 +519,115 @@
   border-color: #f06d9f;
 }
 
+:root[data-theme="dark"] #ftag {
+  background: rgba(255,229,138,.18);
+  color: #ffe58a;
+  border: 1px solid rgba(255,229,138,.42);
+}
+
+:root[data-theme="dark"] #fin {
+  background: #23192e;
+  color: var(--ink);
+  border-color: #5a4373;
+}
+
+:root[data-theme="dark"] #fin::placeholder {
+  color: #9e88b0;
+}
+
+:root[data-theme="dark"] #fin:focus {
+  border-color: #f06d9f;
+  box-shadow: 0 0 0 4px rgba(240,109,159,.24);
+}
+
+:root[data-theme="dark"] #fcard .fact {
+  background: linear-gradient(rgba(44,32,56,0),rgba(44,32,56,.98) 32%);
+}
+
+:root[data-theme="dark"] #fmsg {
+  color: #ff9bc0;
+}
+
 :root[data-theme="dark"] #fhistory .fentry,
 :root[data-theme="dark"] #fres {
-  background: #251b30;
+  background: transparent;
   border-color: #4c395f;
+}
+
+:root[data-theme="dark"] #fres .scorerow {
+  background: #2e223a;
+  border-bottom: 2px dashed #5a4373;
+}
+
+:root[data-theme="dark"] #fres .scorerow .stars,
+:root[data-theme="dark"] #fres .score,
+:root[data-theme="dark"] #tcard .tscore {
+  color: #ffd966;
+  text-shadow: 0 2px 0 #17101f;
+}
+
+:root[data-theme="dark"] #fres .scorerow .marks {
+  color: var(--ink);
+}
+
+:root[data-theme="dark"] #fres .scorerow .practice {
+  color: var(--ink-2);
+}
+
+:root[data-theme="dark"] #fres .point.met,
+:root[data-theme="dark"] #fhistory .point.met,
+:root[data-theme="dark"] #fres .sec.ok {
+  background: rgba(143,229,201,.14);
+  color: #d6faec;
+  border-color: rgba(143,229,201,.42);
+}
+
+:root[data-theme="dark"] #fres .point.partly,
+:root[data-theme="dark"] #fhistory .point.partly,
+:root[data-theme="dark"] #fres .sec.miss {
+  background: rgba(255,229,138,.14);
+  color: #fff0bf;
+  border-color: rgba(255,229,138,.42);
+}
+
+:root[data-theme="dark"] #fres .point.not,
+:root[data-theme="dark"] #fhistory .point.not,
+:root[data-theme="dark"] #fres .sec.no {
+  background: rgba(255,107,139,.16);
+  color: #ffd4df;
+  border-color: rgba(255,107,139,.44);
+}
+
+:root[data-theme="dark"] #fres .fb,
+:root[data-theme="dark"] #fhistory .fb {
+  background: #332541;
+  border-color: #5a4373;
+  color: var(--ink);
+}
+
+:root[data-theme="dark"] #fhistory details {
+  background: #2c2038;
+  border-color: #5a4373;
+  box-shadow: 0 2px 0 #17101f;
+}
+
+:root[data-theme="dark"] #fhistory details[open]>summary {
+  border-bottom-color: #5a4373;
+}
+
+:root[data-theme="dark"] #fhistory summary::before,
+:root[data-theme="dark"] #fhistory summary .stars {
+  color: #ffd966;
+}
+
+:root[data-theme="dark"] #fhistory .ha {
+  background: #23192e;
+  border-left-color: #ffe58a;
+  color: var(--ink);
+}
+
+:root[data-theme="dark"] #fhistory .halabel {
+  color: #ffe58a;
 }
 
 /* ---------- Chat view ---------- */
@@ -498,6 +654,10 @@
   color: #fff;
   border-color: #eb5e94;
   box-shadow: 0 2px 0 #9f2d59;
+}
+
+:root[data-theme="dark"] .typing-dots span {
+  background: #ff9bc0;
 }
 
 :root[data-theme="dark"] .cchips button {
@@ -766,4 +926,66 @@
 
 :root[data-theme="dark"] #ring text {
   fill: var(--ink);
+}
+
+/* ---------- Live tool / internet activity head badge ---------- */
+:root[data-theme="dark"] .tool-badge {
+  background: #352645;
+  color: var(--ink);
+  border-color: #5a4373;
+  box-shadow: 0 3px 0 #17101f,0 8px 18px rgba(0,0,0,.36);
+}
+
+:root[data-theme="dark"] .tool-badge.kind-web {
+  background: #1d3345;
+  color: #8fe5ff;
+  border-color: rgba(143,229,255,.45);
+}
+
+:root[data-theme="dark"] .tool-badge.kind-image {
+  background: #3d2236;
+  color: #ff9bc0;
+  border-color: rgba(255,155,192,.45);
+}
+
+:root[data-theme="dark"] .tool-badge.kind-calc {
+  background: #3c301c;
+  color: #ffe58a;
+  border-color: rgba(255,229,138,.45);
+}
+
+:root[data-theme="dark"] .tool-badge.kind-notes,
+:root[data-theme="dark"] .tool-badge.kind-memory {
+  background: #31244a;
+  color: #d9c4ff;
+  border-color: rgba(217,196,255,.45);
+}
+
+/* Classroom paper and chalk controls need their own ink in the evening. */
+:root[data-theme="dark"] :is(#questionlist,#linepreview,.practice-slip),
+:root[data-theme="dark"] #questionrows button {
+  background: #352844;
+  color: var(--ink);
+  box-shadow: 0 3px #20172a;
+}
+
+:root[data-theme="dark"] #questionrows button:is([aria-current],:hover) {
+  background: #594474;
+}
+
+:root[data-theme="dark"] :is(#boardjump,#questionreturn,.chalk-tools button[aria-pressed=true],.chalk-tools button:hover) {
+  color: #512343;
+}
+
+:root[data-theme="dark"] #hrevisitlist .review-slip {
+  background: repeating-linear-gradient(#30253f 0 27px,#483354 27px 28px);
+  color: var(--ink);
+}
+
+:root[data-theme="dark"] .review-slip b {
+  color: var(--rose-d);
+}
+
+:root[data-theme="dark"] .review-focus {
+  color: var(--ink-2);
 }

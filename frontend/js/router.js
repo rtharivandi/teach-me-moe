@@ -8,7 +8,7 @@ import { changeIfNeeded } from './fih.js';
 import { openGallery } from './gallery.js';
 import { renderHome } from './home.js';
 import { openSession } from './lesson.js';
-import { renderLibrary } from './library.js';
+import { renderLibrary, revealLesson } from './library.js';
 import { leaveNotes, openNotes } from './notes.js';
 import { loadSettings } from './settings.js';
 import { skitClear } from './skits.js';
@@ -62,13 +62,20 @@ export async function route() {
   const hash = location.hash;
   const notesPage = hash.match(/^#\/notes\/(c\d+)(?:\/(k\d+))?$/);
   const lessonPage = hash.match(/^#\/lesson\/(\d+)$/) || hash.match(/^#lesson=(\d+)$/);
+  const destination = hash.match(/^#\/lesson\/(\d+)\/(step|final)\/([\w.-]+)(?:\/(\d+))?$/);
   if (notesPage) {
     setView('notes');
     await openNotes(notesPage[1], notesPage[2] || null);
     renderLibrary();
+  } else if (destination) {
+    setView('lesson');
+    const [, sessionId, type, id, point] = destination;
+    history.replaceState(null, '', '#/lesson/' + sessionId);
+    await openSession(sessionId, { type, id, point: point === undefined ? undefined : Number(point) });
   } else if (lessonPage) {
     setView('lesson');
     if (state.sessionId !== lessonPage[1]) await openSession(lessonPage[1]);
+    else revealLesson();
   } else if (hash === '#/lesson') {
     setView('lesson');
   } else if (hash === '#/slides') {

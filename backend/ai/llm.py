@@ -4,7 +4,8 @@ the Settings page) and the call itself. Every request to the model goes through 
 llm_call_with_finish_reason.
 
 Providers (PROVIDERS below): OpenAI, OpenRouter, DeepSeek and Custom speak the OpenAI chat format
-and use the OpenAI client; Anthropic (Claude) uses Anthropic's own SDK through anthropic_messages.py.
+and use the OpenAI client; Anthropic (Claude) uses Anthropic's own SDK through anthropic_messages.py;
+Gemini uses Google's native REST API (v1beta generateContent) through gemini_messages.py.
 Each provider keeps its own key and model, so switching back and forth keeps both:
     PROVIDER=anthropic              the one in use
     ANTHROPIC_API_KEY=...           one key per provider (<NAME>_API_KEY)
@@ -24,6 +25,7 @@ from dotenv import load_dotenv
 from openai import OpenAI
 
 from ai import anthropic_messages
+from ai import gemini_messages
 from ai import usage_log
 from core import paths
 from internet import web_lookup
@@ -37,6 +39,8 @@ PROVIDERS = {
                "help": "Get a key at platform.openai.com/api-keys"},
     "anthropic": {"name": "Anthropic", "base_url": None, "suggested": anthropic_messages.SUGGESTED_MODELS,
                   "help": "Get a key at console.anthropic.com (Claude models)"},
+    "gemini": {"name": "Gemini", "base_url": None, "suggested": gemini_messages.SUGGESTED_MODELS,
+               "help": "Get a key at aistudio.google.com/apikey (Gemini models)"},
     "openrouter": {"name": "OpenRouter", "base_url": "https://openrouter.ai/api/v1",
                    "suggested": ["deepseek/deepseek-chat", "anthropic/claude-sonnet-5.5", "openai/gpt-4o"],
                    "help": "One key for many companies' models. Get one at openrouter.ai/keys"},
@@ -244,7 +248,12 @@ def available_models(provider: str) -> dict:
     if not key and provider != "openrouter":  # OpenRouter lists its models without a key
         return {"models": suggestions, "live": False, "note": "Save a key to see every model it offers."}
     try:
-        models = anthropic_messages.list_models(key) if provider == "anthropic" else _openai_compatible_models(provider, key)
+        if provider == "anthropic":
+            models = anthropic_messages.list_models(key)
+        elif provider == "gemini":
+            models = gemini_messages.list_models(key)
+        else:
+            models = _openai_compatible_models(provider, key)
     except Exception as error:
         return {"models": suggestions, "live": False, "note": f"Couldn't ask {PROVIDERS[provider]['name']} for its models: {str(error)[:160]}"}
     return {"models": models or suggestions, "live": bool(models), "note": ""}
@@ -291,6 +300,10 @@ def llm_call_with_finish_reason(messages: list[dict],
     if settings["provider"] == "anthropic":
         # JSON answers come from the prompts (they all say "Output ONLY raw JSON"); there is no json_mode
         return anthropic_messages.call(settings, messages, tools, max_tokens, thinking=thinking)
+    if settings["provider"] == "gemini":
+        return gemini_messages.call(
+            settings, messages, tools, json_mode=json_mode, max_tokens=max_tokens, thinking=thinking,
+        )
     if settings["provider"] == "custom" and not settings["base_url"]:
         raise RuntimeError("The Custom provider needs a base URL. Open Settings and add one.")
     use_thinking = settings["thinking"] if thinking is None else thinking

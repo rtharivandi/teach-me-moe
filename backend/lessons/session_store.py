@@ -1,6 +1,6 @@
 """
 Lesson records as the API serves them: ids, opening one safely, and the short summaries shown in
-lists (the library rail, recent lessons). Summaries are cached by file modification time, because a
+lists (the library rail, recent lessons). Summaries are cached by file path and version, because a
 session file can be 100 KB+ and the library lists every lesson.
 
 The records themselves are read and written by library.py (read_session, write_session,
@@ -9,7 +9,7 @@ update_session); this module only adds what the HTTP side needs on top.
 from __future__ import annotations
 
 import json
-import time
+import logging
 from pathlib import Path
 from typing import Optional
 
@@ -17,9 +17,9 @@ from fastapi import HTTPException
 
 from lessons import finals
 from materials import library
-from core import paths
+from core import files, paths
 
-SUMMARY_CACHE: dict = {}  # session id -> (file modification time, summary)
+SUMMARY_CACHE: dict = paths.file_cache()  # path -> (file version, summary)
 
 
 def pretty_name(value) -> str:
@@ -29,7 +29,8 @@ def pretty_name(value) -> str:
 
 
 def new_session_id() -> str:
-    return str(int(time.time() * 1000))
+    with library.LIBRARY_LOCK:
+        return files.new_identifier(paths.SESSIONS_DIR)
 
 
 def session_path_or_400(session_id: str) -> Path:
@@ -57,8 +58,8 @@ def concept_of_session(session_id: str) -> Optional[str]:
 
 
 def summary(path: Path) -> dict:
-    modified = path.stat().st_mtime
-    cached = SUMMARY_CACHE.get(path.stem)
+    modified = files.version(path)
+    cached = SUMMARY_CACHE.get(path)
     if cached and cached[0] == modified:
         return cached[1]
     record = json.loads(path.read_text(encoding="utf-8"))
@@ -69,7 +70,10 @@ def summary(path: Path) -> dict:
              "subject": pretty_name(lecture.get("subject")) or "General",
              "chapter": pretty_name(library.lecture_chapter(lecture)) or "Miscellaneous",
              "concept": pretty_name(library.lecture_concept(lecture)) or "Miscellaneous"}
-    SUMMARY_CACHE[path.stem] = (modified, found)
+    practice = finals.practice_summary(record)
+    if practice:
+        found["practice"] = practice
+    SUMMARY_CACHE[path] = (modified, found)
     return found
 
 
@@ -78,9 +82,11 @@ def summaries(session_ids: list) -> list:
     found = []
     for session_id in session_ids:
         try:
-            found.append(summary(library.session_path(session_id)))
-        except Exception:
-            continue
+            # Only Home uses the prompts. Keep them out of chapter and library responses.
+            lesson = summary(library.session_path(session_id))
+            found.append({key: value for key, value in lesson.items() if key != "practice"})
+        except Exception as error:
+            logging.warning("Cannot list lesson %s (%s)", session_id, type(error).__name__)
     return found
 
 
@@ -90,6 +96,6 @@ def all_summaries() -> list:
     for path in sorted(paths.SESSIONS_DIR.glob("*.json"), reverse=True):
         try:
             found.append(summary(path))
-        except Exception:
-            continue
+        except Exception as error:
+            logging.warning("Cannot list lesson %s (%s)", path.stem, type(error).__name__)
     return found

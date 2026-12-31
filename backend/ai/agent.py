@@ -86,7 +86,7 @@ def tool_call_entry(message) -> dict:
     """The model's reply as it goes back into the conversation (with its tool calls, if any)."""
     entry = {"role": "assistant", "content": message.content or ""}
     if getattr(message, "provider_blocks", None):
-        # Claude's own content blocks (with its thinking), sent back unchanged next turn: anthropic_messages.py
+        # Raw provider blocks/parts (Claude thinking blocks, Gemini thoughtSignature parts) echoed unchanged next turn
         entry["provider_blocks"] = message.provider_blocks
     reasoning = _reasoning_content(message)
     if reasoning is not None:
@@ -138,7 +138,9 @@ def ask_with_calculator(prompt: str, max_tokens: int = 2500, max_rounds: int = 5
     return message.content or ""
 
 
-def run_teacher_agent(user_question: str, mode: str = "lecture", context: str | None = None,
+def run_teacher_agent(user_question: str, 
+                      mode: str = "lecture", 
+                      context: str | None = None,
                       tools: list | None = None) -> dict:
     """A lesson (mode "lecture", "review", "test", "slides") or a raised-hand answer ("interrupt") as
     the model's JSON, plus "sources": the web pages she looked up (set here, never by the model).
@@ -166,7 +168,12 @@ def _has_expected_structure(answer: dict, mode: str, finish_reason: str) -> bool
     return True
 
 
-def _teacher_agent_loop(user_question: str, mode: str, context: str | None, tools: list) -> dict:
+def _teacher_agent_loop(
+        user_question: str, 
+        mode: str, 
+        context: str | None, 
+        tools: list) -> dict:
+    
     user = user_question if not context else f"{context}\n\nStudent's question: {user_question}"
     messages = [
         {"role": "system", "content": build_system_prompt(mode, can_look_up=WEB_SEARCH_TOOL in tools, 
@@ -246,8 +253,57 @@ def _pick_chat_expression(history: list[dict], reply: str) -> str:
     return "casual"
 
 
+MAX_CHAT_BUBBLES = 3
+
+
+def _merge_consecutive_roles(history: list[dict]) -> list[dict]:
+    """Merge consecutive messages from the same speaker with newlines so providers that require
+    strictly alternating user/assistant turns (like Anthropic) accept double- and triple-texted history."""
+    merged: list[dict] = []
+    for entry in history:
+        role = entry.get("role")
+        content = str(entry.get("content") or "").strip()
+        if not content:
+            continue
+        if merged and merged[-1]["role"] == role:
+            merged[-1]["content"] = merged[-1]["content"] + "\n" + content
+        else:
+            merged.append({"role": role, "content": content})
+    return merged
+
+
+def _parse_chat_bubbles(answer: dict) -> list[dict]:
+    """Extract 1..MAX_CHAT_BUBBLES {text, expression} bubbles from chat JSON.
+    Supports both the multi-bubble `messages` array and legacy single `reply` + `expression`."""
+    fallback_expression = str(answer.get("expression") or "casual").strip().lower() or "casual"
+
+    raw_messages = answer.get("messages")
+    bubbles: list[dict] = []
+    if isinstance(raw_messages, list):
+        for item in raw_messages:
+            if isinstance(item, str):
+                text = item.strip()
+                expression = fallback_expression
+            elif isinstance(item, dict):
+                text = str(item.get("text") or item.get("reply") or "").strip()
+                expression = str(item.get("expression") or fallback_expression).strip().lower() or fallback_expression
+            else:
+                continue
+            if text:
+                bubbles.append({"text": text, "expression": expression})
+            if len(bubbles) >= MAX_CHAT_BUBBLES:
+                break
+
+    if not bubbles:
+        single_reply = str(answer.get("reply") or "").strip()
+        if single_reply:
+            bubbles.append({"text": single_reply, "expression": fallback_expression})
+    return bubbles
+
+
 def _chat_loop(history: list[dict], mood: dict | None = None) -> dict:
-    messages = [{"role": "system", "content": build_chat_prompt(history, mood=mood)}] + history
+    merged_history = _merge_consecutive_roles(history)
+    messages = [{"role": "system", "content": build_chat_prompt(merged_history, mood=mood)}] + merged_history
     retried_empty = False
     for _ in range(MAX_CHAT_TURNS):
         chat_tools = all_tools()
@@ -262,10 +318,14 @@ def _chat_loop(history: list[dict], mood: dict | None = None) -> dict:
             if raw_content:
                 try:
                     answer = parse_json(raw_content)
-                    reply = str(answer.get("reply") or "").strip()
-                    if reply:
-                        expression = str(answer.get("expression") or "casual").strip().lower()
-                        chat_answer = {"reply": reply, "expression": expression}
+                    bubbles = _parse_chat_bubbles(answer)
+                    if bubbles:
+                        joined_reply = "\n".join(bubble["text"] for bubble in bubbles)
+                        chat_answer = {
+                            "reply": joined_reply,
+                            "expression": bubbles[-1]["expression"],
+                            "messages": bubbles,
+                        }
                         picture = web_images.describe_file(answer.get("image")) if answer.get("image") else None
                         if picture:
                             chat_answer["image"] = picture
@@ -273,8 +333,18 @@ def _chat_loop(history: list[dict], mood: dict | None = None) -> dict:
                 except Exception:
                     pass
                 if not raw_content.startswith("{"):
-                    return {"reply": raw_content, "expression": _pick_chat_expression(history, raw_content)}
-            return {"reply": "…", "expression": "concerned"}
+                    picked_expression = _pick_chat_expression(merged_history, raw_content)
+                    return {
+                        "reply": raw_content,
+                        "expression": picked_expression,
+                        "messages": [{"text": raw_content, "expression": picked_expression}],
+                    }
+            return {"reply": "…", "expression": "concerned", "messages": [{"text": "…", "expression": "concerned"}]}
         messages.append(tool_call_entry(message))
         messages.extend(tool_results(message, chat_tools))
-    return {"reply": "Ehh, my head is spinning~ can you say that again?", "expression": "concerned"}
+    fallback_text = "Ehh, my head is spinning~ can you say that again?"
+    return {
+        "reply": fallback_text,
+        "expression": "concerned",
+        "messages": [{"text": fallback_text, "expression": "concerned"}],
+    }

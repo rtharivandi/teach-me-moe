@@ -14,6 +14,13 @@ const ICON_MARKUP = {
     '<path d="M12 4C6.8 4 3 7.3 3 11.4C3 13.4 3.9 15.2 5.4 16.5L4.3 20.2L8.4 18.4C9.5 18.7 10.7 18.9 12 18.9C17.2 18.9 21 15.6 21 11.4C21 7.3 17.2 4 12 4Z" fill="#fff7fb" stroke="#5b2745" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>' +
     '<path d="M12 14.8C12 14.8 8.6 12.6 8.6 10.5C8.6 9.4 9.5 8.6 10.5 8.6C11.2 8.6 11.7 9 12 9.5C12.3 9 12.8 8.6 13.5 8.6C14.5 8.6 15.4 9.4 15.4 10.5C15.4 12.6 12 14.8 12 14.8Z" fill="#ee5d94" stroke="#5b2745" stroke-width="1.6" stroke-linejoin="round"/>',
 
+  tutor:
+    '<rect x="3" y="4.5" width="18" height="12.5" rx="2.6" fill="#2a5444" stroke="#5b2745" stroke-width="2" stroke-linejoin="round"/>' +
+    '<path d="M6.8 9.2H13.6M6.8 12.5H11" stroke="#fffdf6" stroke-width="1.8" stroke-linecap="round"/>' +
+    '<circle cx="16.5" cy="11" r="1.4" fill="#ffe58a"/>' +
+    '<path d="M2.5 17H21.5" stroke="#c8955f" stroke-width="2.6" stroke-linecap="round"/>' +
+    '<path d="M8.5 17L7 20.5M15.5 17L17 20.5" stroke="#5b2745" stroke-width="2" stroke-linecap="round"/>',
+
   cards:
     '<rect x="3.5" y="5.5" width="12.5" height="15" rx="3" transform="rotate(-8 9.75 13)" fill="#ffe58a" stroke="#5b2745" stroke-width="2" stroke-linejoin="round"/>' +
     '<rect x="8.2" y="4.5" width="12.5" height="15.5" rx="3" fill="#ffadc9" stroke="#5b2745" stroke-width="2" stroke-linejoin="round"/>' +
@@ -121,6 +128,22 @@ const ICON_MARKUP = {
   camera:
     '<path d="M4.5 8.2H7.6L9 5.8H15L16.4 8.2H19.5C20.6 8.2 21.5 9.1 21.5 10.2V17.8C21.5 18.9 20.6 19.8 19.5 19.8H4.5C3.4 19.8 2.5 18.9 2.5 17.8V10.2C2.5 9.1 3.4 8.2 4.5 8.2Z" fill="#ffadc9" stroke="#5b2745" stroke-width="2" stroke-linejoin="round"/>' +
     '<circle cx="12" cy="13.8" r="3.4" fill="#d8f8ec" stroke="#5b2745" stroke-width="2"/>',
+
+  flagGreen:
+    '<path d="M2 5.2C2 4.4 2.6 3.8 3.4 3.8L21.4 4C22.4 4 22.9 5.2 22.2 6L18.4 11.4C18.1 11.8 18.1 12.2 18.4 12.6L22.2 18C22.9 18.8 22.3 20 21.3 20L3.4 20.2C2.6 20.2 2 19.6 2 18.8V5.2Z" fill="#7de2b8" stroke="#5b2745" stroke-width="1.9" stroke-linejoin="round"/>' +
+    '<path d="M6.4 12.1L9.1 14.8L14.2 9.4" stroke="#186847" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
+
+  flagYellow:
+    '<path d="M2 5.2C2 4.4 2.6 3.8 3.4 3.8L21.4 4C22.4 4 22.9 5.2 22.2 6L18.4 11.4C18.1 11.8 18.1 12.2 18.4 12.6L22.2 18C22.9 18.8 22.3 20 21.3 20L3.4 20.2C2.6 20.2 2 19.6 2 18.8V5.2Z" fill="#ffd966" stroke="#5b2745" stroke-width="1.9" stroke-linejoin="round"/>' +
+    '<path d="M6.2 12H13.8" stroke="#8c5a08" stroke-width="2" stroke-linecap="round"/>',
+
+  flagUnbuilt:
+    '<path d="M2 5.2C2 4.4 2.6 3.8 3.4 3.8L21.4 4C22.4 4 22.9 5.2 22.2 6L18.4 11.4C18.1 11.8 18.1 12.2 18.4 12.6L22.2 18C22.9 18.8 22.3 20 21.3 20L3.4 20.2C2.6 20.2 2 19.6 2 18.8V5.2Z" fill="#fff7fb" stroke="#b68ca1" stroke-width="1.8" stroke-dasharray="3 2.5" stroke-linejoin="round"/>',
+
+  chalkboard:
+    '<rect x="2.5" y="4" width="19" height="13.5" rx="2.5" fill="#2f6b54" stroke="#5b2745" stroke-width="2" stroke-linejoin="round"/>' +
+    '<path d="M6.5 9.2H14M6.5 13H11" stroke="#fff9ee" stroke-width="1.8" stroke-linecap="round"/>' +
+    '<path d="M8 17.5L6.2 20.8M16 17.5L17.8 20.8" stroke="#5b2745" stroke-width="2" stroke-linecap="round"/>',
 };
 
 export const SUBJECT_ICON_CATALOG = [

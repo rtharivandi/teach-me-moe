@@ -37,6 +37,7 @@ export const state = {
   pokeTimer: null,
   lastLine: '',
   finalOpen: false,
+  finalQuestion: null,
   testResultsOpen: false,
   visited: new Set(), /* ids of the steps seen in this lesson: the map can jump to any of them */
   firstTry: {}, /* step id -> answered right on the first try (for test results) */

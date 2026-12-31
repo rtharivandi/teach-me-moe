@@ -14,6 +14,7 @@ import threading
 from types import SimpleNamespace
 
 from ai import anthropic_messages
+from ai import gemini_messages
 from visuals import figure_check
 from ai import llm
 from internet import web_images
@@ -170,6 +171,12 @@ class FakeModel:
         response = self.create(messages=messages, tools=tools or [], max_tokens=max_tokens)
         return response.choices[0].message, response.choices[0].finish_reason
 
+    def gemini_call(self, settings, messages, tools, json_mode=False, max_tokens=None, thinking=None):
+        """The "Gemini" provider in tests: answered by this fake too, never by the real API."""
+        extra = {"response_format": {"type": "json_object"}} if json_mode else {}
+        response = self.create(messages=messages, tools=tools or [], max_tokens=max_tokens, **extra)
+        return response.choices[0].message, response.choices[0].finish_reason
+
     def client(self):
         return SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=self.create)))
 
@@ -177,6 +184,7 @@ class FakeModel:
         llm.current = self.settings
         llm.get_client = self.client
         anthropic_messages.call = self.anthropic_call
+        gemini_messages.call = self.gemini_call
         # never the real settings, keys or network: the provider settings are made up too
         llm.key_for = lambda provider: "test-key-1234" if provider == "custom" else ""
         llm.model_for = lambda provider: f"{provider}-test-model"

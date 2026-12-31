@@ -4,6 +4,7 @@
 import { fihDrawing, isChangingFih, wearingFih } from './fih.js';
 import { renderDialogue } from './keywords.js';
 import { line, pickLine } from './lines.js';
+import { playVoice, voiceClipCount } from './sounds.js';
 import { hooks, state, store } from './state.js';
 import { $ } from './util.js';
 
@@ -92,6 +93,7 @@ const SLEEPY_FIDGET_EXTRA_MS = 25000;
 const SLEEPY_RUB_MS = 1500;
 const SLEEPY_YAWN_MS = 1600;
 const LESSON_SLEEPY_IDLE_MS = 70000;
+const THINKING_BARK_DELAY_MS = 350;
 const AMBIENT_TYPING_MIN_CHARS = 16;
 const AMBIENT_BACKSPACE_BURST = 12;
 const AMBIENT_HESITATION_MS = 22000;
@@ -100,6 +102,7 @@ let shownExpression = null;
 let shownDrawing = null; /* { drawing, isTalking } of the last showDrawing, for redrawSprite */
 let frameTimer = null;
 let settleTimer = null;
+let thinkingBarkTimer = null;
 let sleepyFidgetTimer = null;
 let sleepyStepTimers = [];
 const preloaded = new Set();
@@ -237,6 +240,111 @@ export function syncMoodEmblem(peek = false) {
       document.querySelectorAll('.mood-emblem.peek').forEach((badge) => badge.classList.remove('peek'));
     }, MOOD_PEEK_MS);
   }
+}
+
+/* ---------- live tool / internet activity badge above Net-san's head ---------- */
+const ACTIVITY_POLL_MS = 350;
+let activityPollTimer = null;
+let activityPollInFlight = false;
+let shownActivityKey = '';
+
+const TOOL_ACTIVITY_ICONS = {
+  web:
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" aria-hidden="true">' +
+    '<circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="2"/>' +
+    '<ellipse cx="12" cy="12" rx="4" ry="8.5" stroke="currentColor" stroke-width="1.7"/>' +
+    '<path d="M4 9.5H20M4 14.5H20" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>' +
+    '</svg>',
+  image:
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" aria-hidden="true">' +
+    '<rect x="3.5" y="5.5" width="17" height="13" rx="3" stroke="currentColor" stroke-width="2"/>' +
+    '<circle cx="9" cy="10" r="1.6" fill="currentColor"/>' +
+    '<path d="M5.5 16.5L10 12.2L13.4 15.2L15.8 13L18.5 16.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>' +
+    '</svg>',
+  calc:
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" aria-hidden="true">' +
+    '<rect x="5" y="3.5" width="14" height="17" rx="3" stroke="currentColor" stroke-width="2"/>' +
+    '<path d="M8.5 8H15.5M8.8 12.5H10.5M13.5 12.5H15.2M8.8 16H10.5M13.5 16H15.2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>' +
+    '</svg>',
+  notes:
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" aria-hidden="true">' +
+    '<path d="M6 4.5H16.5L19 7V19.5H6V4.5Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>' +
+    '<path d="M9 10.5H16M9 14.5H14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>' +
+    '</svg>',
+  memory:
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" aria-hidden="true">' +
+    '<path d="M12 3.5L14.2 9.4L20 11.6L14.2 13.8L12 19.7L9.8 13.8L4 11.6L9.8 9.4L12 3.5Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>' +
+    '</svg>',
+  tool:
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" aria-hidden="true">' +
+    '<circle cx="12" cy="12" r="3.4" stroke="currentColor" stroke-width="2"/>' +
+    '<path d="M12 3.5V6M12 18V20.5M3.5 12H6M18 12H20.5M6 6L7.8 7.8M16.2 16.2L18 18M18 6L16.2 7.8M7.8 16.2L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>' +
+    '</svg>',
+};
+
+/* Shows or hides the small spinning activity indicator above Net-san's head. */
+export function setToolActivity(active) {
+  const nextKey = active ? `${active.kind || 'tool'}::${active.label || ''}` : '';
+  if (nextKey === shownActivityKey) return;
+  shownActivityKey = nextKey;
+
+  document.querySelectorAll('.sbox, #spritebox').forEach((container) => {
+    let badge = container.querySelector('.tool-badge');
+    if (!active) {
+      if (badge) badge.classList.remove('show');
+      return;
+    }
+    if (!badge) {
+      badge = document.createElement('span');
+      badge.className = 'tool-badge';
+      badge.setAttribute('role', 'status');
+      badge.setAttribute('aria-live', 'polite');
+      container.appendChild(badge);
+    }
+    const kind = TOOL_ACTIVITY_ICONS[active.kind] ? active.kind : 'tool';
+    const labelText = String(active.label || 'Using a tool…');
+    badge.className = `tool-badge kind-${kind} show`;
+    badge.innerHTML =
+      `<span class="tool-spinner" aria-hidden="true">${TOOL_ACTIVITY_ICONS[kind]}</span>` +
+      `<span class="tool-label"></span>`;
+    badge.querySelector('.tool-label').textContent = labelText;
+  });
+}
+
+async function pollLiveActivity() {
+  if (activityPollInFlight) return;
+  activityPollInFlight = true;
+  try {
+    const response = await fetch('/api/activity');
+    if (!response.ok) return;
+    const payload = await response.json();
+    if (document.body.classList.contains('busy')) {
+      setToolActivity(payload && payload.active ? payload.active : null);
+    }
+  } catch (error) {
+    /* silent: indicator is purely cosmetic */
+  } finally {
+    activityPollInFlight = false;
+  }
+}
+
+function syncActivityPolling() {
+  const isBusy = document.body.classList.contains('busy');
+  if (isBusy && !activityPollTimer) {
+    pollLiveActivity();
+    activityPollTimer = setInterval(pollLiveActivity, ACTIVITY_POLL_MS);
+  } else if (!isBusy && activityPollTimer) {
+    clearInterval(activityPollTimer);
+    activityPollTimer = null;
+    setToolActivity(null);
+  }
+}
+
+if (typeof MutationObserver !== 'undefined' && document.body) {
+  new MutationObserver(syncActivityPolling).observe(document.body, {
+    attributes: true,
+    attributeFilter: ['class'],
+  });
 }
 
 /* Lightweight emotional momentum across turns so Net-san does not reset to blank neutral instantly. */
@@ -420,14 +528,23 @@ export function showSkitFrame(drawing, holdMs) {
 }
 
 export function stopThinking() {
-  /* reserved hook for cancelling any pending thinking cue */
+  clearTimeout(thinkingBarkTimer);
+  thinkingBarkTimer = null;
 }
 
-/* While she waits for an answer (busy, writing a reply): immediate head-tilt beat. */
+/* While she waits for an answer (busy, writing a reply): immediate head-tilt beat plus a
+   latency-bridging thinking voice bark if the reply takes longer than 350 ms. */
 export function startThinking() {
   stopThinking();
   setSprite('thinking', false, true, true);
   if (!isQuiet()) playAnimation('thinking-beat');
+  thinkingBarkTimer = setTimeout(() => {
+    thinkingBarkTimer = null;
+    if (shownExpression !== 'thinking') return;
+    const clipCount = voiceClipCount('thinking');
+    const chance = clipCount >= 2 ? 0.85 : 0.65;
+    if (Math.random() < chance) playVoice('thinking');
+  }, THINKING_BARK_DELAY_MS);
 }
 
 /* Quietly watches a student's typing/hesitation on a composer (Chat, Tutor, Final Question) and

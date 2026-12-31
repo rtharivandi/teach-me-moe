@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Optional
 
 from materials import library
+from ai import activity
 from ai.calculator import TOOL_DESCRIPTION as CALCULATOR_DESCRIPTION, calculate
 from ai import student_memory
 from core import paths
@@ -257,6 +258,7 @@ def execute_tool(name: str, raw_arguments: str, allowed_names: Optional[set[str]
         return f"Error: Unknown tool {name}"
     try:
         arguments = json.loads(raw_arguments or "{}")
-        return str(handler(**arguments))
+        with activity.track_tool(name):
+            return str(handler(**arguments))
     except Exception as error:
         return f"Tool execution error: {error}"

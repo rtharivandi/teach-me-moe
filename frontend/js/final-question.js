@@ -2,12 +2,59 @@
    Net-san grades it against her marking scheme (marks → 1-5 stars). Earlier questions and their
    grades stay listed above. Only the first answer to each question counts for the best score. */
 import { icon, setLabelWithIcon } from './icons.js';
-import { refreshHistory, updateNav } from './lesson.js';
+import { refreshHistory, saveStepBookmark, updateNav } from './lesson.js';
+import { addPractice, attemptLog } from './practice.js';
 import { renderQuestion, updateStageMode } from './questions.js';
-import { state } from './state.js';
+import { state, store } from './state.js';
 import { closeTestResults } from './test-results.js';
 import { bubbleLine, playAnimation, say, sayLine, setSprite, updateMood, watchComposer } from './ui.js';
 import { $, element, nav, post } from './util.js';
+
+// Only this tab should restore unfinished answers. Keep an in-memory copy if storage is blocked.
+const drafts = new Map();
+
+function draftKey(sessionId, questionId) {
+  return `draft:${sessionId}:${questionId}`;
+}
+
+export function readDraft(sessionId, questionId) {
+  const key = draftKey(sessionId, questionId);
+  if (drafts.has(key)) return drafts.get(key);
+  try {
+    return sessionStorage.getItem(key) || '';
+  } catch (storageError) {
+    return '';
+  }
+}
+
+function saveDraft(sessionId, questionId, text) {
+  const key = draftKey(sessionId, questionId);
+  drafts.set(key, text);
+  try {
+    if (text) sessionStorage.setItem(key, text);
+    else sessionStorage.removeItem(key);
+  } catch (storageError) {
+    // The in-memory copy still survives navigation within the app.
+  }
+}
+
+function updateDraftStatus(restored) {
+  $('draftstatus').hidden = !$('fin').value;
+  $('draftstatus').querySelector('span').textContent = restored ? '✎ Draft restored in this tab' : '✎ Draft in this tab';
+}
+
+function rememberAnswer() {
+  if (!state.finalQuestion) return;
+  saveDraft(state.sessionId, state.finalQuestion.id, $('fin').value);
+  updateDraftStatus(false);
+}
+
+$('fin').addEventListener('input', rememberAnswer);
+$('draftstatus').querySelector('button').onclick = () => {
+  $('fin').value = '';
+  rememberAnswer();
+  $('fin').focus();
+};
 
 const STAR_COUNT = 5;
 const MIN_ANSWER_CHARACTERS = 3;
@@ -47,6 +94,7 @@ export function bestFirstAttemptScore(record) {
 
 export function closeFinal({ restoreStep = true } = {}) {
   state.finalOpen = false;
+  saveStepBookmark();
   document.body.classList.remove('final');
   $('fcard').classList.remove('show');
   if (!restoreStep) return;
@@ -65,7 +113,7 @@ function renderFinalHistory(history) {
   container.innerHTML = '';
   history.forEach((final, number) => {
     const scored = final.attempts.filter((attempt) => attempt.scored !== false);
-    const best = Math.max(0, ...final.attempts.map((attempt) => attempt.score || 0));
+    const best = Math.max(0, ...scored.map((attempt) => attempt.score || 0));
     const details = document.createElement('details');
     const summary = document.createElement('summary');
     summary.append(
@@ -93,13 +141,20 @@ function renderFinalHistory(history) {
         details.append(feedback);
       }
     }
+    if (shown) details.append(attemptLog(final));
+    const reopen = element('button', 'ghost', 'Reopen this question');
+    reopen.onclick = () => openFinal(false, final.id);
+    details.append(reopen);
     container.appendChild(details);
   });
 }
 
 /* Opens the card with the current question, or a new one when `fresh`. */
-export async function openFinal(fresh) {
+export async function openFinal(fresh, questionId = null, pointIndex) {
   if (!state.sessionId || state.finalBusy) return;
+  const sessionId = state.sessionId;
+  state.finalQuestion = null;
+  $('draftstatus').hidden = true;
   const firstOpen = !state.finalOpen;
   state.finalOpen = true;
   closeTestResults();
@@ -120,21 +175,33 @@ export async function openFinal(fresh) {
   setFinalButtons(null);
   updateNav();
   try {
-    const response = await post(`/api/sessions/${state.sessionId}/final`, { fresh: !!fresh });
+    const response = await post(`/api/sessions/${sessionId}/final`, { fresh: !!fresh, question_id: questionId });
+    if (sessionId !== state.sessionId || !state.finalOpen) return;
+    state.finalQuestion = response;
+    store.set('bookmark:' + sessionId, { type: 'final', id: response.id, label: response.prompt, graded: !!response.attempts.length });
+    $('fin').value = readDraft(sessionId, response.id);
+    updateDraftStatus(true);
     renderFinalHistory(response.history || []);
     $('fprompt').textContent = response.prompt;
     /* the full question is on the card; the dialogue box just hands it over */
     sayLine('final_handover', 'chalk');
-    $('fin').focus();
     const lastAttempt = response.attempts[response.attempts.length - 1];
-    if (lastAttempt) renderResult({ ...lastAttempt, best: response.best, attempts: response.attempts.length }, false);
+    if (lastAttempt) {
+      if (!$('fin').value) $('fin').value = lastAttempt.answer || '';
+      renderResult({ ...lastAttempt, best: response.best, attempts: response.attempts.length }, false);
+      if (Number.isInteger(pointIndex)) $('fres').querySelector(`.try-point[data-index="${pointIndex}"]`)?.click();
+    }
   } catch (error) {
     $('fprompt').textContent = "Hmm, I couldn't come up with a question.";
     showFinalMessage(error.message);
   } finally {
     state.finalBusy = false;
-    $('fin').disabled = false;
-    $('fsubmit').disabled = false;
+    $('fin').disabled = !state.finalQuestion;
+    $('fsubmit').disabled = !state.finalQuestion;
+    if (state.finalQuestion && (!state.finalQuestion.attempts.length || !$('draftstatus').hidden) && pointIndex === undefined) {
+      $('fin').focus();
+      $('fin').scrollIntoView({ block: 'center' });
+    }
     $('fnew').disabled = false;
   }
 }
@@ -150,10 +217,11 @@ export function renderResult(result, react = true) {
   results.appendChild(scoreRow);
   if (result.points && result.points.length) {
     const scheme = element('ul', 'points');
-    result.points.forEach((point) => {
+    result.points.forEach((point, index) => {
       const line = element('li', 'point ' + point.verdict,
         `${verdictSymbol(point.verdict)} ${point.point}  (${formatMarks(point.awarded)}/${point.marks})`);
       if (point.reason) line.appendChild(element('small', '', point.reason));
+      addPractice(line, index, result);
       scheme.appendChild(line);
     });
     results.appendChild(scheme);
@@ -181,6 +249,7 @@ export function renderResult(result, react = true) {
     results.appendChild(feedback);
   }
   if (result.best) results.appendChild(element('div', 'meta', `Best score on this lesson: ${result.best}/5`));
+  if (state.finalQuestion) results.append(attemptLog(state.finalQuestion));
   results.appendChild(makeFinalCardsRow(result));
   setFinalButtons(result.score);
   if (react) {
@@ -200,6 +269,7 @@ function makeFinalCardsRow(result) {
     (result.incorrect && result.incorrect.length > 0) ||
     (result.missing && result.missing.length > 0);
   const row = element('div', 'fcard-row');
+  const finalIndex = state.finalQuestion?.final_index;
   const defaultLabel = hasGaps ? 'Turn missed points into cards' : 'Make flashcards from this';
   const button = element('button', 'ghost fcard-btn');
   setLabelWithIcon(button, 'cards', defaultLabel);
@@ -212,7 +282,7 @@ function makeFinalCardsRow(result) {
     status.textContent = '';
     status.classList.remove('err');
     try {
-      const created = await post('/api/anki/from-final', { session_id: state.sessionId });
+      const created = await post('/api/anki/from-final', { session_id: state.sessionId, final_index: finalIndex });
       button.disabled = false;
       setLabelWithIcon(button, 'cards', 'Open Cards ▶');
       button.onclick = () => {
@@ -239,7 +309,7 @@ function makeFinalCardsRow(result) {
    graded    -> Submit again (practice) · Another question (highlighted after 4+ stars) · Back to lesson · Finish */
 function setFinalButtons(score = null) {
   const graded = score !== null && score !== undefined;
-  $('fsubmit').textContent = graded ? 'Submit again ✎' : 'Submit answer ✎';
+  $('fsubmit').textContent = graded ? 'Practise full answer ✎' : 'Submit answer ✎';
   $('fsubmit').title = graded ? 'Edit your answer above and resubmit (practice: your first answer counts)' : '';
   $('fsubmit').classList.toggle('ghost', graded && score >= 4);
   $('fnew').textContent = graded ? 'Another question ✎' : 'Different question';
@@ -248,6 +318,9 @@ function setFinalButtons(score = null) {
 }
 
 async function submitAnswer() {
+  const question = state.finalQuestion;
+  const sessionId = state.sessionId;
+  if (!question) return;
   const answer = $('fin').value.trim();
   if (answer.length < MIN_ANSWER_CHARACTERS) {
     showFinalMessage('Write a little more first ✎');
@@ -257,11 +330,24 @@ async function submitAnswer() {
   state.finalBusy = true;
   showFinalMessage('');
   $('fsubmit').disabled = true;
+  $('fin').disabled = true;
+  $('draftstatus').hidden = true;
   $('fsubmit').textContent = 'Net-san is grading… ✿';
   document.body.classList.add('busy');
   setSprite('marking', false, true);
   try {
-    const result = await post(`/api/sessions/${state.sessionId}/final/grade`, { answer });
+    const result = await post(`/api/sessions/${sessionId}/final/grade`, {
+      answer,
+      question_id: question.id,
+      latest_id: question.latest_id,
+    });
+    saveDraft(sessionId, question.id, '');
+    if (state.finalQuestion !== question || !state.finalOpen) {
+      refreshHistory();
+      return;
+    }
+    question.attempts.push(result);
+    store.set('bookmark:' + sessionId, { type: 'final', id: question.id, label: question.prompt, graded: true });
     state.bestScore = result.best;
     if (result.score >= 4) updateMood('strong');
     else if (result.score <= 2) updateMood('struggle');
@@ -271,11 +357,18 @@ async function submitAnswer() {
     refreshHistory();
   } catch (error) {
     showFinalMessage(error.message);
+    updateDraftStatus(false);
+    if (error.status === 409) {
+      const reopen = element('button', 'ghost', 'Reopen my question');
+      reopen.onclick = () => openFinal(false, question.id);
+      $('fmsg').append(reopen);
+    }
     setSprite(state.currentExpression || 'relaxed', false, true);
   } finally {
     state.finalBusy = false;
     $('fsubmit').disabled = false;
-    if ($('fsubmit').textContent.startsWith('Net-san')) setFinalButtons(null); /* grading failed: still answering */
+    $('fin').disabled = false;
+    if ($('fsubmit').textContent.startsWith('Net-san')) setFinalButtons(question.attempts.at(-1)?.score); /* grading failed: still answering */
     document.body.classList.remove('busy');
   }
 }

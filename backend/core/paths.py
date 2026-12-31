@@ -15,10 +15,21 @@ ROOT = Path(__file__).resolve().parents[2]   # backend/core/paths.py -> the proj
 # ---- the app itself (part of the code)
 FRONTEND_DIR = ROOT / "frontend"
 SPRITES_DIR = ROOT / "sprites"
+VOICES_DIR = ROOT / "voices"
 STOCK_CHARACTERS_DIR = SPRITES_DIR / "stock_characters"
 SPRITE_MANIFEST_FILE = SPRITES_DIR / "net-san" / "manifest.json"    # built by scripts/build_sprites.py
 LINES_FILE = ROOT / "NETSAN_LINES.md"                                # Net-san's hand-written lines
 ENV_FILE = ROOT / ".env.secret"                                      # model, base URL, API keys
+
+
+_file_caches = []
+
+
+def file_cache() -> dict:
+    """Discard cached material when a test or profile changes the data root."""
+    cache = {}
+    _file_caches.append(cache)
+    return cache
 
 
 def use_memory_dir(memory_dir: Path) -> None:
@@ -26,7 +37,9 @@ def use_memory_dir(memory_dir: Path) -> None:
     global MEMORY_DIR, SESSIONS_DIR, MATERIALS_DIR, UPLOADS_DIR, ENGINES_DIR, ANKI_DIR, ANKI_MEDIA_DIR
     global IDENTITY_FILE, MEMORY_FILE, STUDENT_FILE, NETSAN_FILE, KEYWORDS_FILE
     global PROFILE_FILE, PROFILE_BACKUP_FILE, PROFILE_STATE_FILE, USAGE_FILE
-    MEMORY_DIR = Path(memory_dir)
+    for cache in _file_caches:
+        cache.clear()
+    MEMORY_DIR = Path(memory_dir).absolute()
     SESSIONS_DIR = MEMORY_DIR / "sessions"            # one JSON file per lesson / review / test
     MATERIALS_DIR = MEMORY_DIR / "materials"          # library.json, TL;DR notes, slide decks
     UPLOADS_DIR = MEMORY_DIR / "uploads"              # slide decks waiting for the student's approval

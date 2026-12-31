@@ -3,6 +3,7 @@
    stage mode (whether the side column shows a card and Net-san shrinks into a portrait). */
 import { setLabelWithIcon } from './icons.js';
 import { updateNav } from './lesson.js';
+import { inlineMathToFragment } from './render.js';
 import { hooks, state, store } from './state.js';
 import { playAnimation, say, sayLine } from './ui.js';
 import { $ } from './util.js';
@@ -79,7 +80,7 @@ function challengeSolved(step) {
   if (state.steps[state.stepIndex] !== step) return;
   clearTimeout(hintTimer);
   $('qfeed').className = 'ok';
-  $('qfeed').textContent = '✓ You got it! ' + (step.challenge.explanation || '');
+  $('qfeed').replaceChildren(inlineMathToFragment('✓ You got it! ' + (step.challenge.explanation || '')));
   sayLine('challenge_solved', 'happy'); /* the explanation is in the card */
   playAnimation('hop');
   updateNav();
@@ -89,12 +90,16 @@ function renderChallenge(step) {
   const card = $('qcard');
   const done = state.solved.has(step._id);
   $('qtag').textContent = '✎ Challenge from Net-san';
-  $('qprompt').textContent = step.challenge.prompt;
+  $('qprompt').replaceChildren(inlineMathToFragment(step.challenge.prompt));
   $('qopts').innerHTML = '';
   $('qfeed').className = done ? 'ok' : '';
-  $('qfeed').textContent = done
-    ? '✓ ' + (step.challenge.explanation || 'You got it!')
-    : 'Use the controls on the board above to make it happen ♪';
+  $('qfeed').replaceChildren(
+    inlineMathToFragment(
+      done
+        ? '✓ ' + (step.challenge.explanation || 'You got it!')
+        : 'Use the controls on the board above to make it happen ♪',
+    ),
+  );
   clearTimeout(hintTimer);
   if (!done) hintTimer = setTimeout(() => showChallengeHint(step), HINT_AFTER_MS);
   void card.offsetWidth;
@@ -116,19 +121,19 @@ export function renderQuestion() {
   if (!question) return;
   $('qtag').textContent = '✎ Question from Net-san';
   const done = state.solved.has(step._id);
-  $('qprompt').textContent = question.prompt;
+  $('qprompt').replaceChildren(inlineMathToFragment(question.prompt));
   $('qopts').innerHTML = '';
   $('qfeed').className = '';
-  $('qfeed').textContent = done
-    ? '✓ ' + (question.explanation || 'Correct!')
-    : 'Pick an answer to continue ♪';
+  $('qfeed').replaceChildren(
+    inlineMathToFragment(done ? '✓ ' + (question.explanation || 'Correct!') : 'Pick an answer to continue ♪'),
+  );
   if (done) $('qfeed').className = 'ok';
   question.options.forEach((option, optionIndex) => {
     const button = document.createElement('button');
     button.type = 'button';
     button.innerHTML = '<b>' + 'ABCD'[optionIndex % 4] + '</b>';
     const label = document.createElement('span');
-    label.textContent = option;
+    label.appendChild(inlineMathToFragment(option));
     button.appendChild(label);
     if (done && optionIndex === question.answer) button.classList.add('right');
     button.disabled = done;
@@ -152,7 +157,7 @@ export function answer(optionIndex, button) {
     button.classList.add('right');
     [...$('qopts').children].forEach((optionButton) => (optionButton.disabled = true));
     $('qfeed').className = 'ok';
-    $('qfeed').textContent = '✓ Correct! ' + (question.explanation || '');
+    $('qfeed').replaceChildren(inlineMathToFragment('✓ Correct! ' + (question.explanation || '')));
     /* the explanation is in the card already; the dialogue only reacts */
     sayLine(wrongPicks.get(step._id) ? 'right_after_wrong' : 'quiz_right', 'happy');
     updateNav();
@@ -165,7 +170,7 @@ export function answer(optionIndex, button) {
     const optionHint = (question.hints || [])[optionIndex];
     const hint = wrongSoFar === 1 && optionHint ? optionHint : question.hint;
     $('qfeed').className = 'no';
-    $('qfeed').textContent = '✗ Not quite — ' + hint;
+    $('qfeed').replaceChildren(inlineMathToFragment('✗ Not quite — ' + hint));
     shakeQuestionCard();
     /* the wrong-answer ladder: her line changes with the first, second and third miss */
     const ladderSlot = wrongSoFar === 1 ? 'wrong_1' : wrongSoFar === 2 ? 'wrong_2' : 'wrong_3';

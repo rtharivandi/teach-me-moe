@@ -9,11 +9,22 @@ import { $ } from './util.js';
 
 export function createDragAndDrop(containerId, onDrop) {
   let dragged = null;
+  const containerIds = Array.isArray(containerId) ? containerId : [containerId];
+
+  function containers() {
+    return containerIds.map((id) => $(id)).filter(Boolean);
+  }
 
   function clearDropMarks() {
-    $(containerId)
-      .querySelectorAll('.drop-into, .drop-before')
-      .forEach((node) => node.classList.remove('drop-into', 'drop-before'));
+    containers().forEach((container) => {
+      container
+        .querySelectorAll('.drop-into, .drop-before')
+        .forEach((node) => node.classList.remove('drop-into', 'drop-before'));
+    });
+  }
+
+  function setDraggingActive(active) {
+    containers().forEach((container) => container.classList.toggle('dragging-active', active));
   }
 
   function makeDraggable(node, value, { data = '', handle = null } = {}) {
@@ -29,14 +40,14 @@ export function createDragAndDrop(containerId, onDrop) {
       event.dataTransfer.effectAllowed = 'move';
       event.dataTransfer.setData('text/plain', data); /* Firefox needs some data to start a drag */
       node.classList.add('dragging');
-      $(containerId).classList.add('dragging-active');
+      setDraggingActive(true);
       event.stopPropagation();
     });
     node.addEventListener('dragend', () => {
       dragged = null;
       if (handle) node.draggable = false;
       node.classList.remove('dragging');
-      $(containerId).classList.remove('dragging-active');
+      setDraggingActive(false);
       clearDropMarks();
     });
   }

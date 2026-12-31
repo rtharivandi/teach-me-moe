@@ -3,7 +3,7 @@
    They show as dotted, clickable words in the dialogue box. Clicking one opens a small card with
    her 2-4 sentence explanation (written once per term and subject, then cached on the server);
    "✋ Explain more" turns it into a raised hand, i.e. a branch of the lesson. */
-import { markdownToFragment } from './render.js';
+import { inlineMathToFragment, markdownToFragment } from './render.js';
 import { state } from './state.js';
 import { $, post } from './util.js';
 
@@ -13,13 +13,15 @@ const explanations = new Map(); /* "subject::term" -> explanation, for this visi
 /* The line without markers (for typing it out letter by letter). */
 export const plainDialogue = (text) => String(text || '').replace(KEYWORD_PATTERN, '$1');
 
-/* Puts the line into `element`, with the marked terms as buttons. */
+/* Puts the line into `element`, with [[marked terms]] as buttons and $inline math$ rendered by KaTeX. */
 export function renderDialogue(element, text) {
   element.textContent = '';
   const source = String(text || '');
   let position = 0;
   for (const match of source.matchAll(KEYWORD_PATTERN)) {
-    element.append(source.slice(position, match.index));
+    if (match.index > position) {
+      element.appendChild(inlineMathToFragment(source.slice(position, match.index)));
+    }
     const term = match[1];
     const button = document.createElement('button');
     button.type = 'button';
@@ -33,7 +35,9 @@ export function renderDialogue(element, text) {
     element.append(button);
     position = match.index + match[0].length;
   }
-  element.append(source.slice(position));
+  if (position < source.length) {
+    element.appendChild(inlineMathToFragment(source.slice(position)));
+  }
 }
 
 function closeKeywordCard() {

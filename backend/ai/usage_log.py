@@ -13,7 +13,7 @@ import time
 from core import paths
 
 # Frames in these modules are the plumbing of a request, not the code that wanted it.
-PLUMBING_MODULES = ("ai.llm", "ai.anthropic_messages", "ai.agent", "ai.usage_log")
+PLUMBING_MODULES = ("ai.llm", "ai.anthropic_messages", "ai.gemini_messages", "ai.agent", "ai.usage_log")
 
 _write_lock = threading.Lock()
 
@@ -66,6 +66,22 @@ def record_anthropic(model: str, usage) -> None:
            getattr(usage, "output_tokens", None), cache_read, None)
 
 
+def record_gemini(model: str, usage_metadata) -> None:
+    """From a Gemini REST response's `usageMetadata` dict (promptTokenCount already includes cached tokens;
+    candidatesTokenCount leaves out thoughtsTokenCount, which are billed as output tokens)."""
+    if not isinstance(usage_metadata, dict):
+        return
+    input_tokens = usage_metadata.get("promptTokenCount")
+    candidates_tokens = usage_metadata.get("candidatesTokenCount")
+    reasoning_tokens = usage_metadata.get("thoughtsTokenCount")
+    cache_hit = usage_metadata.get("cachedContentTokenCount")
+    if candidates_tokens is None and reasoning_tokens is None:
+        output_tokens = None
+    else:
+        output_tokens = (candidates_tokens or 0) + (reasoning_tokens or 0)
+    record("gemini", model, input_tokens, output_tokens, cache_hit, reasoning_tokens)
+
+
 # Rough per-million-token USD list prices: (input_per_million, cached_input_per_million, output_per_million).
 # Used only for a ball-park study cost readout in Settings; unknown models report None.
 MODEL_RATES_PER_MILLION = (
@@ -81,6 +97,17 @@ MODEL_RATES_PER_MILLION = (
     ("gpt-4.1", (2.00, 0.50, 8.00)),
     ("gpt-5-mini", (0.25, 0.025, 2.00)),
     ("gpt-5", (1.25, 0.125, 10.0)),
+    ("gemini-4-carbon", (4.00, 0.20, 20.00)),
+    ("gemini-4-neon", (3.00, 0.15, 15.00)),
+    ("gemini-4-hydrogen", (1.50, 0.075, 7.50)),
+    ("gemini-3.8-flash", (0.75, 0.075, 3.75)),
+    ("gemini-3.6-flash", (0.75, 0.075, 3.75)),
+    ("gemini-3.5-flash-lite", (0.10, 0.01, 0.40)),
+    ("gemini-3.1-pro", (2.00, 0.20, 12.00)),
+    ("gemini-3-flash", (0.50, 0.05, 3.00)),
+    ("gemini-2.5-flash-lite", (0.10, 0.01, 0.40)),
+    ("gemini-2.5-flash", (0.30, 0.03, 2.50)),
+    ("gemini-2.5-pro", (1.25, 0.125, 10.00)),
 )
 
 

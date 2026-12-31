@@ -3,12 +3,11 @@ adds the concepts to the library and writes their notes from the slides."""
 from __future__ import annotations
 
 from typing import Optional
-from urllib.parse import unquote
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from materials import library
+from materials import library, uploads
 from materials import notes_jobs
 from materials import slides
 from routes.library_notes import get_library
@@ -101,12 +100,10 @@ def _upload_response(record: dict) -> dict:
 
 @router.post("/api/slides")
 async def upload_slides(request: Request):
-    if int(request.headers.get("content-length") or 0) > slides.MAX_UPLOAD_BYTES:
-        raise HTTPException(413, "File too large (max 50 MB).")
-    data = await request.body()
-    if not data or len(data) > slides.MAX_UPLOAD_BYTES:
-        raise HTTPException(400, "Empty or too large upload.")
-    filename = unquote(request.headers.get("x-filename") or "slides.pdf")[:200]
+    return await uploads.process(request, slides.MAX_UPLOAD_BYTES, "slides.pdf", _parse_upload)
+
+
+def _parse_upload(data: bytes, filename: str):
     return _upload_response(slides.create_upload(data, filename))
 
 

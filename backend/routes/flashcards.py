@@ -6,7 +6,6 @@ import re
 import shutil
 import time
 from pathlib import Path
-from urllib.parse import unquote
 
 from typing import List, Optional
 
@@ -15,9 +14,9 @@ from pydantic import BaseModel, Field
 
 from materials import anki
 from materials import card_maker
-from materials import library
+from materials import library, uploads
 from materials import notes_jobs
-from core import paths
+from core import files, paths
 from lessons import finals
 from lessons import session_store
 from lessons.lesson_digest import lecture_digest
@@ -36,13 +35,11 @@ def _deck_path(set_id: str) -> Path:
 
 @router.post("/api/anki/import")
 async def import_deck(request: Request):
-    if int(request.headers.get("content-length") or 0) > MAX_UPLOAD_BYTES:
-        raise HTTPException(413, "File too large (max 200 MB).")
-    data = await request.body()
-    if not data or len(data) > MAX_UPLOAD_BYTES:
-        raise HTTPException(400, "Empty or too large upload.")
-    filename = unquote(request.headers.get("x-filename") or "deck.apkg")[:200]
-    set_id = str(int(time.time() * 1000))
+    return await uploads.process(request, MAX_UPLOAD_BYTES, "deck.apkg", _parse_upload)
+
+
+def _parse_upload(data: bytes, filename: str):
+    set_id = files.new_identifier(paths.ANKI_DIR)
     try:
         imported = anki.import_file(data, filename, paths.ANKI_MEDIA_DIR / set_id, f"/anki-media/{set_id}")
     except ValueError as error:
@@ -50,7 +47,7 @@ async def import_deck(request: Request):
     except Exception as error:
         raise HTTPException(400, f"Could not read this file: {error}")
     record = {"id": set_id, "name": imported["name"], "created": time.time(), "cards": imported["cards"]}
-    _deck_path(set_id).write_text(json.dumps(record), encoding="utf-8")
+    files.write_json(_deck_path(set_id), record)
     return {"id": set_id, "name": record["name"], "count": len(record["cards"]), "warnings": imported["warnings"]}
 
 

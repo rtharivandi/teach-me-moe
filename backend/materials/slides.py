@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import Optional
 
 from materials import library
-from core import paths
+from core import files, paths
 
 UPLOAD_ID_PATTERN = re.compile(r"[0-9]{10,}")
 MAX_UPLOAD_BYTES = 50 * 1024 * 1024
@@ -183,7 +183,7 @@ def create_upload(data: bytes, filename: str) -> dict:
     _purge_old_uploads()
     filename = safe_filename(filename)
     slides = extract_slides(data, filename)
-    upload_id = str(int(time.time() * 1000))
+    upload_id = files.new_identifier(paths.UPLOADS_DIR, suffix="")
     folder = _upload_dir(upload_id)
     folder.mkdir(parents=True)
     (folder / filename).write_bytes(data)

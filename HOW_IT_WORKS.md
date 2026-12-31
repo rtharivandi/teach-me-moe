@@ -67,15 +67,19 @@ backend/
 
   ai/                  -- talking to the model --
     llm.py             The model call itself (llm_call) and the settings from .env.secret: the providers
-                       (OpenAI, Anthropic, OpenRouter, DeepSeek, Custom), one key + model each, their model lists.
-                       Helper calls pass thinking=False (sends thinking: disabled on DeepSeek, low effort on Claude);
+                       (OpenAI, Anthropic, Gemini, OpenRouter, DeepSeek, Custom), one key + model each, their model lists.
+                       Helper calls pass thinking=False (sends thinking: disabled on DeepSeek, low effort on Claude/Gemini);
                        when DeepSeek thinking is on, requests get at least 32,000 max_tokens.
     anthropic_messages.py  Claude through Anthropic's own SDK (reused client): translates the app's OpenAI-format
                        conversation to the Messages API and back (Claude's thinking blocks go back unchanged), sets
                        prompt caching (split before the volatile tail of lesson/chat prompts + rolling conversation
                        cache; skipped on one-shot calls), and lowers effort on helper passes.
+    gemini_messages.py Gemini through Google's native REST API (v1beta generateContent + /v1beta/models via httpx
+                       with x-goog-api-key): translates OpenAI messages/tools/images to Gemini parts, echoes raw
+                       provider_blocks back so thoughtSignature tokens survive tool turns, and adapts thinkingConfig
+                       by Gemini family (thinkingLevel for 3/4, thinkingBudget for 2.5).
     agent.py           The conversation with the model: the tool loop for lessons, the chat, parse_json. Echoes
-                       Claude's provider_blocks and DeepSeek's reasoning_content back across tool-call turns.
+                       Claude/Gemini provider_blocks and DeepSeek's reasoning_content back across tool-call turns.
     tools.py           The tools the model may call (calculate, read notes, remember facts, look things up...).
     calculator.py      The safe calculator behind the `calculate` tool.
     prompts.py         Builds the lesson and chat prompts: fills the slots of prompt_texts/lesson.md, chat.md.
@@ -88,6 +92,7 @@ backend/
   lessons/             -- making and running lessons --
     lesson_pipeline.py From the model's lesson JSON to a checked, saved lesson (the steps are in section 3).
     lesson_review.py   The co-teacher pass that checks a new lesson.
+    checkpoints.py     The next stage and saved work for a streamed lesson, in generations/<id>.json.
     lesson_requests.py The request text for lessons from slides and for Explain / Test me.
     lesson_digest.py   A lesson turned into short text for other prompts.
     session_store.py   Lesson records for the API: ids, summaries for lists (cached).
@@ -108,6 +113,7 @@ backend/
 
   materials/           -- the student's own material --
     library.py         The library (Subject > Chapter > Concept > lessons): library.json, notes files, moving things.
+    uploads.py         Bounded upload readers and background parsers for slides and Anki.
     slides.py          Reading PDF/HTML decks into text.    slides_planner.py  Her plan for an uploaded deck.
     anki.py            Importing Anki decks.             card_maker.py      Generates flashcards from chapters or missed final points.
     notes_writer.py    A concept's TL;DR notes.             notes_jobs.py      When notes get (re)written.
@@ -261,6 +267,7 @@ She declares an engine in a lesson; `engine_builder.build_engine` writes its Jav
 
 | File in `backend/routes/` | Endpoints |
 |---|---|
+| `lessons.py` and `generation_stream.py` | List saved preparations at `GET /api/generations`, join or resume with `POST /api/generations/{id}/resume`, and dismiss or discard with `DELETE /api/generations/{id}`. See [recovery behaviour](BACKEND_IDEAS.md). |
 | `lessons.py` | `/api/lecture`, `/api/sessions` (list, open, delete, `/redraw`), `/api/study`, `/api/concepts/{id}/build` (all three support `?stream=1` SSE progress), `/api/interrupt`, `/api/keyword` |
 | `final_questions.py` | `/api/sessions/{id}/final`, `/api/sessions/{id}/final/grade` |
 | `library_notes.py` | `/api/library` (+ `/move`, `/rename`, `/subject-icon`, `/concepts`, deleting), `/api/search`, `/api/chapters/{id}/notes`, `/api/concepts/{id}/notes` |
@@ -411,7 +418,9 @@ More detail (conventions, adding a page): `frontend/README.md`.
 | `prepare.js` | the "Net-san is preparing your lesson" scene |
 | `keywords.js` | clickable [[keywords]] in her dialogue |
 | `render.js` | Markdown + maths (KaTeX) for the board and notes |
-| `library.js` | the My Library rail: tree, rename, ⋯ menus |
+| `generations.js` | Home controls for reconnecting to preparation, resuming a saved stage and opening the finished lesson |
+| `library.js` | My Library navigation, search, editing and menus shared by the sidebar and notebook |
+| `library-book.js` | Coloured subject tabs, scroll positions and moving the library pages into and out of the notebook dialog. See `css/library.css` for both layouts. |
 | `drag-and-drop.js` | dragging to rearrange (the rail and the slides plan) |
 | `notes.js` | the notes page of a chapter; Explain / Test me |
 | `slides.js` | Bring your slides: upload, plan review, approve |
@@ -437,7 +446,7 @@ None of the tests touch your data or call the real model.
 
 | Part | Where | What it checks |
 |---|---|---|
-| The whole app | `tests/backend/test_scenario.py` | 54 requests through the real API (lessons, raised hands, grading, notes, library, slides, chat, cards, engines, errors) with a **fake model** (`fake_model.py`), on a temporary data folder. Every response **and every prompt sent to the model** is compared with a recording (`golden/scenario.json`). |
+| The whole app | `tests/backend/test_scenario.py` | 65 requests through the real API (lessons, raised hands, grading, notes, library, slides, chat, cards, engines, errors) with a **fake model** (`fake_model.py`), on a temporary data folder. Every response **and every prompt sent to the model** is compared with a recording (`golden/scenario.json`). |
 | Small helpers | `tests/backend/test_units.py` | calculator, stars, the lines file, slide reading, folder names |
 | Progress map | `tests/frontend/subway.test.mjs` | the subway map's layout |
 | Every page | `tests/browser/smoke.mjs` | headless Chrome on the real app with the fake model: every page, a lesson with questions, raising a hand, the final question, notes, slides, drag and drop, chat, cards and skits, settings and the pomodoro; fails on any error in the page |
@@ -473,7 +482,7 @@ record the new behaviour: `UPDATE_GOLDEN=1 .venv/bin/python -m unittest tests.ba
 | when she shows real pictures, and which | `backend/prompt_texts/pictures_plan.md`, `pictures_choose.md` (the pass after a lesson), `web_lookup.md` (her own find_image) | `backend/internet/web_images.py`; the photo look: `.photo` in `frontend/css/components.css` |
 | how figures are checked (what counts as wrong) | `backend/prompt_texts/figure_check.md` | `backend/visuals/figure_check.py` (`MAX_LOOKS`, rendering) |
 | when/how she looks things up online | `backend/prompt_texts/web_lookup.md` (the rules), Settings → Looking things up (on/off, Tavily key) | `backend/internet/web_lookup.py`, `tools.WEB_TOOLS` |
-| add a provider | `PROVIDERS` in `backend/ai/llm.py` (OpenAI-compatible: a base URL is enough) | `backend/ai/anthropic_messages.py` for one with its own API |
+| add a provider | `PROVIDERS` in `backend/ai/llm.py` (OpenAI-compatible: a base URL is enough) | `backend/ai/anthropic_messages.py` or `gemini_messages.py` for one with its own API |
 | add a new tool the model can use | `backend/ai/tools.py` | add the function to `TOOL_HANDLERS` and describe it in `TOOLS` with `_tool(...)` |
 | add a new API endpoint | the matching file in `backend/routes/` | copy any `@router.post(...)` function (a new file: add it to `routes/__init__.py`) |
 | change how the board / question card looks | `frontend/css/lesson.css` | `#board`, `.side`, `#qcard` |

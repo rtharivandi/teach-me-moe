@@ -297,12 +297,50 @@ def _report(on_progress: Optional[Callable[[str, str, str], None]], stage: str, 
 
 # ---------------------------------------------------------------- the whole pipeline
 def generate_lecture(request_text: str, mode: str, tools: Optional[list] = None, illustrate: bool = True,
-                     on_progress: Optional[Callable[[str, str, str], None]] = None) -> dict:
+                     on_progress: Optional[Callable[[str, str, str], None]] = None, checkpoint=None) -> dict:
     """Net-san writes a lecture; review and engine builds run in parallel, then initial SVG checks run
     in parallel with real pictures and extra illustrations before checking any newly added drawings."""
-    _report(on_progress, "drafting", "Drafting the lesson & checking every number…", "thinking")
-    raw_lecture = run_teacher_agent(request_text, mode=mode, tools=tools)
-    lecture = normalize_lecture(raw_lecture)
+    saved = checkpoint.data if checkpoint else {}
+    stage = saved.get("stage", "drafting")
+    lecture = saved.get("lecture")
+    if stage == "drafting":
+        _report(on_progress, "drafting", "Drafting the lesson & checking every number…", "thinking")
+        raw_lecture = run_teacher_agent(request_text, mode=mode, tools=tools)
+        lecture = normalize_lecture(raw_lecture)
+        declarations = raw_lecture.get("new_engines") or []
+        if checkpoint:
+            checkpoint.advance("reviewing", lecture, declarations=declarations)
+        stage = "reviewing"
+    else:
+        declarations = saved.get("declarations", [])
+
+    if stage == "reviewing":
+        _review(lecture, {"new_engines": declarations}, illustrate, mode, on_progress)
+        if checkpoint:
+            checkpoint.advance("visuals", lecture)
+        stage = "visuals"
+
+    if stage == "visuals":
+        added = _illustrate(lecture, illustrate, on_progress)
+        if checkpoint:
+            checkpoint.advance("polishing", lecture, added=added)
+        stage = "polishing"
+    else:
+        added = saved.get("added", [])
+
+    if stage == "polishing":
+        steps = all_steps(lecture)
+        added_svgs = [steps[index] for index in added]
+        if added_svgs:
+            _report(on_progress, "polishing", "Inspecting the new drawings & tidying the chalk…", "chalk")
+            check_figures(added_svgs, lecture["title"])
+        if checkpoint:
+            checkpoint.advance("saving", lecture)
+    _report(on_progress, "saving", "Filing your lesson & opening the board…", "relaxed")
+    return lecture
+
+
+def _review(lecture, raw_lecture, illustrate, mode, on_progress):
     steps = all_steps(lecture)
 
     has_engine_work = any(
@@ -331,6 +369,9 @@ def generate_lecture(request_text: str, mode: str, tools: Optional[list] = None,
     resolve_engine_steps(steps)
     apply_pictures(lecture, planned_pictures)
 
+
+def _illustrate(lecture, illustrate, on_progress):
+    steps = all_steps(lecture)
     # Batch 2: initial SVGs already have their reviewed dialogue/caption; checking them overlaps directly
     # with illustrating the remaining text-only steps (pictures are already inserted above).
     initial_svgs = [step for step in steps if step["format"] == "svg" and step.get("body")]
@@ -360,10 +401,6 @@ def generate_lecture(request_text: str, mode: str, tools: Optional[list] = None,
         if initial_svgs:
             check_figures(initial_svgs, lecture["title"])
 
-    added_svgs = [step for step in all_steps(lecture)
-                  if step["format"] == "svg" and step.get("body") and id(step) not in initial_svg_ids]
-    if added_svgs:
-        _report(on_progress, "polishing", "Inspecting the new drawings & tidying the chalk…", "chalk")
-        check_figures(added_svgs, lecture["title"])
-    _report(on_progress, "saving", "Filing your lesson & opening the board…", "relaxed")
-    return lecture
+    # Positions survive JSON round trips. Object identities are only useful within this pass.
+    return [index for index, step in enumerate(all_steps(lecture))
+            if step["format"] == "svg" and step.get("body") and id(step) not in initial_svg_ids]

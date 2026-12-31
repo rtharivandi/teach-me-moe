@@ -23,7 +23,7 @@ class SelectiveGZip(GZipMiddleware):
     """GZip text responses (html/json/js) but not binaries that are already
     compressed -- re-gzipping a 2 MB woff2 per request costs CPU and saves nothing."""
 
-    SKIP_PREFIXES = ("/fonts/", "/sprites/", "/anki-media/", "/stock/")
+    SKIP_PREFIXES = ("/fonts/", "/sprites/", "/voices/", "/anki-media/", "/stock/")
 
     async def __call__(self, scope, receive, send):
         if scope.get("type") == "http" and scope.get("path", "").startswith(self.SKIP_PREFIXES):
@@ -73,6 +73,7 @@ for router in ROUTERS:
 
 app.mount("/anki-media", StaticFiles(directory=paths.ANKI_MEDIA_DIR), name="anki-media")
 app.mount("/sprites", StaticFiles(directory=paths.SPRITES_DIR), name="sprites")
+app.mount("/voices", StaticFiles(directory=paths.VOICES_DIR, check_dir=False), name="voices")
 for folder in ("fonts", "icons", "css", "js"):
     app.mount(f"/{folder}", StaticFiles(directory=paths.FRONTEND_DIR / folder, check_dir=False), name=folder)
 

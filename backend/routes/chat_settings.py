@@ -8,6 +8,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
 from core import lines
+from ai import activity
 from ai import llm
 from ai import usage_log
 from ai.agent import run_chat
@@ -29,7 +30,7 @@ class ChatMood(BaseModel):
 
 
 class ChatRequest(BaseModel):
-    messages: list[ChatMessage] = Field(min_length=1, max_length=40)
+    messages: list[ChatMessage] = Field(min_length=1, max_length=60)
     mood: Optional[ChatMood] = None
 
 
@@ -82,6 +83,26 @@ def sprites():
     return sprite_manifest()
 
 
+VOICE_EXTENSIONS = {".mp3", ".opus", ".ogg", ".wav", ".m4a"}
+
+
+@router.get("/api/voices")
+def voices():
+    """Auto-discovered short voice barks in voices/ grouped by name (e.g. happy_1.mp3 -> 'happy', ohayo.mp3 -> 'ohayo')."""
+    import re
+    from core import paths
+    grouped: dict[str, list[str]] = {}
+    if not paths.VOICES_DIR.is_dir():
+        return grouped
+    for audio_file in sorted(paths.VOICES_DIR.iterdir()):
+        if not audio_file.is_file() or audio_file.suffix.lower() not in VOICE_EXTENSIONS:
+            continue
+        name = re.sub(r"_\d+$", "", audio_file.stem).lower()
+        if name:
+            grouped.setdefault(name, []).append(audio_file.name)
+    return grouped
+
+
 # ---------------------------------------------------------------- model settings
 class ConfigRequest(BaseModel):
     provider: str = Field(min_length=1, max_length=20)  # the provider to save and use
@@ -131,3 +152,9 @@ def test_config():
 def usage_summary(days: int = 7):
     """Token counts, prompt-cache hit rate, and rough cost estimate from teacher-memory/usage.jsonl."""
     return usage_log.summarize_usage(days=max(1, min(days, 90)))
+
+
+@router.get("/api/activity")
+def live_activity():
+    """Returns Net-san's currently running tool or internet lookup (if any) for the head badge."""
+    return {"active": activity.current_activity()}

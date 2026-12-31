@@ -98,7 +98,7 @@ def main() -> None:
     config = json.loads((SOURCE_DIR / "sprites.json").read_text(encoding="utf-8"))
     renamed = config.get("files", {})
     OUTPUT_DIR.mkdir(exist_ok=True)
-
+    
     names = set()
     for expression in config["expressions"].values():
         names.update(expression["frames"])

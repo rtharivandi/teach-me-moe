@@ -1,12 +1,14 @@
 /* home.js — the Home page (#/home): the greeting (with the student's name once she knows it), topic
    suggestions, "Continue learning" and the recent lessons. */
+import { renderGenerations } from './generations.js';
+import { readDraft } from './final-question.js';
 import { icon, setLabelWithIcon } from './icons.js';
 import { startLesson } from './lesson.js';
 import { EXAMPLES, state, store } from './state.js';
 import { $, api, element, nav } from './util.js';
 
 const RECENT_LESSONS_SHOWN = 4;
-const REVISIT_SHOWN = 4;
+const REVIEW_INTERVAL_DAYS = 7;
 const DAY_SECONDS = 86400;
 const EXAM_KEY_PATTERN = /exam|test|midterm|final|quiz|deadline/i;
 const ISO_DATE_PATTERN = /\b(20\d{2}-\d{2}-\d{2})\b/;
@@ -81,6 +83,7 @@ function renderExamCountdown(profile) {
 
 export function renderHome() {
   greetByName();
+  renderGenerations();
   renderSuggestions();
   renderContinueTile();
   renderRevisitLessons();
@@ -110,7 +113,7 @@ function syncShelfTabs() {
   revisitPane.hidden = !showRevisit;
   recentPane.hidden = showRevisit;
   hint.textContent = showRevisit
-    ? 'Lower scores & older lessons worth a quick second look'
+    ? 'From your feedback & earlier lessons'
     : 'Your latest chalkboard sessions';
 }
 
@@ -133,49 +136,55 @@ function renderRevisitLessons() {
   state.sessions.forEach((session) => {
     if (session.kind !== 'lesson') return;
     const ageDays = session.created ? Math.floor((nowSeconds - session.created) / DAY_SECONDS) : 0;
-    if (session.best !== null && session.best !== undefined && session.best <= 3) {
-      candidates.push({
-        session,
-        priority: session.best,
-        ageDays,
-        badge: `★${session.best} · Try again`,
-        tone: 'low',
-      });
+    const due = (timestamp) => !timestamp || nowSeconds - timestamp >= REVIEW_INTERVAL_DAYS * DAY_SECONDS;
+    const practice = session.practice;
+    const points = practice?.points || [];
+    if (points.length) {
+      for (const point of points) {
+        if (due(point.success)) candidates.push({ session, point, priority: 0, ageDays, badge: 'Try it again ▶' });
+      }
+      return;
+    }
+    if (!due(practice?.success)) return;
+    if (session.best != null && session.best <= 3) {
+      candidates.push({ session, priority: session.best, ageDays, badge: 'Review lesson ▶' });
     } else if (!session.best && ageDays >= 3) {
-      candidates.push({
-        session,
-        priority: 4,
-        ageDays,
-        badge: `${ageDays}d ago · Take final`,
-        tone: 'untested',
-      });
-    } else if (session.best && ageDays >= 7) {
-      candidates.push({
-        session,
-        priority: 5,
-        ageDays,
-        badge: `${ageDays}d ago · Refresh`,
-        tone: 'rusty',
-      });
+      candidates.push({ session, priority: 4, ageDays, badge: 'Continue lesson ▶' });
+    } else if (session.best && ageDays >= REVIEW_INTERVAL_DAYS) {
+      candidates.push({ session, priority: 5, ageDays, badge: 'Refresh ▶' });
     }
   });
   candidates.sort((first, second) => first.priority - second.priority || second.ageDays - first.ageDays);
-  const picked = candidates.slice(0, REVISIT_SHOWN);
-  revisitCount = picked.length;
-  if (countBadge) countBadge.textContent = picked.length ? String(picked.length) : '';
-  list.innerHTML = '';
-  picked.forEach(({ session, badge, tone }) => {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'revisit-item';
+  revisitCount = candidates.length;
+  countBadge.textContent = revisitCount ? String(revisitCount) : '';
+  list.replaceChildren();
+  candidates.forEach(({ session, point, badge }, index) => {
+    const button = element('button', 'review-slip');
+    button.hidden = index > 0;
     button.append(
-      element('small', '', session.concept || session.subject),
-      element('span', 'revisit-title', session.title || session.concept),
-      element('span', 'revisit-badge ' + tone, badge),
+      element('b', '', (point ? '✎ One more try · ' : '') + (session.concept || session.subject)),
+      element('span', 'revisit-title', point?.prompt || session.title || session.concept),
     );
-    button.onclick = () => nav('#/lesson/' + session.id);
-    list.appendChild(button);
+    if (point) button.append(element('span', 'review-focus', 'Practise · ' + point.point));
+    button.append(element('span', 'review-go', badge));
+    let route = '#/lesson/' + session.id;
+    if (point) route += `/final/${point.id}/${point.index}`;
+    button.onclick = () => nav(route);
+    list.append(button);
   });
+  if (revisitCount > 1) {
+    const more = element('button', 'ghost review-more', `See all (${revisitCount})`);
+    more.setAttribute('aria-expanded', 'false');
+    more.onclick = () => {
+      const expand = more.getAttribute('aria-expanded') === 'false';
+      more.setAttribute('aria-expanded', String(expand));
+      more.textContent = expand ? 'Show less' : `See all (${revisitCount})`;
+      list.querySelectorAll('.review-slip').forEach((button, index) => {
+        button.hidden = !expand && index > 0;
+      });
+    };
+    list.append(more);
+  }
 }
 
 function renderSuggestions() {
@@ -209,22 +218,35 @@ function renderContinueTile() {
     return;
   }
   banner.hidden = false;
+  const bookmark = store.get('bookmark:' + last.id, null);
+  const final = bookmark?.type === 'final';
+  const draft = final && readDraft(last.id, bookmark.id);
+  let actionLabel = 'Resume ▶';
+  let heading = 'Continue where you left off';
+  let route = '#/lesson/' + last.id;
+  if (bookmark) {
+    route += '/' + (final ? 'final' : 'step') + '/' + bookmark.id;
+    heading = last.concept || last.title;
+    if (bookmark.type === 'answer') actionLabel = 'Continue answer ▶';
+    if (final) actionLabel = draft || !bookmark.graded ? 'Finish final ▶' : 'View grade ▶';
+    if (draft) heading += ' · Draft in this tab';
+  }
   const meta = element('div', 'hresume-meta');
   const iconWrap = element('span', 'hresume-ic');
   iconWrap.appendChild(icon('book'));
   const textWrap = element('div', 'hresume-text');
   textWrap.append(
-    element('small', '', 'Continue where you left off'),
-    element('b', '', last.title || last.concept),
+    element('small', '', heading),
+    element('b', '', bookmark?.label || last.title || last.concept),
   );
   meta.append(iconWrap, textWrap);
-  const action = element('span', 'hresume-go', 'Resume ▶');
+  const action = element('span', 'hresume-go', actionLabel);
   banner.append(meta, action);
-  banner.onclick = () => nav('#/lesson/' + last.id);
+  banner.onclick = () => nav(route);
   banner.onkeydown = (event) => {
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
-      nav('#/lesson/' + last.id);
+      nav(route);
     }
   };
 }

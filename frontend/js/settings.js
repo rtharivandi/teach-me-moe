@@ -1,7 +1,7 @@
 /* settings.js — the pomodoro timer (the pill in the header), the Settings page (timer, focus mode,
    what Net-san remembers about the student, the model and API keys, looking things up, FIH mode). */
 import { fihWanted, setFih } from './fih.js';
-import { clicksOn, playChime } from './sounds.js';
+import { clicksOn, playChime, stopVoice, voiceOn } from './sounds.js';
 import { hooks, store } from './state.js';
 import { bubble, isQuiet, setQuiet, settleLater } from './ui.js';
 import { $, api, element, post } from './util.js';
@@ -175,6 +175,7 @@ export async function loadSettings() {
   $('pbrk').value = pomodoroState.brk;
   $('psound').checked = store.get('sound', true) !== false;
   $('pclicks').checked = clicksOn();
+  $('pvoice').checked = voiceOn();
   $('pquiet').checked = isQuiet();
   $('fih').checked = fihWanted();
   showStatus('');
@@ -360,6 +361,10 @@ $('pcount').onclick = () => {
 };
 $('psound').onchange = () => store.set('sound', $('psound').checked);
 $('pclicks').onchange = () => store.set('clicks', $('pclicks').checked);
+$('pvoice').onchange = () => {
+  store.set('voice', $('pvoice').checked);
+  if (!$('pvoice').checked) stopVoice();
+};
 $('pquiet').onchange = () => setQuiet($('pquiet').checked);
 $('fih').onchange = () => {
   setFih($('fih').checked);

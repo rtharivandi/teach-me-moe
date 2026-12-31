@@ -14,7 +14,7 @@ import re
 from pathlib import Path
 from typing import Optional
 
-from core import paths
+from core import files, paths
 from lessons import finals
 from materials import library
 
@@ -28,9 +28,9 @@ SVG_TEXT_TAG = re.compile(r"<text\b[^>]*>(.*?)</text>", re.IGNORECASE | re.DOTAL
 ANY_XML_TAG = re.compile(r"<[^>]+>")
 MARKDOWN_NOISE = re.compile(r"[`*_#>]+|\[\[|\]\]")
 
-_SESSION_CACHE: dict = {}  # session_id -> (mtime, list[(where, display_text, normalized_text)])
-_NOTES_CACHE: dict = {}    # path_str -> (mtime, display_text, normalized_text)
-_DECK_CACHE: dict = {}     # path_str -> (mtime, list[(slide_number, display_text, normalized_text)])
+_SESSION_CACHE: dict = paths.file_cache()  # path -> (mtime, list[(where, display_text, normalized_text)])
+_NOTES_CACHE: dict = paths.file_cache()    # path_str -> (mtime, display_text, normalized_text)
+_DECK_CACHE: dict = paths.file_cache()     # path_str -> (mtime, list[(slide_number, display_text, normalized_text)])
 
 
 def _normalize(text: str) -> str:
@@ -143,10 +143,10 @@ def _session_chunks(session_id: str) -> list[tuple[str, str, str]]:
     except library.LibraryError:
         return []
     if not path.exists():
-        _SESSION_CACHE.pop(session_id, None)
+        _SESSION_CACHE.pop(path, None)
         return []
-    modified = path.stat().st_mtime
-    cached = _SESSION_CACHE.get(session_id)
+    modified = files.version(path)
+    cached = _SESSION_CACHE.get(path)
     if cached and cached[0] == modified:
         return cached[1]
     try:
@@ -154,7 +154,7 @@ def _session_chunks(session_id: str) -> list[tuple[str, str, str]]:
     except Exception:
         return []
     chunks = _extract_session_chunks(record)
-    _SESSION_CACHE[session_id] = (modified, chunks)
+    _SESSION_CACHE[path] = (modified, chunks)
     return chunks
 
 
@@ -163,7 +163,7 @@ def _notes_chunk(path: Path) -> Optional[tuple[str, str]]:
     if not path.exists():
         _NOTES_CACHE.pop(key, None)
         return None
-    modified = path.stat().st_mtime
+    modified = files.version(path)
     cached = _NOTES_CACHE.get(key)
     if cached and cached[0] == modified:
         return cached[1], cached[2]
@@ -183,7 +183,7 @@ def _deck_chunks(subject: dict, deck: dict) -> list[tuple[int, str, str]]:
     if not path.exists():
         _DECK_CACHE.pop(key, None)
         return []
-    modified = path.stat().st_mtime
+    modified = files.version(path)
     cached = _DECK_CACHE.get(key)
     if cached and cached[0] == modified:
         return cached[1]

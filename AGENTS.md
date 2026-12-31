@@ -51,6 +51,15 @@ OpenRouter, DeepSeek and Custom through the OpenAI client; Anthropic through its
 - Do not commit or push unless the owner asks. Before big changes, make a backup if there is no
   recent commit.
 
+**Explaining things to the owner**
+- Keep responses short, plain, and easy to scan—short sentences, clear headings, numbered steps, and
+  small tables instead of dense walls of prose or shorthand jargon. Still briefly explain *what*
+  caused the issue, *what* changed, and *why*.
+- Always separate what you directly tested from what you only deduced from reading the code or docs
+  (e.g., "On paper X avoids Y because of how Z works, though I haven't run it against the live API yet").
+- When auditing or proposing UI changes, show screenshots or concrete visual examples instead of
+  describing CSS selectors or layout tweaks in the abstract.
+
 ## Running and checking
 
 ```sh
@@ -112,7 +121,7 @@ python3 scripts/build_sprites.py                            # after changing a d
   is empty); a line may name its own face, `(pouting) Hmph.`, which wins over the one the code passes
   (`lines.pickLine`). Her drawings via `setSprite(expression)` with names from `sprites.json`; outside
   lessons she returns to `casual` a few seconds after a reaction (`ui.settleLater`).
-- CSS: one file per page, tokens from `tokens.css`, `responsive.css` stays last.
+- CSS: one file per page, tokens from `tokens.css`, `responsive.css` stays last. Use the strict 4px spacing scale (`--space-1`..`--space-8`) and Gestalt semantic tokens (`--gap-micro` < `--gap-inline` < `--gap-group` < `--gap-region` < `--gap-section`, and `--pad-control` < `--pad-nested` < `--pad-card` < `--pad-card-lg`) so inner spacing is always tighter than sibling and outer spacing.
 
 ## Gotchas
 

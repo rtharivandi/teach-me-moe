@@ -58,8 +58,16 @@ async function ensureMermaid() {
           securityLevel: 'strict',
           look: 'handDrawn',
           theme: 'base',
-          flowchart: { htmlLabels: false, useMaxWidth: true },
-          sequence: { useMaxWidth: true },
+          htmlLabels: false,
+          flowchart: {
+            htmlLabels: false,
+            useMaxWidth: true,
+            padding: 22,
+            nodeSpacing: 46,
+            rankSpacing: 56,
+            wrappingWidth: 260,
+          },
+          sequence: { useMaxWidth: true, boxMargin: 12, messageMargin: 36 },
           themeVariables: {
             fontFamily: '"Klee One", cursive',
             fontSize: '16px',
@@ -220,12 +228,42 @@ function renderPacket(container, rawBody) {
   container.appendChild(wrapper);
 }
 
+function expandMermaidViewBox(svgElement, margin = 14) {
+  /* Mermaid's handDrawn Rough.js strokes and wider webfont glyphs can extend a few pixels outside
+     the tight viewBox Mermaid computes; expanding viewBox to the real rendered bbox stops clipping. */
+  try {
+    const bbox = svgElement.getBBox();
+    if (!bbox || !Number.isFinite(bbox.width) || bbox.width <= 0 || bbox.height <= 0) return;
+    const rawViewBox = (svgElement.getAttribute('viewBox') || '').trim().split(/[\s,]+/).map(Number);
+    let minX = bbox.x;
+    let minY = bbox.y;
+    let maxX = bbox.x + bbox.width;
+    let maxY = bbox.y + bbox.height;
+    if (rawViewBox.length === 4 && rawViewBox.every(Number.isFinite)) {
+      minX = Math.min(minX, rawViewBox[0]);
+      minY = Math.min(minY, rawViewBox[1]);
+      maxX = Math.max(maxX, rawViewBox[0] + rawViewBox[2]);
+      maxY = Math.max(maxY, rawViewBox[1] + rawViewBox[3]);
+    }
+    const paddedX = Math.floor(minX - margin);
+    const paddedY = Math.floor(minY - margin);
+    const paddedWidth = Math.ceil(maxX - minX + margin * 2);
+    const paddedHeight = Math.ceil(maxY - minY + margin * 2);
+    svgElement.setAttribute('viewBox', `${paddedX} ${paddedY} ${paddedWidth} ${paddedHeight}`);
+  } catch (bboxError) {
+    /* getBBox can throw if the diagram is mounted inside a hidden tab; keep Mermaid's viewBox. */
+  }
+}
+
 /* ---------- mermaid (handDrawn chalk flowcharts, sequences, state/node graphs) ---------- */
 async function renderMermaid(container, rawBody) {
   const source = stripCodeFence(rawBody);
   if (!source) return;
   container.replaceChildren(element('div', 'diagram-loading', 'Drawing diagram…'));
   try {
+    if (document.fonts && document.fonts.ready) {
+      await document.fonts.ready;
+    }
     const mermaid = await ensureMermaid();
     diagramCounter += 1;
     const renderId = `netsan_mermaid_${diagramCounter}`;
@@ -237,8 +275,12 @@ async function renderMermaid(container, rawBody) {
       svgElement.removeAttribute('height');
       svgElement.style.maxWidth = '100%';
       svgElement.style.height = 'auto';
+      svgElement.style.overflow = 'visible';
     }
     container.replaceChildren(stage);
+    if (svgElement) {
+      expandMermaidViewBox(svgElement);
+    }
   } catch (error) {
     showFallback(container, source, 'Could not render Mermaid diagram:');
   }

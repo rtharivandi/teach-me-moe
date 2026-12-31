@@ -1,0 +1,633 @@
+/* One flexible paper page while studying, two facing pages when organising. */
+:root {
+  --library-paper: #fffdf8;
+  --library-line: #efdfdd;
+  --library-bookmark: #ffdfeb;
+  --library-accent: #a5315d;
+  --library-binding: #dc779e;
+}
+
+:root[data-theme="dark"] {
+  --library-paper: #30243c;
+  --library-line: #594264;
+  --library-bookmark: #55304e;
+  --library-accent: #ffadcb;
+  --library-binding: #995379;
+}
+
+main:not(.nosb) > aside.card {
+  background: var(--library-paper);
+  box-shadow: 0 3px var(--pink2), 0 6px var(--library-paper), 0 8px var(--pink2);
+}
+
+#library-pages,
+.library-index {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  gap: var(--gap-group);
+}
+
+#library-pages .libhead h2 {
+  display: flex;
+  gap: var(--gap-inline);
+  align-items: center;
+  font: 1.15rem var(--yuruka);
+  color: var(--library-accent);
+  margin: 0;
+}
+
+#libfilter {
+  height: 36px;
+  padding-left: var(--pad-nested);
+  border: 1px solid var(--pink2);
+}
+
+#hist {
+  padding: 0 var(--space-1);
+  scrollbar-gutter: auto;
+}
+
+.library-label {
+  font: 1.05rem var(--yuruka);
+  color: var(--library-accent);
+  margin-bottom: var(--gap-inline);
+}
+
+#hist .subj-pill {
+  display: flex;
+  width: 100%;
+  gap: var(--gap-inline);
+  padding: var(--pad-control);
+  border: none;
+  border-bottom: 1px solid var(--library-line);
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: .96rem;
+  box-shadow: none;
+}
+
+#hist .subj-pill.active,
+#hist .subj-pill:hover {
+  border-radius: var(--space-3);
+  background: var(--library-bookmark);
+  color: var(--library-accent);
+}
+
+#hist .subj-pill.active {
+  font-family: var(--yuruka);
+}
+
+#hist .subj-pill .nm,
+#hist .chap-nav-name,
+#library-pages .drawer-concept-name {
+  max-width: none;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-clamp: unset;
+  -webkit-line-clamp: unset;
+}
+
+#hist .subj-pill .n {
+  margin-left: auto;
+  font-size: var(--fs-sm);
+}
+
+#hist .subj-pill .dot {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--space-2);
+}
+
+#hist .sicon {
+  width: 18px;
+  height: 18px;
+}
+
+#hist .chap-nav-list {
+  gap: var(--gap-micro);
+  margin-top: var(--gap-inline);
+}
+
+#hist .chap-nav-item {
+  padding: var(--pad-control);
+  border: 0;
+  border-radius: 0;
+  border-bottom: 1px solid var(--library-line);
+  background: transparent;
+  color: var(--ink);
+  box-shadow: none;
+}
+
+#hist .chap-nav-item:is(.active,:hover,:focus-visible) {
+  border-radius: var(--space-3);
+  background: var(--library-bookmark);
+}
+
+#hist .chapter-number {
+  color: var(--library-accent);
+  font: .82rem var(--yuruka);
+}
+
+#hist .chap-nav-name {
+  font-size: .92rem;
+  line-height: 1.5;
+}
+
+#hist .chap-nav-bar {
+  margin-left: var(--space-6);
+  height: 3px;
+}
+
+#hist .chap-nav-add {
+  margin-top: var(--gap-inline);
+}
+
+#organise,
+.search-back,
+.result-heading {
+  background: transparent;
+  color: var(--library-accent);
+  box-shadow: none;
+  border: none;
+  text-align: left;
+  font-size: var(--fs-sm);
+  padding: var(--pad-control);
+  height: auto;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+#organise {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-inline);
+  flex: none;
+  border-radius: 0;
+  border-top: 1px dashed var(--pink2);
+}
+
+#organise span:last-child {
+  margin-left: auto;
+}
+
+#organise:hover,
+.search-back:hover,
+.result-heading:hover {
+  background: var(--library-bookmark);
+}
+
+body.drawer-open aside .library-index {
+  flex: none;
+}
+
+body.drawer-open aside :is(#hist,#libhint) {
+  display: none;
+}
+
+#library-pages #chapter-drawer {
+  background: transparent;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  border: none;
+  padding: 0;
+  box-shadow: none;
+  gap: var(--gap-inline);
+}
+
+#chapter-drawer .drawer-close {
+  order: -1;
+  color: var(--library-accent);
+  background: var(--library-bookmark);
+  border: none;
+  font: 1.2rem var(--yuruka);
+}
+
+.drawer-head-text .drawer-kicker {
+  color: var(--library-accent);
+  text-transform: none;
+  font-size: var(--fs-sm);
+}
+
+#library-pages .drawer-scroll {
+  padding: 0 var(--space-1);
+  scrollbar-gutter: auto;
+  gap: var(--gap-micro);
+}
+
+.drawer-scroll > * {
+  flex-shrink: 0;
+}
+
+.drawer-concept-group.folded .lecture-card {
+  display: none;
+}
+
+.group-toggle {
+  background: var(--library-bookmark);
+  color: var(--library-accent);
+  padding: var(--space-1) var(--pad-control);
+  box-shadow: none;
+}
+
+#library-pages .lecture-card {
+  background: transparent;
+  color: var(--ink);
+  box-shadow: none;
+  border: none;
+  border-bottom: 1px solid var(--library-line);
+  border-radius: 0;
+}
+
+#library-pages .lecture-card:is(:hover,:focus-within,.active) {
+  background: var(--library-bookmark);
+  border-radius: var(--space-3);
+}
+
+#library-pages .lecture-card.active {
+  border-radius: var(--space-1) var(--space-3) var(--space-3) var(--space-1);
+  box-shadow: inset 4px 0 var(--rose);
+}
+
+.lecture-card.active .lecture-card-title::before {
+  content: "Reading now";
+  display: block;
+  margin-bottom: var(--gap-micro);
+  font: .8rem var(--yuruka);
+  color: var(--library-accent);
+}
+
+#library-pages .lecture-card-top {
+  width: 100%;
+  align-items: center;
+  padding: var(--pad-control) var(--space-8) 0 var(--pad-control);
+}
+
+#library-pages .lecture-card-title {
+  white-space: normal;
+  font-size: .92rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+#library-pages .lecture-flag {
+  width: 16px;
+  height: 16px;
+}
+
+#library-pages .lecture-card-strip {
+  background: transparent;
+  width: 100%;
+  border: none;
+  padding: var(--space-1) var(--space-2) var(--space-2) var(--space-8);
+}
+
+#library-pages .lecture-card:not(.unbuilt) .lecture-card-cta {
+  display: none;
+}
+
+#library-pages .lecture-card:has(> .drawer-mini-notes) .lecture-card-strip {
+  padding-right: 64px;
+}
+
+#library-pages .lecture-card > .drawer-mini-notes {
+  position: absolute;
+  bottom: var(--space-1);
+  right: var(--space-1);
+}
+
+#library-pages .lecture-card-menu {
+  top: var(--space-1);
+  right: var(--space-1);
+  opacity: 1;
+  background: transparent;
+  color: var(--library-accent);
+}
+
+#library-pages .lecture-card-menu:hover {
+  background: var(--cream);
+}
+
+#library-pages .lecture-card.unbuilt {
+  border: 1px dashed var(--pink2);
+  border-radius: var(--space-3);
+}
+
+#library-pages .lecture-card.unbuilt .lecture-card-strip {
+  flex-wrap: wrap;
+  gap: var(--gap-micro);
+}
+
+#library-pages .drawer-legend,
+#library-pages .drawer-sublabel {
+  flex-wrap: wrap;
+  font-size: .74rem;
+  gap: var(--gap-inline);
+}
+
+#library-pages .drawer-action-btn {
+  padding: var(--pad-control) var(--space-1);
+  font-size: .84rem;
+  min-width: 0;
+}
+
+#library-pages .drawer-action-btn:nth-child(2) {
+  background: var(--library-bookmark);
+  color: var(--library-accent);
+}
+
+#library-pages .drawer-action-btn:last-child {
+  background: #e8e1ff;
+  color: #583580;
+}
+
+/* Collapsed subject shortcuts stay reachable in a scrolling strip. */
+#library-shortcuts {
+  display: none;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--gap-inline);
+}
+
+@media (min-width:1101px) {
+  body.rail-collapsed #library-shortcuts {
+    display: flex;
+  }
+}
+
+@media (min-width:901px) and (max-width:1100px) {
+  aside:not(.open) #library-shortcuts {
+    display: flex;
+  }
+}
+
+#subject-tabs,
+#book-tabs {
+  display: flex;
+  flex-direction: column;
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow: auto;
+  gap: var(--gap-group);
+  padding: var(--space-2) var(--space-1);
+  scrollbar-width: none;
+}
+
+#subject-tabs {
+  border-block: 1px dashed var(--pink2);
+}
+
+#library-shortcuts button,
+#book-tabs button {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  flex: none;
+  color: var(--ink);
+  background: transparent;
+  border: none;
+  border-radius: var(--space-3);
+  box-shadow: none;
+}
+
+#library-shortcuts button[hidden] {
+  display: none;
+}
+
+#library-shortcuts .uicon,
+.subject-tab .sicon {
+  width: 24px;
+  height: 24px;
+}
+
+.subject-tab[aria-pressed=true],
+.subject-tab.drop-into {
+  outline: 2px solid var(--rose);
+  outline-offset: 2px;
+}
+
+#book-tabs .drop-before {
+  border-top: 3px solid var(--rose);
+}
+
+#quick-organise {
+  margin-top: auto;
+}
+
+#tab-label {
+  position: fixed;
+  z-index: 80;
+  max-width: min(240px,65vw);
+  overflow-wrap: anywhere;
+  padding: var(--pad-control) var(--pad-nested);
+  border-radius: var(--space-3);
+  background: var(--library-paper);
+  color: var(--ink);
+  box-shadow: var(--sh-card);
+  pointer-events: none;
+}
+
+/* The binding separates the live chapter list from the lesson page in the modal. */
+#library-book {
+  --left-page: 37%;
+  position: fixed;
+  margin: auto;
+  width: min(880px,88vw);
+  height: min(740px,84vh);
+  padding: 0;
+  background: var(--library-paper);
+  color: var(--ink);
+  border: var(--space-2) solid var(--library-binding);
+  border-radius: 24px;
+  overflow: visible;
+  box-shadow: 0 6px #913754, 0 20px 52px #431a3e66;
+}
+
+#library-book::backdrop {
+  background: #35173566;
+}
+
+#library-book #library-pages {
+  display: grid;
+  grid-template-columns: var(--left-page) minmax(0,1fr);
+  height: 100%;
+  gap: 0;
+}
+
+#library-book .library-index,
+#library-book #chapter-drawer {
+  min-height: 0;
+  padding: var(--pad-card-lg) var(--space-7);
+}
+
+#library-book .library-index {
+  border-radius: 16px 0 0 16px;
+  background: linear-gradient(90deg,transparent 90%,#8c483512),var(--library-paper);
+  border-right: 1px solid var(--library-line);
+}
+
+#library-book #chapter-drawer {
+  box-shadow: inset 8px 0 16px #9a5d5110;
+}
+
+#library-book #library-pages::after {
+  content: "";
+  position: absolute;
+  top: var(--space-6);
+  bottom: var(--space-6);
+  left: var(--left-page);
+  width: var(--space-8);
+  transform: translateX(-50%);
+  background: radial-gradient(ellipse 17px 4px at center,#ffe5a0 60%,#986045 72%,transparent 80%) center top / 32px 48px repeat-y;
+  pointer-events: none;
+}
+
+#library-book #railhide,
+#library-book .drawer-close {
+  display: none;
+}
+
+#library-book .drawer-head {
+  padding-right: var(--space-8);
+}
+
+#library-book .drawer-title {
+  font-size: 1.48rem;
+}
+
+#library-book .lecture-card-title {
+  font-size: 1rem;
+}
+
+#book-close {
+  position: absolute;
+  top: var(--space-4);
+  right: var(--space-4);
+  z-index: 2;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  background: var(--library-bookmark);
+  color: var(--library-accent);
+}
+
+#book-tabs {
+  position: absolute;
+  left: 100%;
+  top: var(--space-6);
+  max-height: 90%;
+  padding-left: var(--space-2);
+}
+
+#book-tabs .subject-tab {
+  border-radius: 0 var(--space-3) var(--space-3) 0;
+  box-shadow: 0 3px #521b3f36;
+}
+
+#book-message:not(:empty) {
+  position: absolute;
+  bottom: var(--space-2);
+  left: 20%;
+  max-width: 60%;
+  background: var(--library-bookmark);
+  padding: var(--pad-control);
+  border-radius: var(--space-2);
+  z-index: 3;
+}
+
+@media (max-width:900px) {
+  #library-book {
+    width: calc(100vw - 80px);
+    left: -40px;
+    --left-page: 42%;
+  }
+
+  #library-book .library-index,
+  #library-book #chapter-drawer {
+    padding: var(--pad-nested) var(--pad-card);
+  }
+}
+
+@media (max-width:640px) {
+  #library-book #library-pages {
+    display: flex;
+    overflow: auto;
+  }
+
+  #library-book .library-index,
+  #library-book #chapter-drawer {
+    flex: none;
+    min-height: 0;
+    height: auto;
+    max-height: 70vh;
+  }
+
+  #library-book #library-pages::after {
+    display: none;
+  }
+}
+
+/* The bookmark has one click target and a menu. The book keeps the detailed marks and flags. */
+#chapter-drawer .compact-lesson .lecture-card-btn {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) auto;
+  align-items: center;
+  padding: var(--pad-nested) var(--space-8) var(--pad-nested) var(--space-2);
+  gap: var(--gap-inline);
+}
+
+#chapter-drawer .compact-lesson .lecture-card-top {
+  padding: 0;
+}
+
+#chapter-drawer .compact-lesson .lecture-flag {
+  font: .78rem var(--yuruka);
+  color: var(--library-accent);
+}
+
+#chapter-drawer .compact-lesson .lecture-card-strip {
+  grid-area: 1 / 2;
+  padding: 0;
+}
+
+#chapter-drawer .compact-lesson .lecture-card-menu {
+  top: calc(50% - 12px);
+}
+
+#chapter-drawer .compact-lesson .matchsnip {
+  grid-column: 1 / -1;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+#chapter-drawer .drawer-sublabel {
+  text-transform: none;
+  font-size: var(--fs-sm);
+}
+
+:is(#book-tabs,#subject-tabs) .subject-tab {
+  color: #582941;
+}
+
+body:has(#library-book[open]) main > aside {
+  visibility: hidden;
+}
+
+aside.open #railtoggle {
+  background: var(--library-bookmark);
+  color: var(--library-accent);
+}
+
+@media (min-width:901px) and (max-width:1100px) {
+  main:not(.nosb) > .view.active {
+    grid-column: 2;
+  }
+}

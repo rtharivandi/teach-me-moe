@@ -24,8 +24,13 @@ def seed(client) -> None:
     first_step = record["lecture"]["pages"][0]["steps"][0]
     client.post("/api/interrupt", json={"session_id": lesson["id"], "after_id": first_step.get("id", "1.1"),
                                         "question": "Why can't it reach 100%?"})
-    client.post(f"/api/sessions/{lesson['id']}/final", json={})
-    client.post(f"/api/sessions/{lesson['id']}/final/grade", json={"answer": "The Carnot limit."})
+    question = client.post(f"/api/sessions/{lesson['id']}/final", json={}).json()
+    client.post(f"/api/sessions/{lesson['id']}/final/grade", json={"question_id": question["id"], "latest_id": question["latest_id"],
+                                                                   "answer": "The Carnot limit."})
+    # Interrupt a streamed lesson after review to exercise the real Home recovery path.
+    from unittest.mock import patch
+    with patch("lessons.lesson_pipeline._illustrate", side_effect=RuntimeError("interrupted")):
+        client.post("/api/lecture?stream=1", json={"topic": "Heat, work and the Carnot cycle"})
     cards = (sandbox.FIXTURES / "cards.txt").read_bytes()
     client.post("/api/anki/import", content=cards, headers={"x-filename": "heat.txt"})
     client.post("/api/chat", json={"messages": [{"role": "user", "content": "Hi! I'm Mika."}]})

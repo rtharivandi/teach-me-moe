@@ -469,3 +469,84 @@
   color: var(--rose);
   font-size: 1.08rem;
 }
+
+#hrevisitlist {
+  grid-template-columns: minmax(0,1fr);
+  max-height: 32vh;
+  overflow: auto;
+  padding: var(--space-1);
+}
+
+#hrevisitlist .review-slip {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) auto;
+  align-items: center;
+  gap: var(--gap-inline) var(--gap-region);
+  padding: var(--pad-card);
+  background: repeating-linear-gradient(#fffefa 0 27px,#f2e4ec 27px 28px);
+  color: #5b2745;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-size: 1rem;
+}
+
+#hrevisitlist .review-slip[hidden] {
+  display: none;
+}
+
+.review-slip b {
+  font: 1.12rem var(--yuruka);
+  color: #a93664;
+}
+
+.review-focus {
+  font-size: var(--fs-sm);
+  color: #75475c;
+}
+
+.review-go {
+  grid-column: 2;
+  grid-row: 1 / span 3;
+  background: #b63c70;
+  color: white;
+  padding: var(--pad-control) var(--pad-card);
+  border-radius: var(--r-pill);
+}
+
+#hrevisitlist .review-more {
+  justify-self: center;
+}
+
+#saved-generations:not([hidden]) {
+  display: grid;
+  gap: var(--gap-inline);
+  margin-top: var(--gap-group);
+}
+
+.preparation-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--gap-inline);
+  background: var(--cream);
+  border: 1px dashed var(--pink);
+  border-radius: 16px;
+  padding: var(--pad-nested);
+}
+
+.preparation-text {
+  flex: 1 1 160px;
+  display: grid;
+  gap: var(--gap-micro);
+  min-width: 0;
+}
+
+.preparation-text small {
+  color: var(--rose-d);
+}
+
+.preparation-text strong {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
